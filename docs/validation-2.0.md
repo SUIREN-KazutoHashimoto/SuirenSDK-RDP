@@ -32,6 +32,16 @@ dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControl
 
 `--soak-day` は 24 時間、`--soak-72h` は 72 時間の合成セッション反復です。繰り返し回数と参照の残留、管理ヒープの推移を記録します。これらのオプションを実装しただけでは完走の証明になりません。
 
+## 展開した CLI の検証
+
+2.0.0-rc.1 の公開後に開発ブランチに追加したテストです。GitHub Releases の SHA256SUMS.txt と配布 ZIP を照合し、展開した実行ファイルに対してリポジトリのルートから実行します。次の例では展開先を unpacked としています。
+
+```powershell
+dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false -- --verify-cli .\unpacked\SuirenSDK.RDP.Cli.exe
+```
+
+ローカルのテストサーバーに接続し、名前が一致せず信頼されていない証明書の拒否、終了コードとログを確認します。資格情報は使いません。実機へのログオンは別に確認します。
+
 ## 実機での受け入れ
 
 管理者が試験用に許可した相手に、標準の TLS 検証と NLA で接続します。認証情報は対話入力で渡します。接続に失敗したときは、最後の到達段階とローカルの分類だけを記録します。証明書や失効確認に例外を設けた試験は通常の TLS 成功に含めません。

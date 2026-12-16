@@ -13,6 +13,7 @@ internal static class StabilityTests
         await TerminationAsync();
         await RetryAsync();
         await CancellationAsync();
+        await ObservationProgressAsync();
         await OverlappingCloseAsync();
         var elapsed = Stopwatch.StartNew();
         int cycles = 0;
@@ -148,6 +149,39 @@ internal static class StabilityTests
         catch (OperationCanceledException) { McsTests.Check(true, "TCP retry honors the original cancellation deadline"); }
         try { new RdpClientOptions { TcpRetryCount = 4 }.Validate(); throw new Exception(); }
         catch (ArgumentException) { McsTests.Check(true, "TCP retry cap enforced"); }
+    }
+
+    private sealed class SampleLog : StringWriter
+    {
+        internal TaskCompletionSource<string> Sample { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            Sample.TrySetResult(value ?? "");
+        }
+    }
+
+    private static async Task ObservationProgressAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+        using var wire = new PartialFrame();
+        var mcs = new McsConnection(wire, 1010, 1007);
+        await using var session = new RdpSession(new(mcs, 1, 1002, new(200, 200, 16)), new(mcs), host: "private.example");
+        using var progress = new SampleLog();
+        using var output = new StringWriter();
+        var task = SessionProbe.MonitorAsync(session, TimeSpan.FromMinutes(1), output, cancel.Token, progress,
+            TimeSpan.FromMilliseconds(20));
+        var sample = await progress.Sample.Task.WaitAsync(deadline.Token);
+        McsTests.Check(sample.StartsWith("[debug] Observation seconds=") &&
+            sample.Contains(" receivedBytes=0 lastReceiveSecondsAgo=-1 rectangles=0 managedBytes=") &&
+            !sample.Contains("private") && !task.IsCompleted && session.TrafficStatistics.SentPackets == 0,
+            "Idle observation provides local statistics without exposing the host or sending input");
+        cancel.Cancel();
+        try { await task.WaitAsync(deadline.Token); throw new Exception("Cancellation lost."); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested && !deadline.IsCancellationRequested) { }
+        McsTests.Check(!output.ToString().Contains("Observation ended") && session.IsClosed && task.IsCanceled,
+            "Interrupted observation never reports completion");
     }
 
     private static async Task CancellationAsync()

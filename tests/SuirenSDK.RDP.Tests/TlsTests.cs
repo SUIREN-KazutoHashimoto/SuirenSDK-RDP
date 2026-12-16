@@ -111,6 +111,64 @@ internal static class TlsTests
             throw new Exception("Incorrect TLS probe stages or unexpected output.");
     }
 
+    // Start the packaged executable, keeping the synthetic peer inside this process.
+    internal static async Task VerifyCliAsync(string file)
+    {
+        if (Path.GetFileName(file) is not ("SuirenSDK.RDP.Cli" or "SuirenSDK.RDP.Cli.exe" or "SuirenSDK.RDP.Cli.dll") || !File.Exists(file))
+            throw new ArgumentException("Expected the published CLI executable.", nameof(file));
+        using var certificate = CreateServerCertificate();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var token = deadline.Token;
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start(1);
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var start = new System.Diagnostics.ProcessStartInfo(file)
+        {
+            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            ArgumentList = { "--host", "127.0.0.1", "--port", port, "--check-tls", "--strict-tls", "--debug" }
+        };
+        if (Path.GetExtension(file) == ".dll")
+        {
+            start.FileName = "dotnet";
+            start.ArgumentList.Insert(0, file);
+        }
+        using var client = System.Diagnostics.Process.Start(start) ?? throw new Exception("CLI start failed.");
+        try
+        {
+            client.StandardInput.Close();
+            var stdout = client.StandardOutput.ReadToEndAsync(token);
+            var stderr = client.StandardError.ReadToEndAsync(token);
+            var exited = client.WaitForExitAsync(token);
+            var accept = listener.AcceptTcpClientAsync(token).AsTask();
+            if (await Task.WhenAny(accept, exited) == exited && !accept.IsCompletedSuccessfully)
+                throw new InvalidOperationException("CLI exited before the loopback connection.");
+            using var peer = await accept;
+            try { await Serve(peer, Scenario.RejectCertificate, certificate, token); }
+            catch (PeerTlsException) { /* Verify the client's independent rejection below. */ }
+            await exited;
+            string messages = await stdout;
+            string log = await stderr;
+            if (client.ExitCode != 1 || !messages.Contains("TcpConnected") || !log.Contains("NlaSelected") ||
+                !log.Contains("TlsValidation") || !log.Contains("RemoteCertificateNameMismatch") || !log.Contains("UntrustedRoot"))
+                throw new Exception("Missing certificate failure or wrong CLI exit status.");
+            string combined = messages + log;
+            foreach (var forbidden in new[] { "127.0.0.1", "localhost", "User:", "Password:", "Domain (optional):",
+                                              "ContinueOnce", "CredSspStarted", "CredentialsDelegated", "SessionActive", "Finished" })
+                if (combined.Contains(forbidden, StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("Unexpected identifying data, credential prompt, or success indicator.");
+            Console.WriteLine("PASS packaged CLI rejects loopback before CredSSP and reports only safe diagnostics");
+        }
+        finally
+        {
+            if (!client.HasExited)
+            {
+                try { client.Kill(); }
+                catch (InvalidOperationException) when (client.HasExited) { }
+                await client.WaitForExitAsync();
+            }
+        }
+    }
+
     private static X509Certificate2 CreateServerCertificate()
     {
         using var rsa = RSA.Create(2048);

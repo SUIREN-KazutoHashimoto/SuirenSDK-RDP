@@ -4,14 +4,17 @@ internal static class SessionProbe
 {
     // Start the observation window only after positive logon and desktop evidence.
     // Idle desktops need not send updates. This measures observed disconnects, not end-to-end latency.
-    internal static async Task MonitorAsync(RdpSession session, TimeSpan duration, TextWriter output, CancellationToken token)
+    internal static async Task MonitorAsync(RdpSession session, TimeSpan duration, TextWriter output, CancellationToken token,
+        TextWriter? diagnostics = null, TimeSpan? progressInterval = null)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        stop.CancelAfter(duration);
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        stop.CancelAfter(duration);
         long rectangles = 0, reactivations = 0;
         bool inactive = false;
         output.WriteLine("Observing the session without sending input.");
+        var reporting = diagnostics is null ? Task.CompletedTask :
+            ReportAsync(session, diagnostics, clock, progressInterval ?? TimeSpan.FromMinutes(1), stop.Token);
         try
         {
             while (true)
@@ -31,8 +34,31 @@ internal static class SessionProbe
                 (await session.Completion).Reason != RdpDisconnectReason.Cancelled)
                 throw new IOException("Session ended during observation.");
             token.ThrowIfCancellationRequested();
-            output.WriteLine($"Observation ended. Seconds {(long)clock.Elapsed.TotalSeconds}, rectangles {rectangles}, reactivations {reactivations}.");
         }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await reporting.ConfigureAwait(false);
+        }
+        token.ThrowIfCancellationRequested();
+        output.WriteLine($"Observation ended. Seconds {(long)clock.Elapsed.TotalSeconds}, rectangles {rectangles}, reactivations {reactivations}.");
+    }
+
+    // A local timer is not evidence of server liveness. Never send synthetic input.
+    private static async Task ReportAsync(RdpSession session, TextWriter writer, System.Diagnostics.Stopwatch clock,
+        TimeSpan interval, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(interval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+            {
+                var totals = session.TrafficStatistics;
+                long idle = totals.SinceLastReceive is TimeSpan last ? (long)last.TotalSeconds : -1;
+                writer.WriteLine($"[debug] Observation seconds={(long)clock.Elapsed.TotalSeconds} receivedBytes={totals.ReceivedBytes} lastReceiveSecondsAgo={idle} rectangles={session.GraphicsStatistics.Rectangles} managedBytes={GC.GetTotalMemory(false)}");
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     internal static async Task<int> ObserveAsync(RdpSession session, TimeSpan timeout, TextWriter output, TextWriter error,

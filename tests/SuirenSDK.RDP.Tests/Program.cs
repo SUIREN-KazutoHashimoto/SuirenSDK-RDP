@@ -5,6 +5,11 @@ if (args is ["--print-api"])
     Console.Write(PublicApi.Snapshot());
     return;
 }
+if (args is ["--verify-cli", var path])
+{
+    await TlsTests.VerifyCliAsync(Path.GetFullPath(path));
+    return;
+}
 PublicApi.Verify();
 static void Check(bool pass, string name)
 {

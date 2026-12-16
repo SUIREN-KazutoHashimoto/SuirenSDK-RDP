@@ -54,6 +54,7 @@ try {
     $pe = [IO.File]::ReadAllBytes($exe)
     if ([BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4) -ne 0x8664) { throw 'Unexpected architecture.' }
     & $exe --help
+    dotnet tests/SuirenSDK.RDP.Tests/bin/Release/net10.0/SuirenSDK.RDP.Tests.dll --verify-cli $exe
 
     $feed = Join-Path $root 'package'
     [IO.Compression.ZipFile]::ExtractToDirectory($package, $feed)

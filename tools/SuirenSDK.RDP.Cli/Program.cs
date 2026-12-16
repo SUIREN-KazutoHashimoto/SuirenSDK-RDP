@@ -131,7 +131,7 @@ try
                 result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,
                     stop.Token, progress, checkAudio);
                 if (result == 0 && observeMinutes > 0)
-                    await SessionProbe.MonitorAsync(session, TimeSpan.FromMinutes(observeMinutes), Console.Out, stop.Token);
+                    await SessionProbe.MonitorAsync(session, TimeSpan.FromMinutes(observeMinutes), Console.Out, stop.Token, debug ? Console.Error : null);
             }
         }
         finally
