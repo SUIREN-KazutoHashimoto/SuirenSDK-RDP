@@ -9,7 +9,7 @@ public static partial class RdpClient
         int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
         OpenAsync(host, credential, options, port, progress, async (mcs, address, token) =>
         {
-            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token).ConfigureAwait(false);
+            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, progress).ConfigureAwait(false);
             progress?.Report(RdpStage.SessionActive);
             return new RdpSession(share, reader);
         }, cancellationToken);

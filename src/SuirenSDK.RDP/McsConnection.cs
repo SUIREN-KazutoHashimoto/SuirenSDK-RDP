@@ -8,10 +8,12 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
     private const int UserBase = 1001;
     private enum ConnectResult { Successful = 0 }
 
-    internal static async Task<McsConnection> OpenAsync(Stream stream, RdpClientOptions options, CancellationToken token)
+    internal static async Task<McsConnection> OpenAsync(Stream stream, RdpClientOptions options,
+        CancellationToken token, IProgress<RdpStage>? progress = null)
     {
         await RdpWire.WriteAsync(stream, ConnectInitial(options), token).ConfigureAwait(false);
         int io = ParseResponse(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false));
+        progress?.Report(RdpStage.McsConnectConfirmed);
         await RdpWire.WriteAsync(stream, [0x04, 1, 0, 1, 0], token).ConfigureAwait(false);
         await RdpWire.WriteAsync(stream, [0x28], token).ConfigureAwait(false);
         var attach = new PacketReader(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false));
@@ -20,6 +22,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         attach.End();
         int user = UserBase + encodedUser;
         if (user > ushort.MaxValue || user == io) throw new InvalidDataException("Invalid MCS user ID.");
+        progress?.Report(RdpStage.McsUserAttached);
         foreach (int channel in new[] { user, io })
         {
             byte[] join = RdpWire.Build(w => { w.Write((byte)0x38); w.Big16(encodedUser); w.Big16(channel); });

@@ -29,7 +29,9 @@ internal static class SessionTests
         byte[] sequence = [.. Indication(License), .. Indication(demand), .. Indication([.. sync, .. cooperate, .. grant, .. font, .. plainLogon, .. graphics])];
         var stream = new ScriptedStream(sequence);
         var mcs = new McsConnection(stream, User, Io);
-        var (share, reader) = await SessionActivation.OpenAsync(mcs, options, IPAddress.Loopback, default);
+        using var diagnostics = new StringWriter();
+        var stages = new StageOutput(TextWriter.Null, diagnostics);
+        var (share, reader) = await SessionActivation.OpenAsync(mcs, options, IPAddress.Loopback, default, stages);
         await using var session = new RdpSession(share, reader);
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
@@ -65,10 +67,13 @@ internal static class SessionTests
         var probeMcs = new McsConnection(probeStream, User, Io);
         await using var probeSession = new RdpSession(share with { Mcs = probeMcs }, new ShareReader(probeMcs));
         using var report = new StringWriter();
-        int result = await SessionProbe.ObserveAsync(probeSession, TimeSpan.FromSeconds(5), report, TextWriter.Null, default);
+        int result = await SessionProbe.ObserveAsync(probeSession, TimeSpan.FromSeconds(5), report, TextWriter.Null, default, stages);
         McsTests.Check(result == 0 && report.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
             .SequenceEqual(new[] { "First bitmap received.", "Server logon notification received." }) && probeStream.Sent.Count == 0,
             "Default CLI probe observes both server events and sends no input");
+        McsTests.Check(diagnostics.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Split(' ')[^1]).SequenceEqual(["ClientInfoSent", "LicenseAccepted", "CapabilitiesReceived",
+                "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
         CompressionTests();
     }
 

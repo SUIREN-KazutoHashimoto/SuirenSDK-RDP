@@ -54,12 +54,15 @@ internal sealed class ShareReader(McsConnection mcs)
 internal static class SessionActivation
 {
     internal static async Task<(ActiveShare Share, ShareReader Reader)> OpenAsync(McsConnection mcs,
-        RdpClientOptions options, IPAddress address, CancellationToken token)
+        RdpClientOptions options, IPAddress address, CancellationToken token, IProgress<RdpStage>? progress = null)
     {
         await mcs.SendAsync(ClientInfo(options, address), token).ConfigureAwait(false);
+        progress?.Report(RdpStage.ClientInfoSent);
         RequireValidLicense(await mcs.ReceiveAsync(token).ConfigureAwait(false));
+        progress?.Report(RdpStage.LicenseAccepted);
         var reader = new ShareReader(mcs);
         var share = DemandActive(mcs, await reader.NextAsync(token).ConfigureAwait(false));
+        progress?.Report(RdpStage.CapabilitiesReceived);
         await mcs.SendAsync(ConfirmActive(share, options), token).ConfigureAwait(false);
         await share.SendDataAsync(31, RdpWire.Build(w => { w.U16(1); w.U16(share.ServerId); }), token).ConfigureAwait(false);
         await share.SendDataAsync(20, [4, 0, 0, 0, 0, 0, 0, 0], token).ConfigureAwait(false); // cooperate

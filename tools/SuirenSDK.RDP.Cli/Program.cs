@@ -3,17 +3,19 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--mcs-only | --view]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--check-tls | --mcs-only | --view] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int port = 3389;
 uint layout = 0x0409;
-bool mcsOnly = false, view = false;
+bool mcsOnly = false, view = false, checkTls = false, debug = false;
 var seen = new HashSet<string>();
 for (int i = 0; i < args.Length; i++)
 {
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
+    if (option == "--debug") { debug = true; continue; }
+    if (option == "--check-tls") { checkTls = true; continue; }
     if (option == "--mcs-only") { mcsOnly = true; continue; }
     if (option == "--view") { view = true; continue; }
     if (++i >= args.Length || args[i].StartsWith("--", StringComparison.Ordinal)) return Invalid();
@@ -28,15 +30,27 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 if ((mcsOnly && view) || host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
-if (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected)
+if (checkTls && (mcsOnly || view || clientName is not null || seen.Contains("--layout"))) return Invalid();
+if (!checkTls && (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected))
 {
     Console.Error.WriteLine("A Windows interactive console is required.");
     return 2;
 }
+var progress = new StageOutput(Console.Out, debug ? Console.Error : null);
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 try
 {
+    if (checkTls)
+    {
+        Console.WriteLine("TLS check only. No credentials or logon.");
+        progress.Mark(CliStage.TlsCheck);
+        await RdpClient.ProbeTlsAsync(host, port, progress, stop.Token);
+        progress.Mark(CliStage.Finished);
+        Console.WriteLine("TLS validation passed. Disconnected before CredSSP.");
+        return 0;
+    }
+
     Console.Write("Domain (optional): ");
     string domain = ReadHidden(stop.Token);
     Console.Write("User: ");
@@ -50,27 +64,36 @@ try
     {
         ClientName = clientName,
         KeyboardLayout = layout,
-        OnRevocationUnavailable = CertificatePrompt.Ask
+        OnRevocationUnavailable = (warning, token) =>
+        {
+            progress.Mark(CliStage.RevocationWarning);
+            var choice = CertificatePrompt.Ask(warning, token);
+            if (choice == RdpCertificateDecision.ContinueOnce) progress.Mark(CliStage.ContinueOnce);
+            return choice;
+        }
     };
     var credential = new NetworkCredential(user, password, domain);
-    var progress = new StageOutput();
+    progress.Mark(mcsOnly ? CliStage.ChannelCheck : view ? CliStage.Viewer : CliStage.SessionCheck);
     if (mcsOnly)
     {
         await RdpClient.ProbeChannelsAsync(host, credential, options, port, progress, stop.Token);
+        progress.Mark(CliStage.Finished);
         return 0;
     }
-    await using var session = await RdpClient.ConnectAsync(host, credential, options, port, progress, stop.Token);
-    Console.WriteLine($"Desktop {session.Info.Width} x {session.Info.Height}, {session.Info.BitsPerPixel} bpp.");
-    if (view)
+    int result = 0;
+    await using (var session = await RdpClient.ConnectAsync(host, credential, options, port, progress, stop.Token))
     {
-        new DesktopWindow(session).Run(stop.Token);
-        return 0;
+        Console.WriteLine($"Desktop {session.Info.Width} x {session.Info.Height}, {session.Info.BitsPerPixel} bpp.");
+        if (view) new DesktopWindow(session, progress).Run(stop.Token);
+        else result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,
+            stop.Token, progress);
     }
-    return await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error, stop.Token);
+    progress.Mark(result == 0 ? CliStage.Finished : CliStage.ObservationTimeout);
+    return result;
 }
-catch (OperationCanceledException) { Console.Error.WriteLine("Cancelled."); return 130; }
-catch (RdpException error) { Console.Error.WriteLine(error.Message); return 1; }
-catch (Exception) { Console.Error.WriteLine("Local CLI operation failed."); return 1; }
+catch (OperationCanceledException) { progress.Mark(CliStage.Cancelled); Console.Error.WriteLine("Cancelled."); return 130; }
+catch (RdpException error) { progress.Mark(CliStage.Failed); Console.Error.WriteLine(error.Message); return 1; }
+catch (Exception) { progress.Mark(CliStage.Failed); Console.Error.WriteLine("Local CLI operation failed."); return 1; }
 
 static int Invalid() { Console.Error.WriteLine(Usage); return 2; }
 
@@ -97,9 +120,4 @@ static void ReadKeys(Action<char> append, Func<int> length, Action erase, Cancel
             append(input.KeyChar);
         }
     }
-}
-
-internal sealed class StageOutput : IProgress<RdpStage>
-{
-    public void Report(RdpStage value) => Console.WriteLine(value);
 }

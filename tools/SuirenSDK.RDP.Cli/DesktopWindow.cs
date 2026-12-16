@@ -3,7 +3,7 @@ using SuirenSDK.RDP;
 
 // Opt-in verification surface. Only the window's own messages supply input.
 // A single pending read and one framebuffer bound memory even if painting is slow.
-internal sealed class DesktopWindow(RdpSession session)
+internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
 {
     private const string ClassName = "SuirenSdkRdpVerification";
     private readonly int width = session.Info.Width, height = session.Info.Height;
@@ -34,6 +34,7 @@ internal sealed class DesktopWindow(RdpSession session)
                 bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0, 0, module, 0);
             if (window == 0) throw new InvalidOperationException("Could not create verification window.");
             ShowWindow(window, 5);
+            progress.Mark(CliStage.WindowOpened);
             while (!finished)
             {
                 token.ThrowIfCancellationRequested();
@@ -54,9 +55,18 @@ internal sealed class DesktopWindow(RdpSession session)
                             bitmap.Bgra32.Span.Slice(row * bitmap.Width * 4, bitmap.Width * 4)
                                 .CopyTo(pixels.AsSpan(((bitmap.Y + row) * width + bitmap.X) * 4));
                         InvalidateRect(window, 0, false);
-                        if (first) { Console.WriteLine("First bitmap received."); first = false; }
+                        if (first)
+                        {
+                            progress.Mark(CliStage.FirstBitmap);
+                            Console.WriteLine("First bitmap received.");
+                            first = false;
+                        }
                     }
-                    else if (next is RdpLogonNotification) Console.WriteLine("Server logon notification received.");
+                    else if (next is RdpLogonNotification)
+                    {
+                        progress.Mark(CliStage.LogonNotification);
+                        Console.WriteLine("Server logon notification received.");
+                    }
                 }
                 else MsgWaitForMultipleObjects(0, 0, false, 16, 0x04ff);
             }

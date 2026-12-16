@@ -11,7 +11,7 @@ internal static class TlsTransport
     internal static async ValueTask<SslStream> EstablishAsync(Stream transport, string targetHost,
         TimeSpan timeout, CancellationToken cancellationToken = default,
         Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? onRevocationUnavailable = null,
-        int port = 3389)
+        int port = 3389, IProgress<RdpStage>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
@@ -22,8 +22,7 @@ internal static class TlsTransport
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
-        var prompt = onRevocationUnavailable is null ? null :
-            new RevocationPrompt(targetHost, port, onRevocationUnavailable, deadline.Token);
+        var prompt = new RevocationPrompt(targetHost, port, onRevocationUnavailable, deadline.Token);
         var tls = new SslStream(transport, leaveInnerStreamOpen: false);
         try
         {
@@ -33,6 +32,7 @@ internal static class TlsTransport
             await transport.FlushAsync(deadline.Token).ConfigureAwait(false);
             await SecurityNegotiation.ReadConfirmAsync(transport, deadline.Token).ConfigureAwait(false);
 
+            progress?.Report(RdpStage.NlaSelected);
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
             {
                 TargetHost = targetHost,
@@ -41,9 +41,10 @@ internal static class TlsTransport
                 EncryptionPolicy = EncryptionPolicy.RequireEncryption,
                 CertificateRevocationCheckMode = X509RevocationMode.Online,
                 AllowRenegotiation = false,
-                RemoteCertificateValidationCallback = prompt is null ? null : prompt.Validate
+                RemoteCertificateValidationCallback = prompt.Validate
             }, deadline.Token).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
+            progress?.Report(RdpStage.TlsEstablished);
             return tls;
         }
         catch (AuthenticationException)
@@ -51,8 +52,8 @@ internal static class TlsTransport
             await tls.DisposeAsync().ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (deadline.IsCancellationRequested) throw new TimeoutException("RDP TLS verification timed out.");
-            if (prompt?.Declined == true) throw new OperationCanceledException("Server certificate declined.");
-            throw new RdpTlsException();
+            if (prompt.Declined) throw new OperationCanceledException("Server certificate declined.");
+            throw new RdpTlsException(prompt.PolicyErrors, prompt.ChainErrors);
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         {

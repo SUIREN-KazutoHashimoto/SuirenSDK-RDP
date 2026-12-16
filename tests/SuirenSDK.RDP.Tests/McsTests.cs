@@ -37,7 +37,18 @@ internal static class McsTests
         byte[] joinUser = Frame([0x3e, 0, 0, 9, 3, 0xf2, 3, 0xf2]);
         byte[] joinIo = Frame([0x3e, 0, 0, 9, 3, 0xef, 3, 0xef]);
         var stream = new ScriptedStream([.. Frame(Response), .. attach, .. joinUser, .. joinIo]);
-        var mcs = await McsConnection.OpenAsync(stream, options, default);
+        using var log = new StringWriter();
+        var mcs = await McsConnection.OpenAsync(stream, options, default, new StageOutput(TextWriter.Null, log));
+        Check(log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Split(' ')[^1]).SequenceEqual(["McsConnectConfirmed", "McsUserAttached"]) &&
+            !log.ToString().Contains("試験"), "MCS debug stages exclude client name and channel identifiers");
+        using var ordinary = new StringWriter();
+        var quiet = new StageOutput(ordinary, null);
+        foreach (var stage in Enum.GetValues<RdpStage>()) quiet.Report(stage);
+        quiet.Mark(CliStage.LogonNotification);
+        Check(ordinary.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .SequenceEqual(["TcpConnected", "CredentialsDelegated", "ChannelsJoined", "SessionActive"]),
+            "CLI with debug disabled preserves ordinary progress output");
         Check(mcs is { UserId: 1010, IoChannel: 1007 } && stream.Sent.Count == 5 &&
             stream.Sent[3].SequenceEqual(Frame([0x38, 0, 9, 3, 0xf2])) &&
             stream.Sent[4].SequenceEqual(Frame([0x38, 0, 9, 3, 0xef])), "MCS attach and both correlated joins");

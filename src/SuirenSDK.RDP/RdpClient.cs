@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 
 namespace SuirenSDK.RDP;
 
@@ -16,12 +18,45 @@ public sealed class RdpException : IOException
 // Only local protocol diagnostics may be included in CLI errors. OS and peer text stays private.
 internal sealed class RdpUnsupportedException(string detail) : NotSupportedException(detail);
 
-internal sealed class RdpTlsException() : AuthenticationException("TLS authentication failed.");
+internal sealed class RdpTlsException(SslPolicyErrors policy, X509ChainStatusFlags chain)
+    : AuthenticationException(policy == SslPolicyErrors.None && chain == X509ChainStatusFlags.NoError
+        ? "TLS handshake failed without a certificate policy error."
+        : $"Policy={policy}. Chain={chain}.");
 
-public enum RdpStage { TcpConnected, CredentialsDelegated, ChannelsJoined, SessionActive }
+public enum RdpStage
+{
+    TcpConnected, CredentialsDelegated, ChannelsJoined, SessionActive,
+    TcpConnecting, NlaSelected, TlsEstablished, CredSspStarted, ServerBindingVerified,
+    McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived
+}
 
 public static partial class RdpClient
 {
+    /// <summary>Checks X.224 NLA selection and strict TLS only. Never begins CredSSP.</summary>
+    public static async Task ProbeTlsAsync(string host, int port = 3389,
+        IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default)
+    {
+        if (Uri.CheckHostName(host) == UriHostNameType.Unknown || port is < 1 or > 65535)
+            throw new RdpException(RdpError.Configuration);
+        var timeout = new RdpClientOptions().ConnectTimeout;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        try
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            progress?.Report(RdpStage.TcpConnecting);
+            using var client = new TcpClient { NoDelay = true };
+            await client.ConnectAsync(host, port, deadline.Token).ConfigureAwait(false);
+            progress?.Report(RdpStage.TcpConnected);
+            await using var tls = await TlsTransport.EstablishAsync(client.GetStream(), host, timeout,
+                deadline.Token, port: port, progress: progress).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        { throw new RdpException(RdpError.Timeout); }
+        catch (Exception error) when (Classify(error) is RdpError category)
+        { throw new RdpException(category, SafeDetail(error)); }
+    }
+
     /// <summary>Closes the transport after the server confirms both MCS joins.</summary>
     public static async Task ProbeChannelsAsync(string host, NetworkCredential credential, RdpClientOptions options,
         int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default)
@@ -48,16 +83,17 @@ public static partial class RdpClient
             cancellationToken.ThrowIfCancellationRequested();
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
             deadline.CancelAfter(options.ConnectTimeout);
+            progress?.Report(RdpStage.TcpConnecting);
             socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             await socket.ConnectAsync(host, port, deadline.Token).ConfigureAwait(false);
             var address = ((IPEndPoint)socket.LocalEndPoint!).Address;
             transport = new NetworkStream(socket, ownsSocket: true);
             socket = null;
             progress?.Report(RdpStage.TcpConnected);
-            transport = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token)
+            transport = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress)
                 .ConfigureAwait(false);
             progress?.Report(RdpStage.CredentialsDelegated);
-            var mcs = await McsConnection.OpenAsync(transport, options, deadline.Token).ConfigureAwait(false);
+            var mcs = await McsConnection.OpenAsync(transport, options, deadline.Token, progress).ConfigureAwait(false);
             progress?.Report(RdpStage.ChannelsJoined);
             var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
             transport = null; // Ownership passes to the successful caller.
@@ -66,13 +102,16 @@ public static partial class RdpClient
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         { throw new RdpException(RdpError.Timeout); }
         catch (Exception error) when (Classify(error) is RdpError category)
-        { throw new RdpException(category, (error as RdpUnsupportedException)?.Message); }
+        { throw new RdpException(category, SafeDetail(error)); }
         finally
         {
             if (transport is not null) await transport.DisposeAsync().ConfigureAwait(false);
             socket?.Dispose();
         }
     }
+
+    private static string? SafeDetail(Exception error) =>
+        error is RdpTlsException or RdpUnsupportedException ? error.Message : null;
 
     internal static RdpError? Classify(Exception error) => error switch
     {

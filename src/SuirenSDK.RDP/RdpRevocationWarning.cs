@@ -11,15 +11,20 @@ public sealed record RdpRevocationWarning(string Host, int Port, string Issuer,
     DateTimeOffset ExpiresAt, string Sha256Fingerprint);
 
 internal sealed class RevocationPrompt(string host, int port,
-    Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision> decide, CancellationToken token)
+    Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? decide, CancellationToken token)
 {
     internal bool Declined { get; private set; }
+    internal SslPolicyErrors PolicyErrors { get; private set; }
+    internal X509ChainStatusFlags ChainErrors { get; private set; }
 
     internal bool Validate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {
-        if (errors == SslPolicyErrors.None) return true;
-        if (token.IsCancellationRequested || certificate is null || chain is null || chain.ChainElements.Count < 2)
-            return false;
+        // Retain only local flags. Never keep the peer's certificate or OS status text.
+        PolicyErrors = errors;
+        ChainErrors = chain is null ? X509ChainStatusFlags.NoError : Flags(chain.ChainStatus);
+        if (token.IsCancellationRequested || certificate is null) return false;
+        if (errors == SslPolicyErrors.None) return ChainErrors == X509ChainStatusFlags.NoError;
+        if (decide is null || chain is null || chain.ChainElements.Count < 2) return false;
 
         var leaf = chain.ChainElements[0];
         if (!leaf.Certificate.Equals(certificate)) return false;
@@ -27,7 +32,7 @@ internal sealed class RevocationPrompt(string host, int port,
         for (int i = 1; i < chain.ChainElements.Count; i++)
             issuerErrors |= Flags(chain.ChainElements[i].ChainElementStatus);
 
-        if (!CanPrompt(errors, Flags(chain.ChainStatus), Flags(leaf.ChainElementStatus), issuerErrors))
+        if (!CanPrompt(errors, ChainErrors, Flags(leaf.ChainElementStatus), issuerErrors))
             return false;
 
         var warning = new RdpRevocationWarning(host, port,
@@ -39,7 +44,7 @@ internal sealed class RevocationPrompt(string host, int port,
 
     internal bool Confirm(RdpRevocationWarning warning)
     {
-        if (token.IsCancellationRequested) return false;
+        if (decide is null || token.IsCancellationRequested) return false;
         try
         {
             Declined = decide(warning, token) != RdpCertificateDecision.ContinueOnce;

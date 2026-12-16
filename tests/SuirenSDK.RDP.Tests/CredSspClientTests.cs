@@ -20,6 +20,7 @@ internal static class CredSspClientTests
         var provider = new Negotiate(label);
         byte[] password = [7, 8, 9]; // synthetic, never emitted in plaintext
         int supplied = 0;
+        using var log = new StringWriter();
         try
         {
             await CredSspClient.ExchangeAsync(wire, Key, provider, () =>
@@ -27,7 +28,7 @@ internal static class CredSspClientTests
                 if (wire.Reads != 2) throw new Exception("Requested credentials before reading proof.");
                 supplied++;
                 return password;
-            }, CancellationToken.None);
+            }, CancellationToken.None, new StageOutput(TextWriter.Null, log));
             if (!expectSuccess) throw new Exception("Accepted bad exchange.");
             if (wire.Writes != 3 || supplied != 1 || password.Any(x => x != 0))
                 throw new Exception("Final stage or clear failed.");
@@ -39,6 +40,8 @@ internal static class CredSspClientTests
                 (finalWrapFailure && password.Any(x => x != 0)))
                 throw new Exception("Delegated credentials on a rejected exchange.");
         }
+        if (log.ToString().Contains("ServerBindingVerified") != (supplied == 1))
+            throw new Exception("CredSSP binding event was reported at the wrong stage.");
         Console.WriteLine("PASS CredSSP " + label);
     }
 

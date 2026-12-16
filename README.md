@@ -21,12 +21,31 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | オプション | 確認できること |
 | --- | --- |
 | 既定 | サーバーのログオン通知と最初のビットマップの両方を受信して終了。入力は送信しません。 |
+| `--check-tls` | 資格情報の入力なしで NLA の選択と TLS の検証まで行い、CredSSP を開始せずに切断。証明書の例外は許可しません。 |
+| `--debug` | 全モードで接続段階と経過ミリ秒を標準エラーに出力。 |
 | `--mcs-only` | 両チャネルの参加確認まで進んで終了。ログオンの確認は既定モードで行います。 |
 | `--view` | セッションの画面を専用ウィンドウに表示。ウィンドウ内で操作したキーとマウスを送信します。閉じると切断します。 |
 | `--port` | TCP ポート。既定は 3389。 |
 | `--help` | 接続を開始せず使用法を表示。 |
 
 終了コードは 0 が指定モードの完了、1 が処理失敗、2 が引数または起動環境のエラー、3 がログオン通知・初回ビットマップの観測期限切れ、130 がキャンセルです。接続期限と既定モードの観測期限はそれぞれ 30 秒です。`CredentialsDelegated`、`ChannelsJoined`、`SessionActive`、サーバーのログオン通知を個別に表示します。画面・入力・認証トークンをファイルや診断出力へ記録する機能はありません。
+
+## 接続の診断
+
+展開したフォルダーから PowerShell で実行します。接続先には管理下の端末名を指定します。
+
+```powershell
+.\SuirenSDK.RDP.Cli.exe --host rdp.example.test --check-tls --debug
+.\SuirenSDK.RDP.Cli.exe --host rdp.example.test --view --debug
+```
+
+最初のコマンドは接続先が NLA を選択したことと、証明書を含む TLS 検証を確認します。ログオンは行いません。ログを保存する場合は末尾に `2> .\rdp-debug.log` を付けます。既存の同名ファイルは上書きされます。標準エラーには段階名・経過時間・エラー分類を出力します。接続先名、ユーザー名、パスワード、トークン、通信データ、キー操作、画面内容をデバッグログには含めません。
+
+- `NlaSelected` はサーバーが NLA を選択した段階です。認証は TLS の確立後に開始します。
+- `RemoteCertificateNameMismatch` は指定した名前と証明書名の不一致です。管理者に確認した証明書の DNS 名と接続先を照合してください。
+- `UntrustedRoot` は信頼されていないルート、`PartialChain` は証明書チェーンが途中までしか構築できない状態です。管理者に発行元と中間証明書を確認してください。
+- `NotTimeValid` は有効期間外、`Revoked` は失効済みです。複数のエラーが同時に表示されることがあります。
+- `CredentialsDelegated` は資格情報の送信完了です。Windows ログオンの確認には `LogonNotification`、画像の受信確認には `FirstBitmap` を参照してください。
 
 ## 証明書の失効情報を取得できない場合
 

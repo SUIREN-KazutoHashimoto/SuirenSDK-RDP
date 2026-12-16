@@ -31,9 +31,57 @@ internal static class TlsTests
         if (prompted) throw new Exception("Untrusted certificate offered for approval.");
         Console.WriteLine("PASS Untrusted loopback certificate rejected even with prompt enabled");
         CertificateWarningTests.Run();
+        await CheckTlsProbe(certificate);
+        Console.WriteLine("PASS TLS probe reports chain and name failures, never begins CredSSP");
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        try
+        {
+            await RdpClient.ProbeTlsAsync("127.0.0.1", cancellationToken: cancelled.Token);
+            throw new Exception("TLS probe ignored cancellation.");
+        }
+        catch (OperationCanceledException) { Console.WriteLine("PASS TLS probe honours cancellation before TCP"); }
+        try
+        {
+            await RdpClient.ProbeTlsAsync("127.0.0.1", 0);
+            throw new Exception("TLS probe accepted an invalid port.");
+        }
+        catch (RdpException e) when (e.Error == RdpError.Configuration)
+        { Console.WriteLine("PASS TLS probe validates settings before TCP"); }
 
         await RunCase(Scenario.Silent);
         Console.WriteLine("PASS Silent loopback peer times out");
+    }
+
+    private static async Task CheckTlsProbe(X509Certificate2 certificate)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start(1);
+        using var output = new StringWriter();
+        using var debug = new StringWriter();
+        // The SAN is DNS localhost, not an IP address. Both errors must survive the SDK boundary.
+        var probe = RdpClient.ProbeTlsAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port,
+            new StageOutput(output, debug), deadline.Token);
+        using var peer = await listener.AcceptTcpClientAsync(deadline.Token);
+        var server = Serve(peer, Scenario.RejectCertificate, certificate, deadline.Token);
+        try
+        {
+            await probe;
+            throw new Exception("TLS probe accepted an untrusted certificate.");
+        }
+        catch (RdpException error) when (error.Error == RdpError.TlsValidation &&
+            error.Message.Contains("RemoteCertificateNameMismatch") && error.Message.Contains("UntrustedRoot") &&
+            !error.Message.Contains("localhost") && !error.Message.Contains("127.0.0.1"))
+        {
+            try { await server; }
+            catch (PeerTlsException) { }
+        }
+        string[] lines = debug.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        if (output.ToString().Trim() != "TcpConnected" ||
+            !lines.All(line => line.StartsWith("[debug +") && line.Contains("ms] ")) ||
+            !lines.Select(line => line.Split(' ')[^1]).SequenceEqual(["TcpConnecting", "TcpConnected", "NlaSelected"]))
+            throw new Exception("Incorrect TLS probe stages or unexpected output.");
     }
 
     private static X509Certificate2 CreateServerCertificate()
@@ -130,7 +178,8 @@ internal static class TlsTests
                     scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token, prompt);
             }
             catch (RdpNegotiationException) when (scenario == Scenario.TlsOnly) { return; }
-            catch (RdpTlsException) when (scenario == Scenario.RejectCertificate) { return; }
+            catch (RdpTlsException e) when (scenario == Scenario.RejectCertificate &&
+                e.Message.Contains("UntrustedRoot") && !e.Message.Contains("RemoteCertificateNameMismatch")) { return; }
             catch (TimeoutException) when (scenario == Scenario.Silent) { return; }
             throw new InvalidOperationException("An unauthorized or incomplete handshake succeeded.");
         }

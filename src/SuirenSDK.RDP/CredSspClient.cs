@@ -14,7 +14,8 @@ internal static class CredSspClient
     // The returned stream is ready for the RDP session handshake, not a confirmed Windows logon.
     // Credentials are supplied explicitly by the caller, never read from a cache or logged.
     internal static async ValueTask<SslStream> OpenAsync(Stream transport, string host,
-        NetworkCredential credential, RdpClientOptions options, int port, CancellationToken cancellationToken = default)
+        NetworkCredential credential, RdpClientOptions options, int port, CancellationToken cancellationToken = default,
+        IProgress<RdpStage>? progress = null)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("This CredSSP client requires Windows SSPI.");
@@ -31,14 +32,15 @@ internal static class CredSspClient
         try
         {
             tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token,
-                options.OnRevocationUnavailable, port).ConfigureAwait(false);
+                options.OnRevocationUnavailable, port, progress).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             if (tls.RemoteCertificate is not X509Certificate certificate || !tls.IsEncrypted || !tls.IsSigned)
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");
 
+            progress?.Report(RdpStage.CredSspStarted);
             using var negotiate = new WindowsNegotiate(host, credential);
             await ExchangeAsync(tls, certificate.GetPublicKey(), negotiate,
-                () => EncodePassword(credential), deadline.Token).ConfigureAwait(false);
+                () => EncodePassword(credential), deadline.Token, progress).ConfigureAwait(false);
             return tls;
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested &&
@@ -56,7 +58,7 @@ internal static class CredSspClient
 
     // Internal test seam: production callers use OpenAsync, which owns TLS validation and SSPI.
     internal static async ValueTask ExchangeAsync(Stream tls, byte[] subjectPublicKey, ICredSspNegotiate negotiate,
-        Func<byte[]> passwordCredentials, CancellationToken token)
+        Func<byte[]> passwordCredentials, CancellationToken token, IProgress<RdpStage>? progress = null)
     {
         const int maxRounds = 16;
         uint? peerVersion = null;
@@ -88,6 +90,8 @@ internal static class CredSspClient
             byte[] binding = negotiate.OpenSealed(server.PublicKeyAuth!);
             if (!CredSspBinding.VerifyServer(binding, nonce, subjectPublicKey))
                 throw new AuthenticationException("CredSSP server proof did not bind to the TLS key.");
+            token.ThrowIfCancellationRequested();
+            progress?.Report(RdpStage.ServerBindingVerified);
             token.ThrowIfCancellationRequested();
             byte[] password = passwordCredentials();
             byte[] sealedPassword;
