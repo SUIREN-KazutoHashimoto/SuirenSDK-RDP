@@ -85,7 +85,7 @@ internal sealed class ShareReader(McsConnection mcs)
         if (pending.IsEmpty)
         {
             var (fastPath, frame) = await RdpWire.ReadFrameAsync(mcs.Stream, token, allowFastPath: true).ConfigureAwait(false);
-            if (fastPath) return (true, frame, 0);
+            if (fastPath) { mcs.Traffic.Receive(frame.Length); return (true, frame, 0); }
             var data = mcs.ParseIndication(frame, out int channel);
             if (channel != mcs.IoChannel) return (false, data, channel);
             pending = data;

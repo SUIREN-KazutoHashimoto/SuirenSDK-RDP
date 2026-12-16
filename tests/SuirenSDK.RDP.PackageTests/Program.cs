@@ -8,6 +8,8 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+await using var group = new RdpSessionManager();
+if (group.Snapshot().Count != 0) throw new Exception("Unexpected sessions.");
 Func<RdpSession, ValueTask> convert = session => session.SendKeyChordAsync([RdpJapaneseKeys.Convert]);
 _ = convert;
 Func<RdpSession, Task<RdpTermination>> closed = session => session.Completion;

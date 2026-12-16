@@ -1,8 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.6.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.6.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.7.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.7.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 1.6.0 の検証範囲
+## 1.7.0 の検証範囲
+
+`RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。
 
 `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。
 
@@ -23,7 +25,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 1.6.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 1.7.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
 
 ### 描画の計測
 
@@ -46,7 +48,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 1.6.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 1.7.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -68,7 +70,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[1.6.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[1.7.0]" />
 </ItemGroup>
 ```
 

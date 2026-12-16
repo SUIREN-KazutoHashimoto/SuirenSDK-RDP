@@ -7,6 +7,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 {
     internal RdpConnectionSecurity? Security { get; init; }
     internal IReadOnlyDictionary<string, int> Channels { get; init; } = new Dictionary<string, int>();
+    internal TrafficCounter Traffic { get; } = new();
     private const int UserBase = 1001;
     private enum ConnectResult { Successful = 0 }
 
@@ -162,12 +163,15 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 
     internal ValueTask SendAsync(byte[] data, CancellationToken token) => SendChannelAsync(IoChannel, data, token);
 
-    internal ValueTask SendChannelAsync(int channel, byte[] data, CancellationToken token) =>
-        RdpWire.WriteAsync(Stream, RdpWire.Build(w =>
+    internal async ValueTask SendChannelAsync(int channel, byte[] data, CancellationToken token)
+    {
+        await RdpWire.WriteAsync(Stream, RdpWire.Build(w =>
         {
             w.Write((byte)0x64); w.Big16(UserId - UserBase); w.Big16(channel);
             w.Write((byte)0x70); w.PerLength(data.Length); w.Write(data);
-        }), token);
+        }), token).ConfigureAwait(false);
+        Traffic.Send(data.Length);
+    }
 
     internal async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken token) =>
         ParseIndication(await RdpWire.ReadAsync(Stream, token).ConfigureAwait(false));
@@ -191,6 +195,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             throw new RdpUnsupportedException("Unsupported channel or segmented MCS message.");
         var data = pdu.Take(pdu.PerLength());
         pdu.End();
+        Traffic.Receive(data.Length);
         return data;
     }
 }

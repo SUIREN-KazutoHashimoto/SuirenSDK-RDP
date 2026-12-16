@@ -152,6 +152,8 @@ try
         {
             if (debug)
             {
+                var traffic = session.TrafficStatistics;
+                Console.Error.WriteLine($"[debug] Payload received {traffic.ReceivedBytes} bytes, sent {traffic.SentBytes} bytes.");
                 var stats = session.GraphicsStatistics;
                 Console.Error.WriteLine($"[debug] Rectangles {stats.Rectangles}, pixels {stats.Pixels}, body bytes {stats.EncodedBodyBytes}, decode ms {stats.DecodeTime.TotalMilliseconds:F1}.");
             }

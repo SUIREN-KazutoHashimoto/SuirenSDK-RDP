@@ -2,7 +2,9 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 1.6.0 の対応範囲
+## 1.7.0 の対応範囲
+
+`RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。
 
 `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。
 
@@ -17,6 +19,23 @@ Windows から Windows へ直接接続する .NET 10 用クライアント SDK �
 `RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 250・500・1000 ミリ秒の間隔で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
+
+## 複数接続を扱う場合
+
+```csharp
+await using var manager = new RdpSessionManager();
+var id = manager.Add(await RdpClient.ConnectAsync(host, credential, options));
+var session = manager.Get(id);
+// ここで session.ReadEventsAsync を使い、接続ごとに受信します。
+var status = manager.Snapshot().Single(item => item.Id == id);
+if (status.Termination?.Reason is RdpDisconnectReason.TransportLost or RdpDisconnectReason.Timeout)
+{
+    // 再接続の判断と資格情報はアプリから改めて渡します。
+    session = await manager.ReconnectAsync(id, freshCredential, options);
+}
+```
+
+管理 ID はプロセス内の識別子です。再接続後は新しいセッションのイベント受信を開始します。以前のキー入力、クリップボードや音声は再送しません。サーバーからのログオフ、利用者による終了や認証エラーは管理 API の再接続対象にしません。`TrafficStatistics` は MCS のユーザーデータと fast-path 本体の合計で、TCP・TLS のヘッダーは含みません。アイドル画面では長時間データが来ない場合があります。
 
 ## GUI からの利用例
 
@@ -100,4 +119,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.6.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.7.0)

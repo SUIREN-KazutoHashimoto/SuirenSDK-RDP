@@ -761,6 +761,8 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpGraphicsStatistics get_GraphicsStatistics() []
   SuirenSDK.RDP.RdpSessionInfo Info
   SuirenSDK.RDP.RdpSessionInfo get_Info() []
+  SuirenSDK.RDP.RdpTrafficStatistics TrafficStatistics
+  SuirenSDK.RDP.RdpTrafficStatistics get_TrafficStatistics() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion
@@ -852,6 +854,15 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpSessionInfo) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpSessionInfo) [left, right]
+sealed SuirenSDK.RDP.RdpSessionManager : System.Object
+  implements System.IAsyncDisposable
+  SuirenSDK.RDP.RdpSession Get(System.Guid) [id]
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpSessionStatus] Snapshot() []
+  System.Guid Add(SuirenSDK.RDP.RdpSession) [session]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Guid, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [id, credential, options, progress=default, cancellationToken=default]
+  System.Threading.Tasks.ValueTask DisposeAsync() []
+  System.Threading.Tasks.ValueTask`1[System.Boolean] RemoveAsync(System.Guid) [id]
+  Void .ctor() []
 sealed SuirenSDK.RDP.RdpSessionReactivated : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionReactivated]
@@ -868,6 +879,35 @@ sealed SuirenSDK.RDP.RdpSessionReactivated : SuirenSDK.RDP.RdpEvent
   Void set_Info(SuirenSDK.RDP.RdpSessionInfo) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpSessionReactivated, SuirenSDK.RDP.RdpSessionReactivated) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionReactivated, SuirenSDK.RDP.RdpSessionReactivated) [left, right]
+sealed SuirenSDK.RDP.RdpSessionStatus : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionStatus]
+  Boolean Equals(SuirenSDK.RDP.RdpSessionStatus) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsActive init
+  Boolean IsReconnecting init
+  Boolean get_IsActive() []
+  Boolean get_IsReconnecting() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsStatistics Graphics init
+  SuirenSDK.RDP.RdpGraphicsStatistics get_Graphics() []
+  SuirenSDK.RDP.RdpSessionStatus <Clone>$() []
+  SuirenSDK.RDP.RdpTermination Termination init
+  SuirenSDK.RDP.RdpTermination get_Termination() []
+  SuirenSDK.RDP.RdpTrafficStatistics Traffic init
+  SuirenSDK.RDP.RdpTrafficStatistics get_Traffic() []
+  System.Guid Id init
+  System.Guid get_Id() []
+  System.String ToString() []
+  Void .ctor(System.Guid, Boolean, SuirenSDK.RDP.RdpTermination, SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [Id, IsActive, Termination, Traffic, Graphics]
+  Void Deconstruct(System.Guid ByRef, Boolean ByRef, SuirenSDK.RDP.RdpTermination ByRef, SuirenSDK.RDP.RdpTrafficStatistics ByRef, SuirenSDK.RDP.RdpGraphicsStatistics ByRef) [Id, IsActive, Termination, Traffic, Graphics]
+  Void set_Graphics(SuirenSDK.RDP.RdpGraphicsStatistics) [value]
+  Void set_Id(System.Guid) [value]
+  Void set_IsActive(Boolean) [value]
+  Void set_IsReconnecting(Boolean) [value]
+  Void set_Termination(SuirenSDK.RDP.RdpTermination) [value]
+  Void set_Traffic(SuirenSDK.RDP.RdpTrafficStatistics) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionStatus, SuirenSDK.RDP.RdpSessionStatus) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionStatus, SuirenSDK.RDP.RdpSessionStatus) [left, right]
 sealed SuirenSDK.RDP.RdpSspiPackage : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -947,6 +987,34 @@ sealed SuirenSDK.RDP.RdpToggleKeys : System.Enum
   None = 0
   NumLock = 2
   ScrollLock = 1
+sealed SuirenSDK.RDP.RdpTrafficStatistics : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTrafficStatistics]
+  Boolean Equals(SuirenSDK.RDP.RdpTrafficStatistics) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 ReceivedBytes init
+  Int64 ReceivedPackets init
+  Int64 SentBytes init
+  Int64 SentPackets init
+  Int64 get_ReceivedBytes() []
+  Int64 get_ReceivedPackets() []
+  Int64 get_SentBytes() []
+  Int64 get_SentPackets() []
+  System.Nullable`1[System.TimeSpan] SinceLastReceive init
+  System.Nullable`1[System.TimeSpan] SinceLastSend init
+  System.Nullable`1[System.TimeSpan] get_SinceLastReceive() []
+  System.Nullable`1[System.TimeSpan] get_SinceLastSend() []
+  System.String ToString() []
+  Void .ctor(Int64, Int64, Int64, Int64, System.Nullable`1[System.TimeSpan], System.Nullable`1[System.TimeSpan]) [ReceivedBytes, SentBytes, ReceivedPackets, SentPackets, SinceLastReceive, SinceLastSend]
+  Void Deconstruct(Int64 ByRef, Int64 ByRef, Int64 ByRef, Int64 ByRef, System.Nullable`1[System.TimeSpan] ByRef, System.Nullable`1[System.TimeSpan] ByRef) [ReceivedBytes, SentBytes, ReceivedPackets, SentPackets, SinceLastReceive, SinceLastSend]
+  Void set_ReceivedBytes(Int64) [value]
+  Void set_ReceivedPackets(Int64) [value]
+  Void set_SentBytes(Int64) [value]
+  Void set_SentPackets(Int64) [value]
+  Void set_SinceLastReceive(System.Nullable`1[System.TimeSpan]) [value]
+  Void set_SinceLastSend(System.Nullable`1[System.TimeSpan]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpTrafficStatistics) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpTrafficStatistics) [left, right]
 abstract sealed SuirenSDK.RDP.SecurityNegotiation : System.Object
   static Byte[] CreateRequest() []
   static SuirenSDK.RDP.SecuritySelection ParseConfirm(System.ReadOnlySpan`1[System.Byte]) [data]
