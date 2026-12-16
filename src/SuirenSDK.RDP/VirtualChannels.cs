@@ -1,7 +1,7 @@
 namespace SuirenSDK.RDP;
 
 // MS-RDPBCGR 2.2.6.1. One bounded assembly per negotiated channel.
-internal sealed class ChannelAssembly
+internal sealed class ChannelAssembly(int maxBytes = 65536)
 {
     private byte[]? buffer;
     private int offset;
@@ -10,7 +10,7 @@ internal sealed class ChannelAssembly
     {
         var p = new PacketReader(fragment);
         uint length = p.U32(), flags = p.U32();
-        if (length is 0 or > 65536 || p.Remaining is < 1 or > 1600 || (flags & ~0x13u) != 0)
+        if (length == 0 || length > maxBytes || p.Remaining is < 1 or > 1600 || (flags & ~0x13u) != 0)
             throw new InvalidDataException("Invalid virtual channel fragment.");
         if ((flags & 1) != 0)
         {
@@ -39,7 +39,11 @@ public sealed partial class RdpSession
 
     private async ValueTask HandleChannelAsync(int id, ReadOnlyMemory<byte> fragment, CancellationToken token)
     {
-        if (!assemblies.TryGetValue(id, out var assembly)) assemblies[id] = assembly = new();
+        if (!assemblies.TryGetValue(id, out var assembly))
+        {
+            bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
+            assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : 65536);
+        }
         if (assembly.Append(fragment) is not { } data) return;
         await writeGate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -98,6 +102,10 @@ public sealed partial class RdpSession
                 throw;
             }
         }
-        finally { writeGate.Release(); }
+        finally
+        {
+            if (IsClosed) clipboard.Clear();
+            writeGate.Release();
+        }
     }
 }

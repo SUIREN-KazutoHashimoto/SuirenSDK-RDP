@@ -39,6 +39,9 @@ abstract sealed SuirenSDK.RDP.RdpClient : System.Object
   static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectAsync(System.String, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, credential, options, port=3389, progress=default, cancellationToken=default]
 sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClientOptions]
+  Boolean EnableClipboardFiles init
+  Boolean EnableClipboardImages init
+  Boolean EnableClipboardRichText init
   Boolean EnableClipboardText init
   Boolean EnableDisplayControl init
   Boolean EnableDrawingOrders init
@@ -47,6 +50,9 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePointerUpdates init
   Boolean RequireKerberosForDelegation init
+  Boolean get_EnableClipboardFiles() []
+  Boolean get_EnableClipboardImages() []
+  Boolean get_EnableClipboardRichText() []
   Boolean get_EnableClipboardText() []
   Boolean get_EnableDisplayControl() []
   Boolean get_EnableDrawingOrders() []
@@ -78,6 +84,9 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_BitsPerPixel(Int32) [value]
   Void set_ClientName(System.String) [value]
   Void set_ConnectTimeout(System.TimeSpan) [value]
+  Void set_EnableClipboardFiles(Boolean) [value]
+  Void set_EnableClipboardImages(Boolean) [value]
+  Void set_EnableClipboardRichText(Boolean) [value]
   Void set_EnableClipboardText(Boolean) [value]
   Void set_EnableDisplayControl(Boolean) [value]
   Void set_EnableDrawingOrders(Boolean) [value]
@@ -92,19 +101,114 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardData : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardData]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardData) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Success init
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardData <Clone>$() []
+  SuirenSDK.RDP.RdpClipboardFormat Format init
+  SuirenSDK.RDP.RdpClipboardFormat get_Format() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpClipboardFormat, Boolean, System.ReadOnlyMemory`1[System.Byte]) [Format, Success, Data]
+  Void Deconstruct(SuirenSDK.RDP.RdpClipboardFormat ByRef, Boolean ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Format, Success, Data]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Format(SuirenSDK.RDP.RdpClipboardFormat) [value]
+  Void set_Success(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardData, SuirenSDK.RDP.RdpClipboardData) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardData, SuirenSDK.RDP.RdpClipboardData) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardFile : System.Object
+  Int64 Size
+  Int64 get_Size() []
+  System.String Name
+  System.String get_Name() []
+sealed SuirenSDK.RDP.RdpClipboardFileChunk : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardFileChunk]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardFileChunk) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsLast
+  Boolean Success init
+  Boolean get_IsLast() []
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  Int64 BytesThrough
+  Int64 Offset init
+  Int64 get_BytesThrough() []
+  Int64 get_Offset() []
+  SuirenSDK.RDP.RdpClipboardFile File init
+  SuirenSDK.RDP.RdpClipboardFile get_File() []
+  SuirenSDK.RDP.RdpClipboardFileChunk <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpClipboardFile, Int64, Boolean, System.ReadOnlyMemory`1[System.Byte]) [File, Offset, Success, Data]
+  Void Deconstruct(SuirenSDK.RDP.RdpClipboardFile ByRef, Int64 ByRef, Boolean ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [File, Offset, Success, Data]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_File(SuirenSDK.RDP.RdpClipboardFile) [value]
+  Void set_Offset(Int64) [value]
+  Void set_Success(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFileChunk, SuirenSDK.RDP.RdpClipboardFileChunk) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFileChunk, SuirenSDK.RDP.RdpClipboardFileChunk) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardFileList : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardFileList]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardFileList) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Success init
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardFileList <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] Files init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] get_Files() []
+  System.String ToString() []
+  Void .ctor(Boolean, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [Success, Files]
+  Void Deconstruct(Boolean ByRef, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] ByRef) [Success, Files]
+  Void set_Files(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [value]
+  Void set_Success(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFileList, SuirenSDK.RDP.RdpClipboardFileList) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFileList, SuirenSDK.RDP.RdpClipboardFileList) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardFormat : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Dib = 0
+  Html = 1
+  RichText = 2
 sealed SuirenSDK.RDP.RdpClipboardFormatsChanged : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardFormatsChanged]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   Boolean Equals(SuirenSDK.RDP.RdpClipboardFormatsChanged) [other]
   Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
   Boolean Equals(System.Object) [obj]
+  Boolean HasDib init
+  Boolean HasFiles init
+  Boolean HasHtml init
+  Boolean HasRichText init
   Boolean HasUnicodeText init
+  Boolean get_HasDib() []
+  Boolean get_HasFiles() []
+  Boolean get_HasHtml() []
+  Boolean get_HasRichText() []
   Boolean get_HasUnicodeText() []
   Int32 GetHashCode() []
   SuirenSDK.RDP.RdpClipboardFormatsChanged <Clone>$() []
   System.String ToString() []
   Void .ctor(Boolean) [HasUnicodeText]
   Void Deconstruct(Boolean ByRef) [HasUnicodeText]
+  Void set_HasDib(Boolean) [value]
+  Void set_HasFiles(Boolean) [value]
+  Void set_HasHtml(Boolean) [value]
+  Void set_HasRichText(Boolean) [value]
   Void set_HasUnicodeText(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFormatsChanged, SuirenSDK.RDP.RdpClipboardFormatsChanged) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFormatsChanged, SuirenSDK.RDP.RdpClipboardFormatsChanged) [left, right]
@@ -480,10 +584,17 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] get_Completion() []
+  System.Threading.Tasks.ValueTask CancelClipboardFileRequestAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask ClearClipboardOfferAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask DisconnectAsync() []
   System.Threading.Tasks.ValueTask DisposeAsync() []
+  System.Threading.Tasks.ValueTask OfferClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [format, data, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardFileAsync(System.String, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [name, data, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask ReleasePressedKeysAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.Threading.CancellationToken) [format, token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardFileChunkAsync(SuirenSDK.RDP.RdpClipboardFile, Int64, Int32, System.Threading.CancellationToken) [file, offset, count=65536, token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardFilesAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestClipboardTextAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestDesktopResizeAsync(Int32, Int32, Int32, System.Threading.CancellationToken) [width, height, desktopScalePercent=100, token=default]
   System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]

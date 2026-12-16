@@ -45,6 +45,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         this.options = options is null ? new RdpClientOptions { BitsPerPixel = share.Info.BitsPerPixel,
             ReceivePointerUpdates = share.Info.ReceivePointerUpdates } :
             options with { OnRevocationUnavailable = null, OnSelfSignedCertificate = null };
+        clipboard = new(this.options);
         this.host = host;
         this.port = port;
         this.share = share;

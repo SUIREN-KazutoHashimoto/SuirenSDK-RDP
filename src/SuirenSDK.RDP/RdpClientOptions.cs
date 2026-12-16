@@ -12,7 +12,11 @@ public sealed record RdpClientOptions
     public bool EnableDisplayControl { get; init; }
     /// <summary>Opt in to text offers and requests. This never accesses the OS clipboard.</summary>
     public bool EnableClipboardText { get; init; }
-    internal string[] ChannelNames => (EnableDisplayControl, EnableClipboardText) switch
+    public bool EnableClipboardImages { get; init; }
+    public bool EnableClipboardRichText { get; init; }
+    public bool EnableClipboardFiles { get; init; }
+    internal bool ComplexClipboard => EnableClipboardImages || EnableClipboardRichText || EnableClipboardFiles;
+    internal string[] ChannelNames => (EnableDisplayControl, EnableClipboardText || ComplexClipboard) switch
     {
         (true, true) => ["drdynvc", "cliprdr"],
         (true, false) => ["drdynvc"],

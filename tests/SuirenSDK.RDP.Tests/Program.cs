@@ -61,6 +61,7 @@ await InputTests.RunAsync();
 await GraphicsTests.RunAsync(args is ["--benchmark"]);
 await ChannelTests.RunAsync();
 await ClipboardTests.RunAsync();
+await ClipboardTransferTests.RunAsync();
 var duration = args switch
 {
     ["--soak"] => TimeSpan.FromHours(8),

@@ -2,7 +2,9 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 1.3.0 の対応範囲
+## 1.4.0 の対応範囲
+
+クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。
 
 `RdpJapaneseKeys` に変換・無変換・かな・円記号などのスキャンコードを用意しました。`SendKeyChordAsync` は 1〜16 キーをまとめて送り、すでに押されていたキーを維持します。フォーカスを失ったら `ReleasePressedKeysAsync` で解放できます。`SendCommittedTextAsync` は最大 4096 UTF-16 コード単位の確定文字列を検証してからサロゲートペアを維持して分割送信します。送信途中のキャンセルでは一部が届いている場合があります。`SupportsExtendedMouse` が有効なときは X1/X2 を送れます。`SendScrollAsync` は Windows の符号付き 16 ビットのホイール量を扱います。
 
@@ -67,7 +69,7 @@ static async Task ReceiveAsync(RdpSession session,
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。
 - 単一画面で `EnableDisplayControl = true` を指定した場合、`RdpDisplayControlReady` の後に `await session.RequestDesktopResizeAsync(1280, 720, 125)` で画面サイズと表示スケールを要求できます。幅は 200〜4096 の偶数、高さは 200〜2160、スケールは 100〜500 % です。サーバーが通知した画素数の上限も適用します。確定した寸法は `RdpSessionReactivated.Info` を参照してください。
-- RD Gateway、ファイル転送、音声は対象外です。
+- RD Gateway、ドライブのリダイレクト、音声は対象外です。
 
 ## テキストのコピーと貼り付け
 
@@ -79,4 +81,13 @@ static async Task ReceiveAsync(RdpSession session,
 
 NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操作は一つずつ完了を待ちます。テキスト本体やイベントのシリアライズ結果をログに記録しないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.3.0)
+## 画像・書式付きテキストとファイル
+
+`RdpClipboardReady` の後で、利用者が選んだデータに限り提供・要求します。応答はイベントの受信ループで処理します。送信と受信を同時に開始せず、前の応答を待ってください。
+
+- `RdpClipboardFormatsChanged` で `HasDib`、`HasHtml`、`HasRichText` を確認します。`RequestClipboardDataAsync(format)` に対する `RdpClipboardData.Success` が真なら `Data` が形式本来のバイト列です。`OfferClipboardDataAsync(format, data)` で提供できます。1 形式最大 4 MiB です。HTML と RTF は長い形式名の交渉が必要です。信頼できない内容を直接描画・実行しないでください。
+- `HasFiles` が真なら `RequestClipboardFilesAsync()` で一覧を取得できます。`RdpClipboardFileList.Files` の各要素は表示名とサイズです。単一階層でサイズが既知の 4 GiB 未満の通常ファイルに限り、最大 128 件まで扱います。受信側で保存先を決定し、相手の表示名をパスに使用しないでください。
+- 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
+- 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
+
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.4.0)
