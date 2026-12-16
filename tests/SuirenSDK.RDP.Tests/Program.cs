@@ -64,10 +64,13 @@ await MonitorTests.RunAsync();
 await AudioTests.RunAsync();
 await ManagerTests.RunAsync();
 await PresenterTests.RunAsync();
+await NetworkConditionTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
 var duration = args switch
 {
+    ["--soak-day"] => TimeSpan.FromHours(24),
+    ["--soak-72h"] => TimeSpan.FromHours(72),
     ["--soak"] => TimeSpan.FromHours(8),
     ["--soak-minutes", var minutes] when int.TryParse(minutes, out var n) && n is >= 1 and <= 4320
         => TimeSpan.FromMinutes(n),
