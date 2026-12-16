@@ -8,6 +8,9 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+if (new RdpGraphicsPipelineReady(0xa0002) { Mode = RdpGraphicsMode.Avc444 }.Mode != RdpGraphicsMode.Avc444 ||
+    new RdpClientOptions { BitsPerPixel = 32, GraphicsMode = RdpGraphicsMode.Avc420 }.GraphicsMode != RdpGraphicsMode.Avc420)
+    throw new Exception("AVC mode was lost.");
 if (new RdpClientOptions().GraphicsMode != RdpGraphicsMode.Classic ||
     new RdpClientOptions { BitsPerPixel = 32, GraphicsMode = RdpGraphicsMode.Progressive }.GraphicsMode != RdpGraphicsMode.Progressive)
     throw new Exception("Unexpected graphics default.");

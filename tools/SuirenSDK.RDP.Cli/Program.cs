@@ -3,7 +3,7 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--gfx | --gfx-progressive] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
@@ -18,7 +18,7 @@ for (int i = 0; i < args.Length; i++)
     if (option == "--fit-window") continue;
     if (option == "--check-audio") continue;
     if (option == "--local-ime") continue;
-    if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive") continue;
+    if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive" or "--gfx-avc420" or "--gfx-avc444") continue;
     if (option == "--debug") { debug = true; continue; }
     if (option == "--check-tls") { checkTls = true; continue; }
     if (option == "--mcs-only") { mcsOnly = true; continue; }
@@ -50,8 +50,9 @@ if (checkAudio && (checkTls || mcsOnly || view || observeMinutes > 0)) return In
 bool fitWindow = seen.Contains("--fit-window");
 bool progressive = seen.Contains("--gfx-progressive");
 bool gfx = seen.Contains("--gfx");
-if (gfx && progressive) return Invalid();
-if (gfx || progressive)
+bool avc420 = seen.Contains("--gfx-avc420"), avc444 = seen.Contains("--gfx-avc444");
+if (new[] { gfx, progressive, avc420, avc444 }.Count(x => x) > 1) return Invalid();
+if (gfx || progressive || avc420 || avc444)
 {
     if (!view || fitWindow || resizeWidth != 0 || (seen.Contains("--bpp") && bpp != 32)) return Invalid();
     bpp = 32;
@@ -104,7 +105,8 @@ try
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
         EnableAudioOutput = checkAudio,
-        GraphicsMode = progressive ? RdpGraphicsMode.Progressive : gfx ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Classic,
+        GraphicsMode = avc444 ? RdpGraphicsMode.Avc444 : avc420 ? RdpGraphicsMode.Avc420 :
+            progressive ? RdpGraphicsMode.Progressive : gfx ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Classic,
         EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),
         EnableDrawingOrders = seen.Contains("--graphics-extensions"),
         EnableDisplayControl = resizeWidth != 0 || fitWindow

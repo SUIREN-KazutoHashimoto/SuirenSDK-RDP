@@ -97,7 +97,12 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                             first = false;
                         }
                     }
-                    else if (next is RdpGraphicsPipelineReady) progress.Mark(CliStage.GraphicsPipelineReady);
+                    else if (next is RdpGraphicsPipelineReady pipeline)
+                    {
+                        progress.Mark(CliStage.GraphicsPipelineReady);
+                        if (pipeline.Mode == RdpGraphicsMode.Avc420) progress.Mark(CliStage.Avc420Negotiated);
+                        else if (pipeline.Mode == RdpGraphicsMode.Avc444) progress.Mark(CliStage.Avc444Negotiated);
+                    }
                     else if (next is RdpGraphicsPipelineClosed) progress.Mark(CliStage.GraphicsPipelineClosed);
                     else if (next is RdpDisplayControlClosed) displayReady = null;
                     else if (next is RdpDisplayControlReady available && fitWindow)

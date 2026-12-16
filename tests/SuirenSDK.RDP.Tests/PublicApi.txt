@@ -461,6 +461,8 @@ sealed SuirenSDK.RDP.RdpGraphicsMode : System.Enum
   implements System.IConvertible
   implements System.IFormattable
   implements System.ISpanFormattable
+  Avc420 = 3
+  Avc444 = 4
   Classic = 0
   Progressive = 2
   RemoteFx = 1
@@ -483,12 +485,15 @@ sealed SuirenSDK.RDP.RdpGraphicsPipelineReady : SuirenSDK.RDP.RdpEvent
   Boolean Equals(SuirenSDK.RDP.RdpGraphicsPipelineReady) [other]
   Boolean Equals(System.Object) [obj]
   Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsMode Mode init
+  SuirenSDK.RDP.RdpGraphicsMode get_Mode() []
   SuirenSDK.RDP.RdpGraphicsPipelineReady <Clone>$() []
   System.String ToString() []
   UInt32 Version init
   UInt32 get_Version() []
   Void .ctor(UInt32) [Version]
   Void Deconstruct(UInt32 ByRef) [Version]
+  Void set_Mode(SuirenSDK.RDP.RdpGraphicsMode) [value]
   Void set_Version(UInt32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsPipelineReady, SuirenSDK.RDP.RdpGraphicsPipelineReady) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsPipelineReady, SuirenSDK.RDP.RdpGraphicsPipelineReady) [left, right]

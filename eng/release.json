@@ -1,6 +1,6 @@
 {
-  "version": "2.1.0",
-  "previousVersion": "2.0.0",
-  "baseCommit": "878c501d729b10e8f828efed8c3a58cb3760546084a31cb38de8209d405792fe",
-  "notes": "## SuirenSDK.RDP 2.1.0\n\n* RDP 8 の描画チャネルを試験機能として追加しました。既定の Classic では従来の画面更新方式を使います。\n* セッションごとに RemoteFX または Progressive を選択できます。面の作成とコピー、キャッシュ、分割受信、圧縮の展開、フレーム終端での更新と確認応答を処理します。アプリには既存の RdpBitmap で届きます。\n* Windows CLI の固定サイズのビューアーで --view --gfx または --view --gfx-progressive と --debug を指定できます。GraphicsPipelineReady はチャネルの合意を示します。実際の表示も併せて確認してください。\n\nこの描画機能は合成データと公開仕様の例で検証しました。実機との互換性は未確認です。H.264、ClearCodec 内の NSCodec、描画チャネル単独の動的なサイズ変更には対応しません。未対応形式を受け取った場合は接続を終了します。再接続には明示的な利用者の操作が必要です。"
+  "version": "2.2.0",
+  "previousVersion": "2.1.0",
+  "baseCommit": "e09fe3f273c4409232f47b564bfe39d98d519cdc6df694ee2116271f48f77cfd",
+  "notes": "## SuirenSDK.RDP 2.2.0\n\n* 固定サイズの 32 bpp ビューアーに試験機能の AVC420 と AVC444 v1 を追加しました。CLI は --view --gfx-avc420 または --view --gfx-avc444、SDK は RdpGraphicsMode で指定できます。既定の Classic は変わりません。\n* Windows 標準の Media Foundation で H.264 を復号します。Direct3D 11 デバイスの初期化または最初の復号で利用できなかった場合はソフトウェアで試します。デコーダーを初期化できない場合は AVC を提示しません。\n* RdpGraphicsPipelineReady.Mode でサーバーが選んだモードを確認できます。実際のコーデック使用や GPU での実行を示すものではありません。\n\n実機での動画表示と GPU 動作は未確認です。AVC444 v2、形状の異なる映像、途中のデバイス障害からの復旧には未対応です。"
 }

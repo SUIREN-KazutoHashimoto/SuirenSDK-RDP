@@ -1,20 +1,42 @@
 namespace SuirenSDK.RDP;
 
 /// <summary>Server accepted the negotiated graphics pipeline. No frame is implied.</summary>
-public sealed record RdpGraphicsPipelineReady(uint Version) : RdpEvent;
+public sealed record RdpGraphicsPipelineReady(uint Version) : RdpEvent
+{
+    public RdpGraphicsMode Mode { get; init; }
+}
 public sealed record RdpGraphicsPipelineClosed : RdpEvent;
 
 // MS-RDPEDYC version 1 transport and MS-RDPEGFX 2.1. The server compresses messages;
 // outbound commands consist only of the graphics PDU and dynamic channel header.
-internal sealed class GraphicsChannel(RdpGraphicsMode mode)
+internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecode = null)
 {
     private uint? id;
     private GraphicsCompression? bulk;
     private GraphicsSurfaces? graphics;
     private byte[]? assembly;
     private int position;
-    private const uint Version = 0x80004;
-    private readonly uint profile = mode == RdpGraphicsMode.RemoteFx ? 1u : 2u; // thin client or small cache
+    private readonly List<(uint Version, uint Flags, RdpGraphicsMode Mode)> offered = [];
+
+    private byte[] Offer(RdpSessionInfo info)
+    {
+        offered.Clear();
+        offered.Add(mode == RdpGraphicsMode.RemoteFx ? (0x80004u, 1u, mode) :
+            (0x80004u, 2u, RdpGraphicsMode.Progressive));
+        if (mode is RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 &&
+            info.Width <= 4096 && info.Height <= 4096 &&
+            ((info.Width + 15) & ~15) * ((info.Height + 15) & ~15) <= 4096 * 2304 &&
+            (canDecode ?? MediaFoundationAvc.Available)())
+        {
+            offered.Add((0x80105, 0x12, RdpGraphicsMode.Avc420));
+            if (mode == RdpGraphicsMode.Avc444) offered.Add((0xa0002, 2, mode));
+        }
+        return Send(0x12, 2 + offered.Count * 12, w =>
+        {
+            w.U16(offered.Count);
+            foreach (var item in offered) { w.Write(item.Version); w.Write(4u); w.Write(item.Flags); }
+        });
+    }
 
     internal List<byte[]>? Route(byte[] data, uint? display, uint? audio, RdpSessionInfo info, Queue<RdpEvent> events,
         Action<IReadOnlyList<RdpBitmap>, int, long> emit)
@@ -40,10 +62,7 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode)
             if (id is not null) return [result];
             id = channel;
             bulk = new();
-            return [result, Send(0x12, 14, w =>
-            {
-                w.U16(1); w.Write(Version); w.Write(4u); w.Write(profile);
-            })];
+            return [result, Offer(info)];
         }
         if (channel != id) return null;
         if (command == 4)
@@ -87,10 +106,14 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode)
             var body = new PacketReader(stream.Take((int)bytes - 8));
             if (graphics is null)
             {
-                if (type != 0x13 || body.U32() != Version || body.U32() != 4 || body.U32() != profile)
+                if (type != 0x13 || body.Remaining != 12) throw new InvalidDataException("Expected graphics capabilities.");
+                uint version = body.U32(), length = body.U32(), bits = body.U32();
+                int index = offered.FindIndex(c => c.Version == version && c.Flags == bits);
+                if (length != 4 || index < 0)
                     throw new RdpUnsupportedException("Unexpected graphics capability selection.");
-                graphics = new();
-                events.Enqueue(new RdpGraphicsPipelineReady(Version));
+                var selected = offered[index].Mode;
+                graphics = new(selected);
+                events.Enqueue(new RdpGraphicsPipelineReady(version) { Mode = selected });
             }
             else if (graphics.Process(type, body, info, ref pixels) is { } frame)
             {

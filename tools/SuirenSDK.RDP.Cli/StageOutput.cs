@@ -6,7 +6,7 @@ internal enum CliStage
     TlsCheck, ChannelCheck, SessionCheck, Viewer, RevocationWarning, SelfSignedWarning, NameMismatch, ContinueOnce,
     WindowOpened, FirstBitmap, LogonNotification, ObservationTimeout, Cancelled, Failed, Finished,
     KeyboardSynchronized, RefreshRequested, RefreshUnsupported, ReadStarted, FirstBitmapDelayed,
-    RefreshRetried, FirstPaint, PaintSkipped, GraphicsPipelineReady, GraphicsPipelineClosed
+    RefreshRetried, FirstPaint, PaintSkipped, GraphicsPipelineReady, GraphicsPipelineClosed, Avc420Negotiated, Avc444Negotiated
 }
 
 // Accept only local milestones. No argv, identifiers, peer text, packet data or input events.

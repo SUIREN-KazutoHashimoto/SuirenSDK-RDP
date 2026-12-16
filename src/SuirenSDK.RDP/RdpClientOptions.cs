@@ -2,7 +2,7 @@ using System.Text;
 
 namespace SuirenSDK.RDP;
 
-public enum RdpGraphicsMode { Classic, RemoteFx, Progressive }
+public enum RdpGraphicsMode { Classic, RemoteFx, Progressive, Avc420, Avc444 }
 
 public sealed record RdpClientOptions
 {

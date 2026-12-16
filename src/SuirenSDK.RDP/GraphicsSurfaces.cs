@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 namespace SuirenSDK.RDP;
 
 // MS-RDPEGFX 2.2.2. Desktop mappings only. Publish immutable damage snapshots at END_FRAME.
-internal sealed class GraphicsSurfaces
+internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Progressive,
+    Func<int, int, IAvcDecoder>? createDecoder = null)
 {
     internal sealed record Frame(uint Id, uint Count, List<RdpBitmap> Pixels);
     private sealed record Image(int Width, int Height, byte[] Data);
@@ -14,6 +15,7 @@ internal sealed class GraphicsSurfaces
         internal readonly byte[] Data = new byte[width * height * 4];
         internal int X = -1, Y;
         internal RdpRegion Dirty;
+        internal AvcBitmap? Video;
 
         internal void Validate(RdpRegion r)
         {
@@ -55,7 +57,7 @@ internal sealed class GraphicsSurfaces
     private readonly ClearBitmap clear = new();
     private uint? frame;
     private uint decoded;
-    private int allocated, cached, work;
+    private int allocated, cached, work, videoCount;
     private static InvalidDataException Bad() => new("Invalid graphics surface operation.");
     private Surface Get(int id) => surfaces.TryGetValue(id, out var result) ? result : throw Bad();
     private void Charge(int pixels)
@@ -157,6 +159,7 @@ internal sealed class GraphicsSurfaces
                 if (!surfaces.Remove(removedId, out var removed)) throw Bad();
                 remote.Forget(removedId);
                 allocated -= removed.Width * removed.Height;
+                if (removed.Video is not null) { removed.Video.Dispose(); videoCount--; }
                 Array.Clear(removed.Data);
                 break;
             case 0x0b:
@@ -229,6 +232,21 @@ internal sealed class GraphicsSurfaces
         if (p.U32() != p.Remaining) throw Bad();
         int width = rect.Width, height = rect.Height, count = width * height;
         Charge(count);
+        if (codec is 11 or 14)
+        {
+            if (mode is not (RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444) ||
+                (codec == 14 && mode != RdpGraphicsMode.Avc444))
+                throw new RdpUnsupportedException("AVC codec not negotiated.");
+            if (target.Video is null)
+            {
+                if (videoCount >= 4 || target.Width > 4096 || target.Height > 4096 ||
+                    ((target.Width + 15) & ~15) * ((target.Height + 15) & ~15) > 4096 * 2304) throw Bad();
+                target.Video = new(target.Width, target.Height, createDecoder ?? ((w, h) => new MediaFoundationAvc(w, h)));
+                videoCount++;
+            }
+            target.Video.Apply(p, codec == 14, rect, target.Data, target.Mark, Charge);
+            return;
+        }
         if (codec == 3)
         {
             remote.Decode(p, target.Data, target.Width, rect);
@@ -274,7 +292,12 @@ internal sealed class GraphicsSurfaces
 
     internal void Clear()
     {
-        foreach (var surface in surfaces.Values) Array.Clear(surface.Data);
+        foreach (var surface in surfaces.Values)
+        {
+            surface.Video?.Dispose();
+            Array.Clear(surface.Data);
+        }
+        videoCount = 0;
         surfaces.Clear();
         foreach (var image in cache.Values) Array.Clear(image.Data);
         cache.Clear();
