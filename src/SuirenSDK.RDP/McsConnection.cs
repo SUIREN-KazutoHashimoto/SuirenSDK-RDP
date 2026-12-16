@@ -110,8 +110,8 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                 switch (type)
                 {
                     case 0x0c01:
-                        if (core || block.Remaining is not (4 or 8 or 12) || block.U32() < 0x80004 ||
-                            (block.Remaining >= 4 && block.U32() != 3))
+                        if (core || block.Remaining is not (8 or 12) || block.U32() < 0x80004 ||
+                            block.U32() != 3)
                             throw new InvalidDataException("Invalid GCC core settings or protocol echo.");
                         core = true;
                         break;
@@ -149,7 +149,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         if (opcode != 0x68) throw new InvalidDataException("Expected MCS Send Data Indication.");
         pdu.Big16(); // server initiator
         if (pdu.Big16() != IoChannel || (pdu.Byte() & 0x30) != 0x30)
-            throw new NotSupportedException("Unsupported channel or segmented MCS message.");
+            throw new RdpUnsupportedException("Unsupported channel or segmented MCS message.");
         var data = pdu.Take(pdu.PerLength());
         pdu.End();
         return data;

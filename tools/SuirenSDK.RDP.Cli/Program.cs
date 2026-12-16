@@ -3,17 +3,19 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--mcs-only]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--mcs-only | --view]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int port = 3389;
 uint layout = 0x0409;
+bool mcsOnly = false, view = false;
 var seen = new HashSet<string>();
 for (int i = 0; i < args.Length; i++)
 {
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
-    if (option == "--mcs-only") { continue; }
+    if (option == "--mcs-only") { mcsOnly = true; continue; }
+    if (option == "--view") { view = true; continue; }
     if (++i >= args.Length || args[i].StartsWith("--", StringComparison.Ordinal)) return Invalid();
     switch (option)
     {
@@ -25,7 +27,7 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
-if (host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
+if ((mcsOnly && view) || host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
 if (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected)
 {
     Console.Error.WriteLine("A Windows interactive console is required.");
@@ -46,11 +48,23 @@ try
     password.MakeReadOnly();
     var options = new RdpClientOptions { ClientName = clientName, KeyboardLayout = layout };
     var credential = new NetworkCredential(user, password, domain);
-    await RdpClient.ProbeChannelsAsync(host, credential, options, port, new StageOutput(), stop.Token);
-    return 0;
+    var progress = new StageOutput();
+    if (mcsOnly)
+    {
+        await RdpClient.ProbeChannelsAsync(host, credential, options, port, progress, stop.Token);
+        return 0;
+    }
+    await using var session = await RdpClient.ConnectAsync(host, credential, options, port, progress, stop.Token);
+    Console.WriteLine($"Desktop {session.Info.Width} x {session.Info.Height}, {session.Info.BitsPerPixel} bpp.");
+    if (view)
+    {
+        new DesktopWindow(session).Run(stop.Token);
+        return 0;
+    }
+    return await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error, stop.Token);
 }
 catch (OperationCanceledException) { Console.Error.WriteLine("Cancelled."); return 130; }
-catch (RdpException error) { Console.Error.WriteLine($"RDP failed ({error.Error})."); return 1; }
+catch (RdpException error) { Console.Error.WriteLine(error.Message); return 1; }
 catch (Exception) { Console.Error.WriteLine("Local CLI operation failed."); return 1; }
 
 static int Invalid() { Console.Error.WriteLine(Usage); return 2; }
@@ -72,7 +86,11 @@ static void ReadKeys(Action<char> append, Func<int> length, Action erase, Cancel
         if (input.Key == ConsoleKey.Escape) throw new OperationCanceledException();
         if (input.Key == ConsoleKey.Enter) { Console.WriteLine(); return; }
         if (input.Key == ConsoleKey.Backspace) { if (length() > 0) erase(); continue; }
-        if (!char.IsControl(input.KeyChar) && length() < 1024) append(input.KeyChar);
+        if (!char.IsControl(input.KeyChar))
+        {
+            if (length() >= 1024) throw new ArgumentOutOfRangeException("input");
+            append(input.KeyChar);
+        }
     }
 }
 

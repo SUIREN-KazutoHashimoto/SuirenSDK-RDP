@@ -23,7 +23,8 @@ internal sealed class PacketReader(ReadOnlyMemory<byte> data)
     internal int PerLength()
     {
         int first = Byte();
-        return first < 128 ? first : ((first & 127) << 8) | Byte();
+        if (first >= 0xc0) throw new RdpUnsupportedException("Fragmented PER lengths are unsupported.");
+        return first < 128 ? first : ((first & 63) << 8) | Byte();
     }
     internal void Expect(ReadOnlySpan<byte> value)
     {
@@ -51,7 +52,7 @@ internal static class RdpWire
         w.Write(BinaryPrimitives.ReverseEndianness(checked((ushort)value)));
     internal static void PerLength(this BinaryWriter w, int size)
     {
-        if ((uint)size > 0x7fff) throw new InvalidDataException("MCS payload exceeds the size limit.");
+        if ((uint)size > 0x3fff) throw new InvalidDataException("MCS payload exceeds the size limit.");
         if (size < 128) w.Write((byte)size);
         else w.Big16(size | 0x8000);
     }

@@ -7,9 +7,9 @@ public static partial class RdpClient
 {
     public static Task<RdpSession> ConnectAsync(string host, NetworkCredential credential, RdpClientOptions options,
         int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
-        OpenAsync(host, credential, options, port, progress, async (mcs, token) =>
+        OpenAsync(host, credential, options, port, progress, async (mcs, address, token) =>
         {
-            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, token).ConfigureAwait(false);
+            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token).ConfigureAwait(false);
             progress?.Report(RdpStage.SessionActive);
             return new RdpSession(share, reader);
         }, cancellationToken);
@@ -21,6 +21,7 @@ public sealed class RdpSession : IAsyncDisposable
 {
     private readonly ActiveShare share;
     private readonly ShareReader reader;
+    private readonly HashSet<int> pressedKeys = [];
     private readonly Queue<RdpEvent> pending = new();
     private readonly SemaphoreSlim readGate = new(1), writeGate = new(1);
     private readonly object closeLock = new();
@@ -49,7 +50,7 @@ public sealed class RdpSession : IAsyncDisposable
                     case 2:
                         int update = body.U16();
                         if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
-                        if (update != 1) throw new NotSupportedException("Unsupported graphics update.");
+                        if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
                         foreach (var bitmap in BitmapUpdate.Decode(body, Info)) pending.Enqueue(bitmap);
                         break;
                     case 38:
@@ -59,7 +60,7 @@ public sealed class RdpSession : IAsyncDisposable
                     case 41: // Keyboard indicators.
                     case 47: // Nonzero error already handled in ReadData.
                         break;
-                    default: throw new NotSupportedException("Unsupported session data PDU.");
+                    default: throw new RdpUnsupportedException("Unsupported session data PDU.");
                 }
             }
             return pending.Dequeue();
@@ -67,7 +68,7 @@ public sealed class RdpSession : IAsyncDisposable
         catch (Exception error)
         {
             Abort();
-            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
             throw;
         }
         finally { readGate.Release(); }
@@ -146,6 +147,12 @@ public sealed class RdpSession : IAsyncDisposable
         try
         {
             ThrowIfClosed();
+            if (type == 4)
+            {
+                int key = first | (flags & 0x100);
+                bool wasDown = (flags & 0x8000) != 0 ? pressedKeys.Remove(key) : !pressedKeys.Add(key);
+                if (wasDown) flags |= 0x4000;
+            }
             await share.SendDataAsync(28, RdpWire.Build(w =>
             {
                 w.U16(1); w.U16(0); w.Write(0u); w.U16(type); w.U16(flags); w.U16(first); w.U16(second);
@@ -154,7 +161,7 @@ public sealed class RdpSession : IAsyncDisposable
         catch (Exception error)
         {
             Abort();
-            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
             throw;
         }
         finally { writeGate.Release(); }

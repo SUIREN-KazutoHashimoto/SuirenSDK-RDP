@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using System.Net;
 using SuirenSDK.RDP;
 
 internal static class SessionTests
@@ -29,7 +29,7 @@ internal static class SessionTests
         byte[] sequence = [.. Indication(License), .. Indication(demand), .. Indication([.. sync, .. cooperate, .. grant, .. font, .. plainLogon, .. graphics])];
         var stream = new ScriptedStream(sequence);
         var mcs = new McsConnection(stream, User, Io);
-        var (share, reader) = await SessionActivation.OpenAsync(mcs, options, default);
+        var (share, reader) = await SessionActivation.OpenAsync(mcs, options, IPAddress.Loopback, default);
         await using var session = new RdpSession(share, reader);
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
@@ -44,7 +44,7 @@ internal static class SessionTests
         await session.SendPointerAsync(22, 33, RdpPointerAction.Move);
         await session.SendPointerAsync(22, 33, RdpPointerAction.LeftDown);
         await session.SendPointerAsync(22, 33, RdpPointerAction.LeftUp);
-        string[] expected = ["040000011C000000", "040000811C000000", "0180000816002100", "0180009016002100", "0180001016002100"];
+        string[] expected = ["040000011C000000", "040000C11C000000", "0180000816002100", "0180009016002100", "0180001016002100"];
         McsTests.Check(expected.Select((hex, i) => stream.Sent[6 + i].AsSpan()[^8..].SequenceEqual(Convert.FromHexString(hex))).All(x => x),
             "Ordered extended key transitions, pointer motion and button transitions");
         try { await session.SendPointerAsync(800, 0, RdpPointerAction.Move); throw new Exception("Invalid coordinate."); }
@@ -54,13 +54,21 @@ internal static class SessionTests
             "Out-of-range input is local and disconnect is idempotent");
 
         var premature = new McsConnection(new ScriptedStream([.. Indication(License), .. Indication(demand), .. Indication(font)]), User, Io);
-        try { await SessionActivation.OpenAsync(premature, options, default); throw new Exception("Premature activation."); }
+        try { await SessionActivation.OpenAsync(premature, options, IPAddress.Loopback, default); throw new Exception("Premature activation."); }
         catch (InvalidDataException) { McsTests.Check(true, "Font Map alone cannot activate a session"); }
         var licensing = new McsConnection(new ScriptedStream(Indication([0x80, 0, 0, 0, 1])), User, Io);
-        try { await SessionActivation.OpenAsync(licensing, options, default); throw new Exception("License bypass."); }
+        try { await SessionActivation.OpenAsync(licensing, options, IPAddress.Loopback, default); throw new Exception("License bypass."); }
         catch (NotSupportedException) { McsTests.Check(true, "Unsupported licensing exchange stops activation"); }
         try { RdpSession.ReadLogon(new PacketReader(new byte[] { 2, 0, 0, 0 })); throw new Exception("Truncated logon."); }
         catch (InvalidDataException) { McsTests.Check(true, "Malformed logon notification cannot confirm logon"); }
+        var probeStream = new ScriptedStream([.. Indication(graphics), .. Indication(plainLogon)]);
+        var probeMcs = new McsConnection(probeStream, User, Io);
+        await using var probeSession = new RdpSession(share with { Mcs = probeMcs }, new ShareReader(probeMcs));
+        using var report = new StringWriter();
+        int result = await SessionProbe.ObserveAsync(probeSession, TimeSpan.FromSeconds(5), report, TextWriter.Null, default);
+        McsTests.Check(result == 0 && report.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .SequenceEqual(new[] { "First bitmap received.", "Server logon notification received." }) && probeStream.Sent.Count == 0,
+            "Default CLI probe observes both server events and sends no input");
         CompressionTests();
     }
 
@@ -78,7 +86,7 @@ internal static class SessionTests
         var types = new List<int>();
         for (int i = 0; i < count; i++) { types.Add(caps.U16()); caps.Take(caps.U16() - 4); }
         caps.End();
-        McsTests.Check(types.SequenceEqual(new[] { 1, 2, 3, 8, 13 }), "Confirm Active capability lengths and count");
+        McsTests.Check(types.SequenceEqual(new[] { 1, 2, 3, 4, 8, 13, 15, 16, 17, 20, 12 }), "Confirm Active capability lengths and count");
     }
 
     private static void CompressionTests()

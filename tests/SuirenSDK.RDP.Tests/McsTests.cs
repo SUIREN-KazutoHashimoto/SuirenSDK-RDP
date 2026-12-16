@@ -28,6 +28,11 @@ internal static class McsTests
             BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(core + 212)) == 2 &&
             Encoding.ASCII.GetString(request).Contains("Duca"), "GCC core layout, name, selected protocol");
         Check(McsConnection.ParseResponse(Response) == 1007, "BER/PER GCC server channel assignment");
+        byte[] differentProtocols = Response;
+        int coreBlock = Array.IndexOf(differentProtocols, (byte)0x0c, differentProtocols.Length - 32) - 1;
+        differentProtocols[coreBlock + 8] = 1;
+        try { McsConnection.ParseResponse(differentProtocols); throw new Exception("Wrong protocol echo."); }
+        catch (InvalidDataException) { Check(true, "GCC protocol echo binds the original negotiation request"); }
         byte[] attach = Frame([0x2e, 0, 0, 9]);
         byte[] joinUser = Frame([0x3e, 0, 0, 9, 3, 0xf2, 3, 0xf2]);
         byte[] joinIo = Frame([0x3e, 0, 0, 9, 3, 0xef, 3, 0xef]);

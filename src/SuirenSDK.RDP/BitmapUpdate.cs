@@ -18,7 +18,7 @@ internal static class BitmapUpdate
             int width = p.U16(), height = p.U16(), bpp = p.U16(), flags = p.U16();
             var bitmap = new PacketReader(p.Take(p.U16()));
             int visibleWidth = right - x + 1, visibleHeight = bottom - y + 1;
-            if (bpp != info.BitsPerPixel || bpp != 16) throw new NotSupportedException("Unsupported bitmap depth.");
+            if (bpp != info.BitsPerPixel || bpp != 16) throw new RdpUnsupportedException("Unsupported bitmap depth.");
             if (right >= info.Width || bottom >= info.Height || visibleWidth <= 0 || visibleHeight <= 0 ||
                 visibleWidth > width || visibleHeight > height || width > info.Width + 3 || height > info.Height ||
                 (long)width * height > pixelBudget)
@@ -39,7 +39,7 @@ internal static class BitmapUpdate
             }
             else
             {
-                if (flags is not (1 or 0x401)) throw new NotSupportedException("Unsupported bitmap flags.");
+                if (flags is not (1 or 0x401)) throw new RdpUnsupportedException("Unsupported bitmap flags.");
                 if (flags == 1)
                 {
                     int first = bitmap.U16(), compressed = bitmap.U16(), scan = bitmap.U16(), size = bitmap.U16();
