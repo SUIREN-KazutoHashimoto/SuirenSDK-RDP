@@ -53,6 +53,15 @@ await SessionTests.RunAsync();
 await DisplayTests.RunAsync();
 await ChannelTests.RunAsync();
 await ClipboardTests.RunAsync();
+var duration = args switch
+{
+    ["--soak"] => TimeSpan.FromHours(8),
+    ["--soak-minutes", var minutes] when int.TryParse(minutes, out var n) && n is >= 1 and <= 480
+        => TimeSpan.FromMinutes(n),
+    ["--soak-minutes", ..] => throw new ArgumentException("Expected 1 to 480 minutes."),
+    _ => TimeSpan.Zero
+};
+await StabilityTests.RunAsync(duration);
 if (args is ["--viewer-smoke"]) await SessionTests.ViewerSmokeAsync();
 
 sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)

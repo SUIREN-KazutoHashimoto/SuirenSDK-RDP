@@ -1,13 +1,13 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。Alpha 段階の開発ブランチです。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。ベータ版の開発ブランチです。[初版仕様](docs/spec-v0.1.0.md)
 
 ## 別プロジェクトから NuGet で参照する
 
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 0.8.0-alpha.1
+dotnet add package SuirenSDK.RDP --version 0.9.0-beta.1
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -29,7 +29,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[0.8.0-alpha.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.9.0-beta.1]" />
 </ItemGroup>
 ```
 
@@ -178,6 +178,12 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 | Windows x64 検証用 ZIP | 展開した 9 ファイルのハッシュ、CLI の起動とヘルプ、ループバックでの自己署名警告のキャンセルを確認。 |
 
 実機試験には自己署名証明書への接続をその都度確認して続行したケースを含みます。信頼済み証明書での一連の実機動作、WTS API による直接照会、他の Windows バージョンや RDS 構成での互換性は、この結果の対象外です。
+
+### 継続動作の検証
+
+通常のテストには、合成画面の受信、入力、切断、参照解放を 100 回繰り返す試験と、読み取り途中のキャンセル、書き込み中の切断要求の試験が含まれます。`Synthetic cycles` は合成セッションの試行数です。実機ログオン数ではありません。管理メモリの測定値は傾向を調べるための参考値です。
+
+追加で 8 時間の合成試験を実行する場合は、下記のテストコマンドの末尾に `-- --soak` を付けます。短時間で検証する場合は、代わりに `-- --soak-minutes 1` のように 1〜480 分を指定できます。実機接続を伴う長時間試験と別リポジトリの GUI 統合試験は未確認です。
 
 ### 自動テストの実行
 
