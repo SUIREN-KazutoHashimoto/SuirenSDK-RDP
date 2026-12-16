@@ -1,0 +1,4 @@
+{
+  "version": "0.2.0-alpha.1",
+  "notes": "Windows x64 CLI and UI-independent .NET 10 SDK.\n\nAdds selectable 16/24/32 bpp, 24-bit interleaved RLE and lossless 32-bit planar RGB, optional color pointer events with a session-local cache, and partial viewer invalidation. Use `--view --bpp 32` to request 32 bpp. The default remains 16 bpp.\n\nCoverage uses synthetic protocol data, a Windows viewer smoke test and an isolated package consumer. The new modes have not been tested against a live Windows server. No YCoCg or large pointers.\n\nInstall with `dotnet add package SuirenSDK.RDP --version 0.2.0-alpha.1` after nuget.org indexing. GitHub Packages requires authentication. The ZIP requires the .NET 10 runtime. This is a prerelease, and the API can change."
+}

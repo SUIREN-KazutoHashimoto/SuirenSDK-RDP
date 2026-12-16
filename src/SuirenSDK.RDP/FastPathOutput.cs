@@ -4,7 +4,7 @@ namespace SuirenSDK.RDP;
 internal static class FastPathOutput
 {
     // Return the rectangle list shared with slow-path TS_UPDATE_BITMAP_DATA.
-    internal static PacketReader? ReadUpdate(PacketReader updates)
+    internal static PacketReader? ReadUpdate(PacketReader updates, PointerUpdates? pointers, Queue<RdpEvent> pending)
     {
         int header = updates.Byte();
         if ((header & 0x30) != 0)
@@ -34,8 +34,9 @@ internal static class FastPathOutput
                 if (body.Remaining == 2) body.Take(2);
                 body.End();
                 break;
-            case 2: // Palette does not affect RGB565.
-            case 5 or 6 or 8 or 9 or 10 or 11 or 12: // Pointer shape/position is outside the framebuffer.
+            case 2: break; // True color modes ignore palette data.
+            case 5 or 6 or 8 or 9 or 10 or 11 or 12:
+                if (pointers is not null) pending.Enqueue(pointers.Read(header & 15, body));
                 break;
             default: throw new RdpUnsupportedException("Unsupported fast-path graphics update.");
         }

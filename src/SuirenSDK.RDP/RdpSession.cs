@@ -27,6 +27,7 @@ public sealed class RdpSession : IAsyncDisposable
     private readonly IProgress<RdpStage>? progress;
     private bool receivedData, receivedBitmap, receivedFastPath;
     private PacketReader? fastUpdates;
+    private readonly PointerUpdates? pointers;
     private readonly HashSet<int> pressedKeys = [];
     private readonly Queue<RdpEvent> pending = new();
     private readonly SemaphoreSlim readGate = new(1), writeGate = new(1);
@@ -38,11 +39,12 @@ public sealed class RdpSession : IAsyncDisposable
     internal RdpSession(ActiveShare share, ShareReader reader, IProgress<RdpStage>? progress = null)
     {
         this.share = share;
+        if (share.Info.ReceivePointerUpdates) pointers = new();
         this.reader = reader;
         this.progress = progress;
     }
 
-    /// <summary>Pulls one owned screen rectangle or server logon notification. A cancelled partial read closes the session.</summary>
+    /// <summary>Pulls a screen rectangle, optional pointer event or server logon notification. A cancelled partial read closes the session.</summary>
     public async ValueTask<RdpEvent> ReadEventAsync(CancellationToken token = default)
     {
         await readGate.WaitAsync(token).ConfigureAwait(false);
@@ -54,7 +56,7 @@ public sealed class RdpSession : IAsyncDisposable
                 // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
                 if (fastUpdates is { Remaining: > 0 })
                 {
-                    if (FastPathOutput.ReadUpdate(fastUpdates) is { } bitmap) DecodeBitmap(bitmap);
+                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending) is { } bitmap) DecodeBitmap(bitmap);
                     continue;
                 }
                 fastUpdates = null;
@@ -87,7 +89,9 @@ public sealed class RdpSession : IAsyncDisposable
                     case 38:
                         if (ReadLogon(body)) pending.Enqueue(new RdpLogonNotification());
                         break;
-                    case 27: // Server pointer shape/position is outside the framebuffer.
+                    case 27:
+                        if (pointers is not null) pending.Enqueue(pointers.ReadSlow(body));
+                        break;
                     case 41: // Keyboard indicators.
                     case 47: // Nonzero error already handled in ReadData.
                         break;

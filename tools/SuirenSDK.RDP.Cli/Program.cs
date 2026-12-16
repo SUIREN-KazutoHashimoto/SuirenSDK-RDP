@@ -3,10 +3,10 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--check-tls | --mcs-only | --view] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--check-tls | --mcs-only | --view] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
-int port = 3389;
+int port = 3389, bpp = 16;
 uint layout = 0x0409;
 bool mcsOnly = false, view = false, checkTls = false, debug = false;
 var seen = new HashSet<string>();
@@ -24,13 +24,14 @@ for (int i = 0; i < args.Length; i++)
         case "--host": host = args[i]; break;
         case "--port" when int.TryParse(args[i], out port) && port is > 0 and <= 65535: break;
         case "--client-name": clientName = args[i]; break;
+        case "--bpp" when int.TryParse(args[i], out bpp) && bpp is 16 or 24 or 32: break;
         case "--layout" when uint.TryParse(args[i], System.Globalization.NumberStyles.AllowHexSpecifier,
             null, out layout) && layout != 0: break;
         default: return Invalid();
     }
 }
 if ((mcsOnly && view) || host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
-if (checkTls && (mcsOnly || view || clientName is not null || seen.Contains("--layout"))) return Invalid();
+if (checkTls && (mcsOnly || view || clientName is not null || seen.Contains("--layout") || seen.Contains("--bpp"))) return Invalid();
 if (!checkTls && (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected))
 {
     Console.Error.WriteLine("A Windows interactive console is required.");
@@ -64,6 +65,8 @@ try
     {
         ClientName = clientName,
         KeyboardLayout = layout,
+        BitsPerPixel = bpp,
+        ReceivePointerUpdates = view,
         OnSelfSignedCertificate = (warning, token) =>
         {
             progress.Mark(CliStage.SelfSignedWarning);

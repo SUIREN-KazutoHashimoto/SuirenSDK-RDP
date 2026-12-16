@@ -29,6 +29,8 @@ static async Task DisplayAsync(string host, NetworkCredential credential,
 - `RdpBitmap.Bgra32` は左上原点、行優先の BGRA32 矩形です。描画位置は `X` と `Y`、サイズは `Width` と `Height` です。
 - ログオン通知は `RdpLogonNotification` で確認します。キーボードとマウスの入力にはセッションの `SendKeyAsync` と `SendPointerAsync` を使用します。
 - 読み取りのキャンセルはセッションを終了します。アプリ側でキャンセルと `RdpException` を処理してください。
-- Alpha 版の対象は固定単一画面、16 bpp です。RD Gateway、動的な解像度変更、クリップボード、音声は対象外です。
+- `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
+- `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。
+- 固定単一画面に対応します。RD Gateway、動的な解像度変更、クリップボード、音声は対象外です。
 
 [ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/impl/rdp-v0.1-alpha)

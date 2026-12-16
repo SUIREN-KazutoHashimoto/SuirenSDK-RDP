@@ -14,6 +14,8 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
     private bool finished, first = true, painted, paintSkipped;
     private Exception? failure;
     private nint window;
+    private nint customCursor;
+    private bool pointerHidden;
     private CancellationToken stopping;
 
     internal void Run(CancellationToken token)
@@ -66,13 +68,19 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                         for (int row = 0; row < bitmap.Height; row++)
                             bitmap.Bgra32.Span.Slice(row * bitmap.Width * 4, bitmap.Width * 4)
                                 .CopyTo(pixels.AsSpan(((bitmap.Y + row) * width + bitmap.X) * 4));
-                        InvalidateRect(window, 0, false);
+                        var dirty = new Rect { Left = bitmap.X, Top = bitmap.Y,
+                            Right = bitmap.X + bitmap.Width, Bottom = bitmap.Y + bitmap.Height };
+                        InvalidateRect(window, ref dirty, false);
                         if (first)
                         {
                             progress.Mark(CliStage.FirstBitmap);
                             Console.WriteLine("First bitmap received.");
                             first = false;
                         }
+                    }
+                    else if (next is RdpSystemPointer or RdpPointerShape)
+                    {
+                        ApplyPointer((RdpPointerUpdate)next);
                     }
                     else if (next is RdpLogonNotification)
                     {
@@ -98,6 +106,11 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
         finally
         {
             finished = true;
+            if (customCursor != 0)
+            {
+                SetCursor(LoadCursorW(0, 32512));
+                DestroyCursor(customCursor);
+            }
             if (window != 0) DestroyWindow(window);
             UnregisterClassW(ClassName, module);
             GC.KeepAlive(callback);
@@ -121,6 +134,9 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                 return DefWindowProcW(hwnd, message, key, coordinates);
             switch (message)
             {
+                case 0x20 when (coordinates.ToInt64() & 0xffff) == 1: // WM_SETCURSOR, HTCLIENT
+                    SetCursor(pointerHidden ? 0 : customCursor != 0 ? customCursor : LoadCursorW(0, 32512));
+                    return 1;
                 case 0x10: finished = true; return 0; // WM_CLOSE
                 case 0x0f:
                     Paint(hwnd); return 0;
@@ -189,6 +205,57 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
         send(timeout.Token).AsTask().GetAwaiter().GetResult();
     }
 
+    private void ApplyPointer(RdpPointerUpdate update)
+    {
+        // Never move the local cursor in response to a server position update.
+        var next = update is RdpPointerShape shape ? MakeCursor(shape) : 0;
+        pointerHidden = update is RdpSystemPointer { Hidden: true };
+        var previous = customCursor;
+        customCursor = next;
+        if (GetCursorPos(out var pt) && WindowFromPoint(pt) == window && ScreenToClient(window, ref pt) &&
+            (uint)pt.X < width && (uint)pt.Y < height)
+            SetCursor(pointerHidden ? 0 : next != 0 ? next : LoadCursorW(0, 32512));
+        if (previous != 0) DestroyCursor(previous);
+    }
+
+    private static nint MakeCursor(RdpPointerShape shape)
+    {
+        int width = shape.Width, height = shape.Height;
+        int andStride = (width + 15) / 16 * 2, xorStride = (width * 3 + 1) & ~1;
+        var mask = new byte[height * andStride];
+        var colors = new byte[height * width * 4];
+        for (int y = 0; y < height; y++)
+        {
+            int src = height - 1 - y;
+            shape.AndMask.Span.Slice(src * andStride, andStride).CopyTo(mask.AsSpan(y * andStride));
+            for (int x = 0; x < width; x++)
+                shape.Bgr24.Span.Slice(src * xorStride + x * 3, 3).CopyTo(colors.AsSpan((y * width + x) * 4));
+        }
+        var icon = new IconInfo { HotX = shape.HotX, HotY = shape.HotY };
+        try
+        {
+            icon.Mask = CreateBitmap(width, height, 1, 1, mask);
+            icon.Color = CreateBitmap(width, height, 1, 32, colors);
+            return icon.Mask == 0 || icon.Color == 0 ? 0 : CreateIconIndirect(ref icon);
+        }
+        finally
+        {
+            if (icon.Color != 0) DeleteObject(icon.Color);
+            if (icon.Mask != 0) DeleteObject(icon.Mask);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Point { internal int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct IconInfo { internal int IsIcon, HotX, HotY; internal nint Mask, Color; }
+    [DllImport("user32")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32")] private static extern nint WindowFromPoint(Point point);
+    [DllImport("user32")] private static extern bool ScreenToClient(nint hwnd, ref Point point);
+    [DllImport("user32")] private static extern nint SetCursor(nint cursor);
+    [DllImport("user32")] private static extern nint CreateIconIndirect(ref IconInfo icon);
+    [DllImport("user32")] private static extern bool DestroyCursor(nint cursor);
+    [DllImport("gdi32")] private static extern nint CreateBitmap(int width, int height, uint planes, uint bits, byte[] data);
+    [DllImport("gdi32")] private static extern bool DeleteObject(nint handle);
+
     private void Paint(nint hwnd)
     {
         var header = new BitmapHeader { Size = 40, Width = width, Height = -height, Planes = 1, Bits = 32 };
@@ -244,7 +311,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
     [DllImport("user32")] private static extern bool PeekMessageW(out Message msg, nint hwnd, uint min, uint max, uint remove);
     [DllImport("user32")] private static extern nint DispatchMessageW(ref Message msg);
     [DllImport("user32")] private static extern uint MsgWaitForMultipleObjects(uint count, nint handles, bool all, uint ms, uint mask);
-    [DllImport("user32")] private static extern bool InvalidateRect(nint hwnd, nint rect, bool erase);
+    [DllImport("user32")] private static extern bool InvalidateRect(nint hwnd, ref Rect rect, bool erase);
     // PAINTSTRUCT has a 32-byte reserved tail after the two BOOLs.
     [StructLayout(LayoutKind.Sequential)]
     private struct PaintStruct

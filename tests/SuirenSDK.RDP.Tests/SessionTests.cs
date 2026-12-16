@@ -36,6 +36,21 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        foreach (var (requested, selected) in new[] { (24, 24), (32, 32), (32, 16) })
+        {
+            var offer = (byte[])demand.Clone();
+            offer[offer.AsSpan().IndexOf(bitmap) + 4] = (byte)selected;
+            var color = new ScriptedStream([.. Indication(License), .. Indication(offer),
+                .. Indication([.. sync, .. cooperate, .. grant, .. font])]);
+            var (negotiated, _) = await SessionActivation.OpenAsync(new(color, User, Io),
+                options with { BitsPerPixel = requested, ReceivePointerUpdates = true }, IPAddress.Loopback, default);
+            var confirm = color.Sent[1];
+            int bitmapStart = confirm.AsSpan().IndexOf(Convert.FromHexString("02001C00"));
+            McsTests.Check(negotiated.Info.BitsPerPixel == selected && bitmapStart >= 0 && confirm[bitmapStart + 4] == selected &&
+                confirm[bitmapStart + 23] == (selected == 32 ? 8 : 0) &&
+                confirm.AsSpan().IndexOf(Convert.FromHexString("0800080001001400")) >= 0,
+                $"Confirm {selected} bpp from {requested} bpp request with color pointer cache");
+        }
         try { await session.RequestRefreshAsync(); throw new Exception("Sent unsupported Refresh Rect."); }
         catch (RdpException e) when (e.Error == RdpError.Unsupported)
         { McsTests.Check(stream.Sent.Count == 6, "No Refresh Rect without server support"); }
@@ -272,12 +287,12 @@ internal static class SessionTests
 
     private static void CompressionTests()
     {
-        ushort[] pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("0183FFFF000000F804")), 4, 2);
-        McsTests.Check(pixels.SequenceEqual(new ushort[] { 0, 65535, 0, 0xf800, 0, 65535, 0, 0xf800 }), "RLE literal and previous scanline");
+        int[] pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("0183FFFF000000F804")), 4, 2);
+        McsTests.Check(pixels.SequenceEqual(new int[] { 0, 65535, 0, 0xf800, 0, 65535, 0, 0xf800 }), "RLE literal and previous scanline");
         pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("01030103")), 4, 2);
-        McsTests.Check(pixels.SequenceEqual(new ushort[] { 0, 65535, 0, 0, 0, 0, 0, 0 }), "Consecutive background runs on first and subsequent rows");
+        McsTests.Check(pixels.SequenceEqual(new int[] { 0, 65535, 0, 0, 0, 0, 0, 0 }), "Consecutive background runs on first and subsequent rows");
         pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("D003E00705E200F81F00")), 8, 1);
-        McsTests.Check(pixels.SequenceEqual(new ushort[] { 0x7e0, 0, 0x7e0, 0, 0xf800, 31, 0xf800, 31 }), "RLE set-foreground mask and dithered pairs");
+        McsTests.Check(pixels.SequenceEqual(new int[] { 0x7e0, 0, 0x7e0, 0, 0xf800, 31, 0xf800, 31 }), "RLE set-foreground mask and dithered pairs");
         pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("F302001F00F9FD FE".Replace(" ", ""))), 12, 1);
         McsTests.Check(pixels[0] == 31 && pixels[2] == 65535 && pixels[4] == 0 && pixels[^2] == 65535, "Extended runs, special mask and colors");
         byte[] compressed = Convert.FromHexString("0100030004000600040004000100100001000B000000030004000800641F00");

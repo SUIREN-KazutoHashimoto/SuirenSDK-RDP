@@ -8,6 +8,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SuirenSDK.RDP" Version="[0.1.0-alpha.1]" />
+    <PackageReference Include="SuirenSDK.RDP" Version="[0.2.0-alpha.1]" />
   </ItemGroup>
 </Project>

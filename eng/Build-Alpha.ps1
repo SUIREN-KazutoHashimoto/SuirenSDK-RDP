@@ -9,7 +9,8 @@ if (-not $IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArc
 $root = (New-Item -ItemType Directory -Path $Destination).FullName
 $stage = (New-Item -ItemType Directory -Path (Join-Path $root 'stage')).FullName
 $dist = (New-Item -ItemType Directory -Path (Join-Path $root 'dist')).FullName
-$version = '0.1.0-alpha.1'
+$project = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/SuirenSDK.RDP/SuirenSDK.RDP.csproj'))
+$version = $project.Project.PropertyGroup.Version
 $properties = @('-p:EnableSourceControlManagerQueries=false', '-p:DebugType=None', '-p:DebugSymbols=false')
 Push-Location (Join-Path $PSScriptRoot '..')
 try {

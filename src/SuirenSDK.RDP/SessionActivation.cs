@@ -8,6 +8,7 @@ public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
 {
     public string SecurityProtocol => "TLS + CredSSP (HYBRID)";
     public bool SupportsScanCodes => true;
+    public bool ReceivePointerUpdates { get; init; }
     public bool SupportsRefreshRect { get; init; }
 }
 
@@ -95,7 +96,7 @@ internal static class SessionActivation
         RequireValidLicense(await mcs.ReceiveAsync(token).ConfigureAwait(false));
         progress?.Report(RdpStage.LicenseAccepted);
         var reader = new ShareReader(mcs);
-        var share = DemandActive(mcs, await reader.ReadDemandAsync(token).ConfigureAwait(false));
+        var share = DemandActive(mcs, options, await reader.ReadDemandAsync(token).ConfigureAwait(false));
         progress?.Report(RdpStage.CapabilitiesReceived);
         await mcs.SendAsync(ConfirmActive(share, options), token).ConfigureAwait(false);
         progress?.Report(RdpStage.FastPathOutputAdvertised);
@@ -160,7 +161,7 @@ internal static class SessionActivation
         p.U16(); p.Take(p.U16()); p.End();
     }
 
-    private static ActiveShare DemandActive(McsConnection mcs, ReadOnlyMemory<byte> data)
+    private static ActiveShare DemandActive(McsConnection mcs, RdpClientOptions options, ReadOnlyMemory<byte> data)
     {
         var p = new PacketReader(data);
         if (p.U16() != data.Length || p.U16() != 0x11) throw new InvalidDataException("Expected Demand Active.");
@@ -191,9 +192,10 @@ internal static class SessionActivation
                     int bpp = cap.U16(); cap.Take(6);
                     int width = cap.U16(), height = cap.U16();
                     cap.Take(4);
-                    if (width is < 200 or > 4096 || height is < 200 or > 2160 || bpp != 16 || cap.U16() != 1)
+                    if (width is < 200 or > 4096 || height is < 200 or > 2160 || bpp is not (16 or 24 or 32) ||
+                        bpp > options.BitsPerPixel || cap.U16() != 1)
                         throw new RdpUnsupportedException("Unsupported negotiated desktop mode.");
-                    info = new(width, height, bpp);
+                    info = new(width, height, bpp) { ReceivePointerUpdates = options.ReceivePointerUpdates };
                     break;
                 case 13:
                     if (input || cap.Remaining != 84) throw new InvalidDataException("Invalid Input capability.");
@@ -221,14 +223,18 @@ internal static class SessionActivation
             // MS-RDPBCGR Appendix A <24>, <25>, <36>: Windows requires both fast-path output
             // and long credentials. Also accept bitmap compression without a compression header.
             w.U16(0x0001 | 0x0004 | 0x0400); w.Write(new byte[8]);
-            w.U16(2); w.U16(28); w.U16(16); w.U16(1); w.U16(1); w.U16(1);
+            w.U16(2); w.U16(28); w.U16(share.Info.BitsPerPixel); w.U16(1); w.U16(1); w.U16(1);
             w.U16(share.Info.Width); w.U16(share.Info.Height); w.U16(0); w.U16(0);
-            w.U16(1); w.U16(0); w.U16(1); w.U16(0);
+            w.U16(1); w.Write((byte)0); w.Write((byte)(share.Info.BitsPerPixel == 32 ? 8 : 0)); // DRAW_ALLOW_SKIP_ALPHA
+            w.U16(1); w.U16(0);
             w.U16(3); w.U16(88); // No drawing orders or bitmap caches.
             w.Write(new byte[20]); w.U16(1); w.U16(20); w.U16(0); w.U16(1);
             w.U16(0); w.U16(0x2a); w.Write(new byte[52]);
             w.U16(4); w.U16(40); w.Write(new byte[36]); // Revision 1 bitmap cache: zero entries.
-            w.U16(8); w.U16(8); w.U16(0); w.U16(0); // No color pointer cache.
+            // Advertise 24-bit color pointers only. Omit the arbitrary-depth cache extension.
+            w.U16(8); w.U16(8);
+            w.U16(options.ReceivePointerUpdates ? 1 : 0);
+            w.U16(options.ReceivePointerUpdates ? PointerUpdates.Slots : 0);
             w.U16(13); w.U16(88); w.U16(1); w.U16(0); w.Write(options.KeyboardLayout);
             w.Write(4u); w.Write(0u); w.Write(12u); w.Write(new byte[64]);
             // Remaining MS-RDPBCGR 2.2.7.1 capability sets explicitly disable their optional features.

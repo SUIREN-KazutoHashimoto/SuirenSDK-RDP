@@ -6,6 +6,9 @@ public sealed record RdpClientOptions
 {
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 768;
+    /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>
+    public int BitsPerPixel { get; init; } = 16;
+    public bool ReceivePointerUpdates { get; init; }
     public uint KeyboardLayout { get; init; } = 0x0409;
     public string? ClientName { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -28,6 +31,7 @@ public sealed record RdpClientOptions
     {
         if (Width is < 200 or > 4096 || Height is < 200 or > 2160)
             throw new ArgumentOutOfRangeException(nameof(Width), "Unsupported desktop dimensions.");
+        if (BitsPerPixel is not (16 or 24 or 32)) throw new ArgumentOutOfRangeException(nameof(BitsPerPixel));
         if (KeyboardLayout == 0) throw new ArgumentOutOfRangeException(nameof(KeyboardLayout));
         if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(ConnectTimeout));
