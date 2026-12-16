@@ -7,7 +7,14 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 0.4.0-alpha.1
+dotnet add package SuirenSDK.RDP --version 0.5.0-alpha.1
+```
+
+GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
+
+```sh
+dotnet restore --source https://api.nuget.org/v3/index.json
+dotnet build --no-restore
 ```
 
 GitHub Packages を使用する場合の参照先は `https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json` です。既存の NuGet.Config の `packageSources` に次の要素を追加します。
@@ -22,7 +29,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[0.4.0-alpha.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.5.0-alpha.1]" />
 </ItemGroup>
 ```
 
@@ -32,9 +39,9 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
 
-固定単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
+単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
 
-追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、描画命令、fast-path 入力、分割更新（Multifragment Update）、バルク圧縮、仮想チャネルは初版の対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
+追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、描画命令、fast-path 入力、分割更新（Multifragment Update）、バルク圧縮は対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
 ビューアーは最大 32 × 32 のカラー・カーソルと既定／非表示の切り替えに対応します。SDK で受信するには `ReceivePointerUpdates = true` を指定します。サーバーの座標通知でローカルのマウス位置を移動することはありません。
 
@@ -54,6 +61,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--mcs-only` | 両チャネルの参加確認まで進んで終了。ログオンの確認は既定モードで行います。 |
 | `--view` | ウィンドウを開いてキーボードのロック状態を同期します。最初の画像を描画してから、ウィンドウ内で操作したキーとマウスを送信します。閉じると切断します。 |
 | `--client-name NAME` | 接続元として通知する名前。省略時は実行端末のマシン名。 |
+| `--view --resize 1280x720 --scale 125` | 対応サーバーへ初回に一度だけサイズと表示スケールを要求します。スケール省略時は 100 % です。 |
 | `--bpp 16` / `24` / `32` | 要求する色深度。既定は 16。接続後の Desktop 行でサーバーが選択した値を確認できます。 |
 | `--layout HEX` | キーボードレイアウトの 16 進表記。日本語の `00000411` を指定すると JIS キーボードを通知します。ビューアーでは変換・無変換などをスキャンコードで送り、接続先の IME を使います。 |
 | `--port` | TCP ポート。既定は 3389。 |
@@ -70,6 +78,10 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 SDK では接続前に `RdpClientOptions.ClientName` を指定します。RDP の Client Core Data に UTF-16LE で送信します。指定名は終端を除いて UTF-16 で 15 コード単位以内です。空白だけの名前、NUL を含む名前、不正な UTF-16、長すぎる名前は拒否します。`--check-tls` では指定できません。
 
 接続先のセッションで新しく開いた PowerShell の `$env:CLIENTNAME` を指定名と比較できます。Windows のセッション情報を直接照合する場合は [WTSQuerySessionInformationW](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw) の `WTSClientName` を使います。クライアントの自己申告値なので、端末の認証やアクセス制御には使用しないでください。
+
+## 単一画面のサイズ変更
+
+SDK で `EnableDisplayControl = true` を指定すると、ディスプレイ制御用の動的チャネルを要求します。`RdpDisplayControlReady` を受け取ってから `await session.RequestDesktopResizeAsync(1280, 720, 125)` のように指定します。第 3 引数は表示スケール（パーセント）です。サーバーから再アクティブ化を受けた時点で実際の画面サイズを確認します。要求の送信だけでは変更は確定しません。
 
 ## セッションの中断と再開
 

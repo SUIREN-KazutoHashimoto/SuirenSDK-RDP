@@ -5,6 +5,7 @@ namespace SuirenSDK.RDP;
 
 internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 {
+    internal IReadOnlyDictionary<string, int> Channels { get; init; } = new Dictionary<string, int>();
     private const int UserBase = 1001;
     private enum ConnectResult { Successful = 0 }
 
@@ -12,7 +13,9 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         CancellationToken token, IProgress<RdpStage>? progress = null)
     {
         await RdpWire.WriteAsync(stream, ConnectInitial(options), token).ConfigureAwait(false);
-        int io = ParseResponse(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false));
+        var names = options.ChannelNames;
+        var ids = new int[names.Length];
+        int io = ParseResponse(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false), ids);
         progress?.Report(RdpStage.McsConnectConfirmed);
         await RdpWire.WriteAsync(stream, [0x04, 1, 0, 1, 0], token).ConfigureAwait(false);
         await RdpWire.WriteAsync(stream, [0x28], token).ConfigureAwait(false);
@@ -21,9 +24,9 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         int encodedUser = attach.Big16();
         attach.End();
         int user = UserBase + encodedUser;
-        if (user > ushort.MaxValue || user == io) throw new InvalidDataException("Invalid MCS user ID.");
+        if (user > ushort.MaxValue || user == io || ids.Contains(user)) throw new InvalidDataException("Invalid MCS user ID.");
         progress?.Report(RdpStage.McsUserAttached);
-        foreach (int channel in new[] { user, io })
+        foreach (int channel in new[] { user, io }.Concat(ids))
         {
             byte[] join = RdpWire.Build(w => { w.Write((byte)0x38); w.Big16(encodedUser); w.Big16(channel); });
             await RdpWire.WriteAsync(stream, join, token).ConfigureAwait(false);
@@ -33,7 +36,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                 throw new InvalidDataException("MCS channel join did not match the requested channel.");
             confirm.End();
         }
-        return new(stream, user, io);
+        return new(stream, user, io) { Channels = names.Zip(ids).ToDictionary(x => x.First, x => x.Second) };
     }
 
     internal static byte[] ConnectInitial(RdpClientOptions options)
@@ -54,7 +57,13 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             w.U16(Math.Min(depth, 24)); w.U16(depth switch { 16 => 2, 24 => 3, _ => 11 });
             w.U16(depth == 32 ? 2 : 0); w.Write(new byte[64]); w.Write((byte)0); w.Write((byte)0); w.Write(2u);
             w.U16(0xc002); w.U16(12); w.Write(0u); w.Write(0u); // External TLS security.
-            w.U16(0xc003); w.U16(8); w.Write(0u); // No static virtual channels.
+            var names = options.ChannelNames;
+            w.U16(0xc003); w.U16(8 + 12 * names.Length); w.Write((uint)names.Length);
+            foreach (var channelName in names)
+            {
+                w.Write(Encoding.ASCII.GetBytes(channelName.PadRight(8, '\0')));
+                w.Write(0x80000000u); // Initialized. No bulk compression.
+            }
         });
         byte[] conference = RdpWire.Build(w =>
         {
@@ -85,7 +94,9 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         }
     }
 
-    internal static int ParseResponse(byte[] message)
+    internal static int ParseResponse(byte[] message) => ParseResponse(message, []);
+
+    private static int ParseResponse(byte[] message, int[] ids)
     {
         try
         {
@@ -128,8 +139,16 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                         security = true;
                         break;
                     case 0x0c03:
-                        if (channel != 0 || (channel = block.U16()) < UserBase || block.U16() != 0)
+                        if (channel != 0 || (channel = block.U16()) < UserBase || block.U16() != ids.Length)
                             throw new InvalidDataException("Unexpected GCC channel assignment.");
+                        for (int i = 0; i < ids.Length; i++)
+                        {
+                            int id = block.U16();
+                            if (id < UserBase || id == channel || ids.Contains(id))
+                                throw new InvalidDataException("Invalid static channel ID.");
+                            ids[i] = id;
+                        }
+                        if ((ids.Length & 1) != 0) block.U16();
                         block.End();
                         break;
                 }
@@ -140,10 +159,12 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         catch (AsnContentException e) { throw new InvalidDataException("Invalid MCS Connect Response.", e); }
     }
 
-    internal ValueTask SendAsync(byte[] data, CancellationToken token) =>
+    internal ValueTask SendAsync(byte[] data, CancellationToken token) => SendChannelAsync(IoChannel, data, token);
+
+    internal ValueTask SendChannelAsync(int channel, byte[] data, CancellationToken token) =>
         RdpWire.WriteAsync(Stream, RdpWire.Build(w =>
         {
-            w.Write((byte)0x64); w.Big16(UserId - UserBase); w.Big16(IoChannel);
+            w.Write((byte)0x64); w.Big16(UserId - UserBase); w.Big16(channel);
             w.Write((byte)0x70); w.PerLength(data.Length); w.Write(data);
         }), token);
 
@@ -152,12 +173,20 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 
     internal ReadOnlyMemory<byte> ParseIndication(ReadOnlyMemory<byte> frame)
     {
+        var payload = ParseIndication(frame, out int id);
+        if (id != IoChannel) throw new InvalidDataException("Expected global channel.");
+        return payload;
+    }
+
+    internal ReadOnlyMemory<byte> ParseIndication(ReadOnlyMemory<byte> frame, out int id)
+    {
         var pdu = new PacketReader(frame);
         int opcode = pdu.Byte();
         if (opcode == 0x21) throw new EndOfStreamException("MCS provider disconnected.");
         if (opcode != 0x68) throw new InvalidDataException("Expected MCS Send Data Indication.");
         pdu.Big16(); // server initiator
-        if (pdu.Big16() != IoChannel || (pdu.Byte() & 0x30) != 0x30)
+        id = pdu.Big16();
+        if ((id != IoChannel && !Channels.Values.Contains(id)) || (pdu.Byte() & 0x30) != 0x30)
             throw new RdpUnsupportedException("Unsupported channel or segmented MCS message.");
         var data = pdu.Take(pdu.PerLength());
         pdu.End();

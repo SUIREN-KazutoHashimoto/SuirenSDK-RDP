@@ -3,10 +3,10 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--check-tls | --mcs-only | --view] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--check-tls | --mcs-only | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
-int port = 3389, bpp = 16;
+int port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
 bool mcsOnly = false, view = false, checkTls = false, debug = false;
 var seen = new HashSet<string>();
@@ -21,6 +21,13 @@ for (int i = 0; i < args.Length; i++)
     if (++i >= args.Length || args[i].StartsWith("--", StringComparison.Ordinal)) return Invalid();
     switch (option)
     {
+        case "--resize":
+            if (args[i].Split('x') is not [var x, var y] ||
+                !int.TryParse(x, out resizeWidth) || !int.TryParse(y, out resizeHeight) ||
+                resizeWidth is < 200 or > 4096 || (resizeWidth & 1) != 0 ||
+                resizeHeight is < 200 or > 2160) return Invalid();
+            break;
+        case "--scale" when int.TryParse(args[i], out scale) && scale is >= 100 and <= 500: break;
         case "--host": host = args[i]; break;
         case "--port" when int.TryParse(args[i], out port) && port is > 0 and <= 65535: break;
         case "--client-name": clientName = args[i]; break;
@@ -30,6 +37,7 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+if ((resizeWidth != 0 && !view) || (seen.Contains("--scale") && resizeWidth == 0)) return Invalid();
 if ((mcsOnly && view) || host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
 if (checkTls && (mcsOnly || view || clientName is not null || seen.Contains("--layout") || seen.Contains("--bpp"))) return Invalid();
 if (!checkTls && (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected))
@@ -67,6 +75,7 @@ try
         KeyboardLayout = layout,
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
+        EnableDisplayControl = resizeWidth != 0,
         OnSelfSignedCertificate = (warning, token) =>
         {
             progress.Mark(CliStage.SelfSignedWarning);
@@ -98,7 +107,7 @@ try
         if (view)
         {
             // Keep the Win32 message pump off the worker that completed the network handshake.
-            await Task.Factory.StartNew(() => new DesktopWindow(session, progress).Run(stop.Token),
+            await Task.Factory.StartNew(() => new DesktopWindow(session, progress, resizeWidth, resizeHeight, scale).Run(stop.Token),
                 stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         else result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,

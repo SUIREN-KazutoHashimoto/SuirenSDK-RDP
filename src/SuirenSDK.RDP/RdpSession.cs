@@ -69,11 +69,16 @@ public sealed partial class RdpSession : IAsyncDisposable
                 fastUpdates = null;
                 if (deactivated)
                     return await ReactivateAsync(token).ConfigureAwait(false);
-                var (fastPath, payload) = await reader.NextOutputAsync(token).ConfigureAwait(false);
+                var (fastPath, payload, channel) = await reader.NextOutputAsync(token).ConfigureAwait(false);
                 if (!receivedData)
                 {
                     receivedData = true;
                     progress?.Report(RdpStage.FirstSessionData);
+                }
+                if (channel != 0)
+                {
+                    await HandleChannelAsync(channel, payload, token).ConfigureAwait(false);
+                    continue;
                 }
                 if (fastPath)
                 {

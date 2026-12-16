@@ -51,6 +51,7 @@ await CredSspClientTests.RunAsync();
 await McsTests.RunAsync();
 await SessionTests.RunAsync();
 await DisplayTests.RunAsync();
+await ChannelTests.RunAsync();
 if (args is ["--viewer-smoke"]) await SessionTests.ViewerSmokeAsync();
 
 sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)

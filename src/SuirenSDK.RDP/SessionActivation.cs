@@ -47,7 +47,7 @@ internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, Rdp
 internal sealed class ShareReader(McsConnection mcs)
 {
     private ReadOnlyMemory<byte> pending;
-    private readonly Queue<ReadOnlyMemory<byte>> earlyUpdates = new();
+    private readonly Queue<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> earlyUpdates = new();
 
     internal async ValueTask<ReadOnlyMemory<byte>> ReadDemandAsync(CancellationToken token)
     {
@@ -60,25 +60,27 @@ internal sealed class ShareReader(McsConnection mcs)
         // Do not expose graphics until the complete server activation sequence is validated.
         while (true)
         {
-            var (fastPath, payload) = await ReadOneAsync(token).ConfigureAwait(false);
-            if (!fastPath) return payload;
+            var (fastPath, payload, channel) = await ReadOneAsync(token).ConfigureAwait(false);
+            if (!fastPath && channel == 0) return payload;
             if (earlyUpdates.Count >= 32) throw new InvalidDataException("Too many updates during activation.");
-            earlyUpdates.Enqueue(payload); // 32 frames of less than 32 KiB each
+            earlyUpdates.Enqueue((fastPath, payload, channel)); // 32 frames of less than 32 KiB each
         }
     }
 
-    internal ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload)> NextOutputAsync(CancellationToken token) =>
-        earlyUpdates.TryDequeue(out var early) ? ValueTask.FromResult((true, early)) : ReadOneAsync(token);
+    internal ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> NextOutputAsync(CancellationToken token) =>
+        earlyUpdates.TryDequeue(out var early) ? ValueTask.FromResult(early) : ReadOneAsync(token);
 
-    private async ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload)> ReadOneAsync(CancellationToken token)
+    private async ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> ReadOneAsync(CancellationToken token)
     {
         if (pending.IsEmpty)
         {
             var (fastPath, frame) = await RdpWire.ReadFrameAsync(mcs.Stream, token, allowFastPath: true).ConfigureAwait(false);
-            if (fastPath) return (true, frame);
-            pending = mcs.ParseIndication(frame);
+            if (fastPath) return (true, frame, 0);
+            var data = mcs.ParseIndication(frame, out int channel);
+            if (channel != mcs.IoChannel) return (false, data, channel);
+            pending = data;
         }
-        return (false, TakeShare());
+        return (false, TakeShare(), 0);
     }
 
     private ReadOnlyMemory<byte> TakeShare()
@@ -244,7 +246,7 @@ internal static class SessionActivation
             // and long credentials. Also accept bitmap compression without a compression header.
             w.U16(0x0001 | 0x0004 | 0x0400); w.Write(new byte[8]);
             w.U16(2); w.U16(28); w.U16(share.Info.BitsPerPixel); w.U16(1); w.U16(1); w.U16(1);
-            w.U16(share.Info.Width); w.U16(share.Info.Height); w.U16(0); w.U16(0);
+            w.U16(share.Info.Width); w.U16(share.Info.Height); w.U16(0); w.U16(options.EnableDisplayControl ? 1 : 0);
             w.U16(1); w.Write((byte)0); w.Write((byte)(share.Info.BitsPerPixel == 32 ? 8 : 0)); // DRAW_ALLOW_SKIP_ALPHA
             w.U16(1); w.U16(0);
             w.U16(3); w.U16(88); // No drawing orders or bitmap caches.

@@ -3,7 +3,8 @@ using SuirenSDK.RDP;
 
 // Opt-in verification surface. Only the window's own messages supply input.
 // A single pending read and one framebuffer bound memory even if painting is slow.
-internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
+internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
+    int resizeWidth = 0, int resizeHeight = 0, int scale = 100)
 {
     private const string ClassName = "SuirenSdkRdpVerification";
     private int width = session.Info.Width, height = session.Info.Height;
@@ -46,7 +47,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
             else progress.Mark(CliStage.RefreshUnsupported);
 
             var started = Environment.TickCount64;
-            bool delayed = false;
+            bool delayed = false, resizeRequested = false;
             progress.Mark(CliStage.ReadStarted);
             while (!finished)
             {
@@ -78,6 +79,16 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                             first = false;
                         }
                     }
+                    else if (next is RdpDisplayControlReady ready && resizeWidth > 0 && !resizeRequested)
+                    {
+                        if ((ulong)resizeWidth * (uint)resizeHeight <= ready.MaximumPixels)
+                        {
+                            Send(t => session.RequestDesktopResizeAsync(resizeWidth, resizeHeight, scale, t));
+                            resizeRequested = true;
+                            Console.WriteLine("Desktop resize requested. Waiting for server activation.");
+                        }
+                        else Console.Error.WriteLine("Requested desktop exceeds the server limit.");
+                    }
                     else if (next is RdpSessionDeactivated)
                     {
                         first = true; painted = false;
@@ -93,6 +104,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                     {
                         width = resumed.Info.Width;
                         height = resumed.Info.Height;
+                        Console.WriteLine($"Desktop reactivated at {width} x {height}.");
                         pixels = new byte[width * height * 4];
                         bounds = new Rect { Right = width, Bottom = height };
                         if (!AdjustWindowRect(ref bounds, style, false) ||

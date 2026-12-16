@@ -1,0 +1,95 @@
+namespace SuirenSDK.RDP;
+
+// MS-RDPBCGR 2.2.6.1. One bounded assembly per negotiated channel.
+internal sealed class ChannelAssembly
+{
+    private byte[]? buffer;
+    private int offset;
+
+    internal byte[]? Append(ReadOnlyMemory<byte> fragment)
+    {
+        var p = new PacketReader(fragment);
+        uint length = p.U32(), flags = p.U32();
+        if (length is 0 or > 65536 || p.Remaining is < 1 or > 1600 || (flags & ~0x13u) != 0)
+            throw new InvalidDataException("Invalid virtual channel fragment.");
+        if ((flags & 1) != 0)
+        {
+            if (buffer is not null) throw new InvalidDataException("Overlapping channel messages.");
+            buffer = new byte[length];
+            offset = 0;
+        }
+        if (buffer is null || buffer.Length != length || p.Remaining > buffer.Length - offset)
+            throw new InvalidDataException("Invalid channel length.");
+        var data = p.Take(p.Remaining);
+        data.Span.CopyTo(buffer.AsSpan(offset));
+        offset += data.Length;
+        if ((offset == buffer.Length) != ((flags & 2) != 0))
+            throw new InvalidDataException("Invalid channel boundary.");
+        if (offset < buffer.Length) return null;
+        var message = buffer;
+        buffer = null;
+        return message;
+    }
+}
+
+public sealed partial class RdpSession
+{
+    private readonly Dictionary<int, ChannelAssembly> assemblies = new();
+    private readonly DisplayControl display = new();
+
+    private async ValueTask HandleChannelAsync(int id, ReadOnlyMemory<byte> fragment, CancellationToken token)
+    {
+        if (!assemblies.TryGetValue(id, out var assembly)) assemblies[id] = assembly = new();
+        if (assembly.Append(fragment) is not { } data) return;
+        await writeGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfClosed();
+            if (share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) && id == dvc)
+            {
+                if (display.Process(data, pending) is { } response)
+                    await WriteChannelAsync(id, response, token).ConfigureAwait(false);
+                return;
+            }
+            throw new InvalidDataException("Unknown virtual channel.");
+        }
+        finally { writeGate.Release(); }
+    }
+
+    // Called only under writeGate. Fragment writes cannot interleave with disconnect or input.
+    private async ValueTask WriteChannelAsync(int id, byte[] message, CancellationToken token)
+    {
+        for (int i = 0; i < message.Length; i += 1600)
+        {
+            int count = Math.Min(1600, message.Length - i);
+            uint flags = (i == 0 ? 1u : 0) | (i + count == message.Length ? 2u : 0);
+            var data = RdpWire.Build(w =>
+            {
+                w.Write((uint)message.Length); w.Write(flags); w.Write(message, i, count);
+            });
+            await share.Mcs.SendChannelAsync(id, data, token).ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask SendChannelMessageAsync(string name, Func<byte[]> encode, CancellationToken token)
+    {
+        var expected = share;
+        await writeGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfClosed();
+            if (deactivated || !ReferenceEquals(expected, share)) throw new InactiveSessionException();
+            if (!share.Mcs.Channels.TryGetValue(name, out int id)) throw new RdpException(RdpError.Unsupported);
+            token.ThrowIfCancellationRequested();
+            var message = encode(); // Local validation must not close the session.
+            try { await WriteChannelAsync(id, message, token).ConfigureAwait(false); }
+            catch (Exception error)
+            {
+                Abort();
+                if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+                throw;
+            }
+        }
+        finally { writeGate.Release(); }
+    }
+}

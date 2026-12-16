@@ -8,6 +8,10 @@ public sealed record RdpClientOptions
     public int Height { get; init; } = 768;
     /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>
     public int BitsPerPixel { get; init; } = 16;
+    /// <summary>Request the optional display control channel. A ready event is required before resizing.</summary>
+    public bool EnableDisplayControl { get; init; }
+    internal string[] ChannelNames => EnableDisplayControl ? ["drdynvc"] : [];
+
     public bool ReceivePointerUpdates { get; init; }
     // Japanese 106/109 (type 7, subtype 2) for Japanese HKLs, enhanced 101/102 elsewhere.
     internal bool IsJapanese => (KeyboardLayout & 0xffff) == 0x0411;
