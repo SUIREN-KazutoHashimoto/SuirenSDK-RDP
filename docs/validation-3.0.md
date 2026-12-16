@@ -10,7 +10,7 @@
 2. nuget.org の公開版を使う場合、Release のタグから先頭の v を外したバージョンを指定します。プレビューは完全なバージョン指定が必要です。
 
 ```powershell
-$version = "3.0.0-rc.1"
+$version = "3.0.0"
 dotnet add package SuirenSDK.RDP --version $version --source https://api.nuget.org/v3/index.json
 dotnet restore --no-http-cache --packages .\verify-cache --source https://api.nuget.org/v3/index.json
 dotnet build -c Release --no-restore
@@ -55,9 +55,9 @@ $cli = Join-Path $destination "SuirenSDK.RDP.Cli.exe"
 | 項目 | 確認方法と限界 |
 | --- | --- |
 | 接続と入出力 | 2.0.0-rc.1 で標準 TLS、Kerberos、Windows デスクトップ、キーボードとマウス、ClientName を実機で確認しました。3.0 系での実機検証とは区別します。 |
-| 互換性 | Windows 配布工程で 1.8.0 と 2.8.0 のサンプルを各公開版でビルドし、同一のアプリに今回の SDK を読み込ませます。すべての業務アプリの互換性を保証するものではありません。 |
+| 互換性 | Windows 配布工程で 1.8.0 と 2.8.0 のサンプルを各公開版でビルドし、同一のアプリに今回の SDK を読み込ませます。3.0.0 の開発環境でも、nuget.org の 2.0.0 でビルドしたサンプルに 3.0.0 の SDK を読み込ませ、再コンパイルせずに動作することを確認しました。すべての業務アプリの互換性を保証するものではありません。 |
 | 合成・ローカル試験 | 標準 TLS での拒否、CredSSP の処理順序、表示、入力、切断処理などを検証します。合成チャネルとローカル試験の結果から実サービスへの接続成功は判断できません。 |
-| 短時間の連続試験 | 2.9.0-beta.1 の開発時には 120 秒、別接続の作成・切断 1,200 回、継続セッションの照合 13 回を確認しました。72 時間の連続試験は実施していません。 |
+| 短時間の連続試験 | 3.0.0 の開発時に合成セッションを 120 秒間維持し、画面と入出力のカウンターを 14 回照合しました。この間に別の合成セッションを 1,300 回作成・切断し、100 回ごとの検査で解放後に参照が残ったセッションは毎回 0 件でした。72 時間の連続試験は実施していません。 |
 | 試験機能 | RDP 8 描画、H.264、UDP、RD Gateway、RDS、RemoteApp、デバイス、Remote Credential Guard は個別に有効化してください。実環境での相互運用は未確認です。 |
 | 外部連携 | Remote Credential Guard は信頼できる OS 連携プロバイダーを別途必要とします。SDK はローカルドライブ、プリンター、カメラ、スマートカード、認証器を自動操作しません。 |
 

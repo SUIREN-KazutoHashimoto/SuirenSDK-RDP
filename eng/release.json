@@ -1,6 +1,6 @@
 {
-  "version": "3.0.0-rc.1",
-  "previousVersion": "2.9.0-beta.1",
-  "baseCommit": "3d89bf975f842bf6ae00ca803624aefb00e618fe1ca72d4e6f57ad4ba1f89df6",
-  "notes": "## SuirenSDK.RDP 3.0.0-rc.1\n\n* 2.8.0 と同じパッケージ名、SDK 1 DLL の構成と公開 API を維持しています。1.8.0 と 2.8.0 のサンプルでバイナリ互換性を確認します。\n* 接続オプションと証明書警告の既定の文字列化で、接続先や指紋、クライアント名がログへ混入するのを防ぎます。\n* テスト用 CLI の --version と --self-test は、接続や資格情報を使わずに実行できます。ZIP に docs/validation-3.0.md を追加しました。\n\nプレリリースです。2.0.0-rc.1 で確認済みの実機操作と今回の自動テストを区別しています。試験機能の実機相互運用、長時間の実機運用は未確認です。"
+  "version": "3.0.0",
+  "previousVersion": "3.0.0-rc.1",
+  "baseCommit": "13c1fbd0c325dec3bb43b315093c46948f373dee012e9f2b4d6ecdaa97072fa0",
+  "notes": "## SuirenSDK.RDP 3.0.0\n\nWindows 向けの .NET 10 RDP クライアント SDK です。UI は含みません。NuGet のパッケージ名と DLL は従来と同じ SuirenSDK.RDP です。Windows ZIP は確認用 CLI とテストビューアーです。\n\n* 2.0 以降に追加した通信と画像復号を機能別に分け、セッション統計、切断時の処理、TLS 証明書の追加照合と Kerberos 限定モードを整備しました。\n* 1.8.0 と 2.8.0 のサンプルで既存アプリのバイナリ互換性を検査します。移行方法と配布物の確認手順は docs/validation-3.0.md にあります。\n* RDP 8 描画、H.264、UDP 転送、RD Gateway、RDS、RemoteApp、機器転送、Remote Credential Guard 連携は明示的に選択する試験機能です。Remote Credential Guard は別途プロバイダーが必要です。\n\n実機の基本操作を確認した版は 2.0.0-rc.1 です。今回の自動テストには2 分間の合成連続試験、ループバック、Windows 上の表示と配布物の検証を含めています。3.0.0 での実機接続と試験機能の相互運用は未確認です。72 時間の連続試験は実施していません。"
 }
