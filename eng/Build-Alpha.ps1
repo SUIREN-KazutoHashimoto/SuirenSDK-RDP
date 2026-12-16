@@ -1,0 +1,87 @@
+#requires -Version 7.3
+param([Parameter(Mandatory)][string]$Destination, [switch]$ViewerSmoke)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+if (-not $IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
+    throw 'Build the CLI archive on Windows x64.'
+}
+$root = (New-Item -ItemType Directory -Path $Destination).FullName
+$stage = (New-Item -ItemType Directory -Path (Join-Path $root 'stage')).FullName
+$dist = (New-Item -ItemType Directory -Path (Join-Path $root 'dist')).FullName
+$version = '0.1.0-alpha.1'
+$properties = @('-p:EnableSourceControlManagerQueries=false', '-p:DebugType=None', '-p:DebugSymbols=false')
+Push-Location (Join-Path $PSScriptRoot '..')
+try {
+    $commit = git rev-parse HEAD
+    $properties += "-p:RepositoryCommit=$commit"
+    $extra = @()
+    if ($ViewerSmoke) { $extra = @('--', '--viewer-smoke') }
+    dotnet run --project tests/SuirenSDK.RDP.Tests -c Release @properties @extra
+    dotnet pack src/SuirenSDK.RDP -c Release @properties --no-build -o $dist
+    dotnet publish tools/SuirenSDK.RDP.Cli -c Release @properties "-p:Version=$version" --no-self-contained -o $stage
+
+    Copy-Item -LiteralPath 'README.md','LICENSE' -Destination $stage
+    foreach ($path in 'docs/spec-v0.1.0.md','src/SuirenSDK.RDP/README.md') {
+        $target = Join-Path $stage $path
+        $null = New-Item -ItemType Directory -Path (Split-Path $target)
+        Copy-Item -LiteralPath $path -Destination $target
+    }
+
+    $zip = Join-Path $dist "SuirenSDK-RDP-v$version-win-x64.zip"
+    $package = Join-Path $dist "SuirenSDK.RDP.$version.nupkg"
+    $expected = @('LICENSE','README.md','docs/spec-v0.1.0.md','src/SuirenSDK.RDP/README.md',
+        'SuirenSDK.RDP.dll','SuirenSDK.RDP.Cli.exe','SuirenSDK.RDP.Cli.dll',
+        'SuirenSDK.RDP.Cli.deps.json','SuirenSDK.RDP.Cli.runtimeconfig.json')
+    $names = Get-ChildItem $stage -Recurse -File | ForEach-Object {
+        [IO.Path]::GetRelativePath($stage, $_.FullName).Replace('\','/')
+    }
+    if (Compare-Object $expected $names) { throw 'Unexpected CLI archive inputs.' }
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
+    $unpacked = Join-Path $root 'unpacked'
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+    foreach ($name in $expected) {
+        $copy = Join-Path $unpacked $name
+        if ((Get-FileHash $copy).Hash -ne (Get-FileHash (Join-Path $stage $name)).Hash) { throw 'ZIP mismatch.' }
+        if ($name -match '\.(exe|dll)$') {
+            $bytes = [IO.File]::ReadAllBytes($copy)
+            $text = [Text.Encoding]::UTF8.GetString($bytes) + [Text.Encoding]::Unicode.GetString($bytes)
+            if ($text.Contains($PWD.Path) -or $text -match '[A-Za-z]:[\\/]Users[\\/]') { throw 'Build path in binary.' }
+        }
+    }
+    $exe = Join-Path $unpacked 'SuirenSDK.RDP.Cli.exe'
+    $pe = [IO.File]::ReadAllBytes($exe)
+    if ([BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4) -ne 0x8664) { throw 'Unexpected architecture.' }
+    & $exe --help
+
+    $feed = Join-Path $root 'package'
+    [IO.Compression.ZipFile]::ExtractToDirectory($package, $feed)
+    $binaries = @(Get-ChildItem $feed -Recurse -File -Include '*.dll','*.exe','*.pdb')
+    if ($binaries.Count -ne 1 -or $binaries[0].Name -cne 'SuirenSDK.RDP.dll') { throw 'Unexpected NuGet binaries.' }
+    $manifest = [xml](Get-Content -Raw -LiteralPath (Join-Path $feed 'SuirenSDK.RDP.nuspec'))
+    $metadata = $manifest.package.metadata
+    if ($metadata.id -cne 'SuirenSDK.RDP' -or $metadata.version -ne $version -or
+        $metadata.repository.commit -ne $commit -or
+        $metadata.repository.url -ne 'https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP') {
+        throw 'Unexpected NuGet identity.'
+    }
+
+    # An isolated consumer must restore the exact package without a source project reference.
+    $app = (New-Item -ItemType Directory -Path (Join-Path $root 'consumer')).FullName
+    Copy-Item -Path 'tests/SuirenSDK.RDP.PackageTests/*.csproj','tests/SuirenSDK.RDP.PackageTests/Program.cs' -Destination $app
+    dotnet restore $app --source $dist --packages (Join-Path $root 'cache') --no-http-cache -p:NuGetAudit=false
+    dotnet run --project $app --no-restore -c Release
+    $hash = (Get-FileHash 'tests/SuirenSDK.RDP.Tests/bin/Release/net10.0/SuirenSDK.RDP.dll').Hash
+    foreach ($file in @("$unpacked/SuirenSDK.RDP.dll","$feed/lib/net10.0/SuirenSDK.RDP.dll",
+                         "$app/bin/Release/net10.0/SuirenSDK.RDP.dll")) {
+        if ((Get-FileHash $file).Hash -ne $hash) { throw 'SDK binary mismatch.' }
+    }
+
+    $checksums = foreach ($file in $zip,$package) {
+        (Get-FileHash $file).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($file)
+    }
+    $checksums | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding ascii
+    $checksums
+    'PASS identical SDK in tests, ZIP, NuGet and isolated consumer'
+}
+finally { Pop-Location }

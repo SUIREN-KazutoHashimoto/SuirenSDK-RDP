@@ -2,6 +2,26 @@
 
 C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。Alpha 段階の開発ブランチです。[初版仕様](docs/spec-v0.1.0.md)
 
+## 別プロジェクトから NuGet で参照する
+
+.NET 10 の GUI プロジェクトからは SDK 単体を参照できます。GitHub Packages の参照先は `https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json` です。既存の NuGet.Config の `packageSources` に次の要素を追加します。
+
+```xml
+<add key="suiren" value="https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json" />
+```
+
+GitHub Packages で読み取り権限を持つアカウントで認証してください。ローカルでは `read:packages` の個人用アクセストークン（classic）をユーザー専用の資格情報ストアで管理し、リポジトリには保存しません。別リポジトリの GitHub Actions では、そのリポジトリにパッケージの読み取りを許可した上で `packages: read` を指定します。[GitHub の NuGet レジストリの説明](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry)
+
+利用側の .csproj に以下を追加します。ローカルで試す場合は、ダウンロードした .nupkg の入ったフォルダーも NuGet のパッケージソースとして使えます。
+
+```xml
+<ItemGroup>
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.1.0-alpha.1]" />
+</ItemGroup>
+```
+
+[GUI での受信例](src/SuirenSDK.RDP/README.md) を参照してください。検証用 CLI とビューアーはパッケージに含まれません。
+
 ## 対応する経路
 
 X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。

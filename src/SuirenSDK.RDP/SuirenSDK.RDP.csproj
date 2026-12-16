@@ -4,6 +4,20 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <IsPackable>false</IsPackable>
+    <IsPackable>true</IsPackable>
+    <PackageId>SuirenSDK.RDP</PackageId>
+    <Version>0.1.0-alpha.1</Version>
+    <Authors>SUIREN-KazutoHashimoto</Authors>
+    <Description>UI-independent RDP client SDK for direct Windows connections with TLS, NLA, bitmap updates, keyboard and mouse input.</Description>
+    <PackageTags>rdp;windows;remote-desktop;client</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP</RepositoryUrl>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 </Project>
