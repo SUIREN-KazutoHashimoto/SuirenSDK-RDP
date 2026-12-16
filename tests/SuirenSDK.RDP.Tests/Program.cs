@@ -44,6 +44,9 @@ using var cancelStream = new OneByteStream(confirm);
 try { await SecurityNegotiation.ReadConfirmAsync(cancelStream, cancelled.Token); throw new Exception("Cancellation ignored."); }
 catch (OperationCanceledException) { Check(true, "Read cancellation"); }
 
+await TlsTests.RunAsync();
+await CredSspFrameTests.RunAsync();
+
 sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)
 {
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)

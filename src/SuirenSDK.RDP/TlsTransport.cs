@@ -1,0 +1,53 @@
+using System.Net;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+
+namespace SuirenSDK.RDP;
+
+/// <summary>Establishes the transport for CredSSP; it never accepts or delegates credentials.</summary>
+internal static class TlsTransport
+{
+    internal static async ValueTask<SslStream> EstablishAsync(Stream transport, string targetHost,
+        TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
+        if (Uri.CheckHostName(targetHost) == UriHostNameType.Unknown)
+            throw new ArgumentException("Use a DNS name or IP address, not a URL.", nameof(targetHost));
+        if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMinutes(5))
+            throw new ArgumentOutOfRangeException(nameof(timeout));
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        var tls = new SslStream(transport, leaveInnerStreamOpen: false);
+        try
+        {
+            // Write/read using the plain stream only for X.224 security negotiation.
+            deadline.Token.ThrowIfCancellationRequested();
+            await transport.WriteAsync(SecurityNegotiation.CreateRequest(), deadline.Token).ConfigureAwait(false);
+            await transport.FlushAsync(deadline.Token).ConfigureAwait(false);
+            await SecurityNegotiation.ReadConfirmAsync(transport, deadline.Token).ConfigureAwait(false);
+
+            await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+            {
+                TargetHost = targetHost,
+                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                EncryptionPolicy = EncryptionPolicy.RequireEncryption,
+                CertificateRevocationCheckMode = X509RevocationMode.Online
+                // No custom validation callback: .NET verifies trust and the target hostname.
+            }, deadline.Token).ConfigureAwait(false);
+            return tls;
+        }
+        catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            await tls.DisposeAsync().ConfigureAwait(false);
+            throw new TimeoutException("The RDP security negotiation or TLS handshake timed out.", error);
+        }
+        catch
+        {
+            await tls.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+}
