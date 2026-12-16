@@ -1,0 +1,140 @@
+namespace SuirenSDK.RDP;
+
+public abstract record RdpEvent;
+public sealed record RdpLogonNotification : RdpEvent;
+public sealed record RdpBitmap(int X, int Y, int Width, int Height, ReadOnlyMemory<byte> Bgra32) : RdpEvent;
+
+internal static class BitmapUpdate
+{
+    internal static IReadOnlyList<RdpBitmap> Decode(PacketReader p, RdpSessionInfo info)
+    {
+        int count = p.U16();
+        if (count is 0 or > 512) throw new InvalidDataException("Invalid bitmap rectangle count.");
+        var updates = new List<RdpBitmap>(count);
+        int pixelBudget = 4 * 1024 * 1024;
+        for (int i = 0; i < count; i++)
+        {
+            int x = p.U16(), y = p.U16(), right = p.U16(), bottom = p.U16();
+            int width = p.U16(), height = p.U16(), bpp = p.U16(), flags = p.U16();
+            var bitmap = new PacketReader(p.Take(p.U16()));
+            int visibleWidth = right - x + 1, visibleHeight = bottom - y + 1;
+            if (bpp != info.BitsPerPixel || bpp != 16) throw new NotSupportedException("Unsupported bitmap depth.");
+            if (right >= info.Width || bottom >= info.Height || visibleWidth <= 0 || visibleHeight <= 0 ||
+                visibleWidth > width || visibleHeight > height || width > info.Width + 3 || height > info.Height ||
+                (long)width * height > pixelBudget)
+                throw new InvalidDataException("Invalid bitmap dimensions or update budget.");
+            pixelBudget -= width * height;
+            ushort[] source;
+            if (flags == 0)
+            {
+                int padding = (4 - width * 2 % 4) % 4;
+                if (bitmap.Remaining != (width * 2 + padding) * height)
+                    throw new InvalidDataException("Invalid uncompressed bitmap size.");
+                source = new ushort[width * height];
+                for (int row = 0; row < height; row++)
+                {
+                    for (int col = 0; col < width; col++) source[row * width + col] = (ushort)bitmap.U16();
+                    bitmap.Take(padding);
+                }
+            }
+            else
+            {
+                if (flags is not (1 or 0x401)) throw new NotSupportedException("Unsupported bitmap flags.");
+                if (flags == 1)
+                {
+                    int first = bitmap.U16(), compressed = bitmap.U16(), scan = bitmap.U16(), size = bitmap.U16();
+                    if (first != 0 || compressed != bitmap.Remaining || scan != width || size != width * height * 2)
+                        throw new InvalidDataException("Invalid bitmap compression header.");
+                }
+                source = InterleavedRle.Decode(bitmap, width, height);
+            }
+            bitmap.End();
+            var bgra = new byte[visibleWidth * visibleHeight * 4];
+            for (int row = 0; row < visibleHeight; row++)
+            for (int col = 0; col < visibleWidth; col++)
+            {
+                int rgb = source[(height - row - 1) * width + col];
+                int pixel = (row * visibleWidth + col) * 4;
+                bgra[pixel] = Expand5(rgb & 31);
+                int green = (rgb >> 5) & 63;
+                bgra[pixel + 1] = (byte)((green << 2) | (green >> 4));
+                bgra[pixel + 2] = Expand5(rgb >> 11);
+                bgra[pixel + 3] = 255;
+            }
+            updates.Add(new(x, y, visibleWidth, visibleHeight, bgra));
+        }
+        p.End();
+        return updates;
+    }
+
+    private static byte Expand5(int c) => (byte)((c << 3) | (c >> 2));
+}
+
+internal static class InterleavedRle
+{
+    private enum Operation { Background, Foreground, Mask, Color, Literal, Dither, White, Black }
+
+    // MS-RDPBCGR 2.2.9.1.1.3.1.2.4. Each decode starts a new bottom-up bitmap.
+    internal static ushort[] Decode(PacketReader input, int width, int height)
+    {
+        var pixels = new ushort[width * height];
+        int pos = 0, foreground = 0xffff;
+        bool previousBackground = false, previousFirstLine = true;
+        while (input.Remaining != 0)
+        {
+            int header = input.Byte();
+            int code = header < 0xc0 ? header >> 5 : header < 0xf0 ? header >> 4 : header;
+            Operation op = code switch
+            {
+                0 or 0xf0 => Operation.Background,
+                1 or 12 or 0xf1 or 0xf6 => Operation.Foreground,
+                2 or 13 or 0xf2 or 0xf7 or 0xf9 or 0xfa => Operation.Mask,
+                3 or 0xf3 => Operation.Color,
+                4 or 0xf4 => Operation.Literal,
+                14 or 0xf8 => Operation.Dither,
+                0xfd => Operation.White,
+                0xfe => Operation.Black,
+                _ => throw new InvalidDataException("Invalid bitmap run code.")
+            };
+            int count;
+            if (header >= 0xf9) count = op == Operation.Mask ? 8 : 1;
+            else if (header >= 0xf0) count = input.U16();
+            else
+            {
+                int mask = header < 0xc0 ? 31 : 15;
+                count = header & mask;
+                if (op == Operation.Mask) count = count == 0 ? input.Byte() + 1 : count * 8;
+                else if (count == 0) count = input.Byte() + mask + 1;
+            }
+            if (op == Operation.Dither) count *= 2;
+            if (count == 0 || count > pixels.Length - pos) throw new InvalidDataException("Invalid bitmap run length.");
+            if (code is 12 or 13 or 0xf6 or 0xf7) foreground = input.U16();
+            int color = op is Operation.Color or Operation.Dither ? input.U16() : 0;
+            int alternate = op == Operation.Dither ? input.U16() : 0;
+            int bits = code == 0xf9 ? 3 : 5;
+            bool firstLine = pos < width;
+            bool insert = previousBackground && firstLine == previousFirstLine;
+            for (int i = 0; i < count; i++, pos++)
+            {
+                int background = pos < width ? 0 : pixels[pos - width];
+                if (op == Operation.Mask && code is not (0xf9 or 0xfa) && (i & 7) == 0) bits = input.Byte();
+                pixels[pos] = (ushort)(op switch
+                {
+                    Operation.Background => i == 0 && insert ? background ^ foreground : background,
+                    Operation.Foreground => background ^ foreground,
+                    Operation.Mask => (bits & (1 << (i & 7))) == 0 ? background : background ^ foreground,
+                    Operation.Color => color,
+                    Operation.Dither => (i & 1) == 0 ? color : alternate,
+                    Operation.Literal => input.U16(),
+                    Operation.White => 0xffff,
+                    Operation.Black => 0,
+                    _ => throw new InvalidDataException()
+                });
+            }
+            previousBackground = op == Operation.Background;
+            previousFirstLine = firstLine;
+        }
+        if (pos != pixels.Length) throw new InvalidDataException("Incomplete bitmap runs.");
+        return pixels;
+    }
+}

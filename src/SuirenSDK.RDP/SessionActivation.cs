@@ -1,0 +1,189 @@
+using System.Text;
+
+namespace SuirenSDK.RDP;
+
+public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
+{
+    public string SecurityProtocol => "TLS + CredSSP (HYBRID)";
+    public bool SupportsScanCodes => true;
+}
+
+internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, RdpSessionInfo Info)
+{
+    internal ValueTask SendDataAsync(byte type, byte[] payload, CancellationToken token) =>
+        Mcs.SendAsync(SessionActivation.ControlHeader(7, Mcs.UserId, RdpWire.Build(w =>
+        {
+            w.Write(Id); w.Write((byte)0); w.Write((byte)1);
+            w.U16(payload.Length + 18); w.Write(type); w.Write((byte)0); w.U16(0); w.Write(payload);
+        })), token);
+
+    internal (int Type, PacketReader Body) ReadData(ReadOnlyMemory<byte> pdu)
+    {
+        var p = new PacketReader(pdu);
+        if (p.U16() != pdu.Length) throw new InvalidDataException("Invalid share PDU length.");
+        int kind = p.U16();
+        if (kind == 0x16) throw new NotSupportedException("Session reactivation is unsupported.");
+        if (kind != 0x17 || p.U16() != ServerId || p.U32() != Id)
+            throw new InvalidDataException("Unexpected share or data PDU.");
+        p.Take(2); p.U16(); // padding, stream priority, advisory uncompressed length
+        int type = p.Byte();
+        if (p.Byte() != 0 || p.U16() != 0) throw new NotSupportedException("Bulk compression was not negotiated.");
+        if (type == 47 && p.U32() != 0) throw new EndOfStreamException("Server reported a session error.");
+        return (type, p);
+    }
+}
+
+// One MCS indication may contain several complete Share Control PDUs.
+internal sealed class ShareReader(McsConnection mcs)
+{
+    private ReadOnlyMemory<byte> pending;
+    internal async ValueTask<ReadOnlyMemory<byte>> NextAsync(CancellationToken token)
+    {
+        if (pending.IsEmpty) pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);
+        var r = new PacketReader(pending);
+        int length = r.U16();
+        if (length < 6 || length > pending.Length) throw new InvalidDataException("Invalid share boundary.");
+        var pdu = pending[..length];
+        pending = pending[length..];
+        return pdu;
+    }
+}
+
+internal static class SessionActivation
+{
+    internal static async Task<(ActiveShare Share, ShareReader Reader)> OpenAsync(McsConnection mcs,
+        RdpClientOptions options, CancellationToken token)
+    {
+        await mcs.SendAsync(ClientInfo(options), token).ConfigureAwait(false);
+        RequireValidLicense(await mcs.ReceiveAsync(token).ConfigureAwait(false));
+        var reader = new ShareReader(mcs);
+        var share = DemandActive(mcs, await reader.NextAsync(token).ConfigureAwait(false));
+        await mcs.SendAsync(ConfirmActive(share, options), token).ConfigureAwait(false);
+        await share.SendDataAsync(31, RdpWire.Build(w => { w.U16(1); w.U16(share.ServerId); }), token).ConfigureAwait(false);
+        await share.SendDataAsync(20, [4, 0, 0, 0, 0, 0, 0, 0], token).ConfigureAwait(false); // cooperate
+        await share.SendDataAsync(20, [1, 0, 0, 0, 0, 0, 0, 0], token).ConfigureAwait(false); // request control
+        await share.SendDataAsync(39, [0, 0, 0, 0, 3, 0, 0x32, 0], token).ConfigureAwait(false);
+
+        for (int stage = 0; stage < 4; stage++)
+        {
+            var (type, body) = share.ReadData(await reader.NextAsync(token).ConfigureAwait(false));
+            switch (stage)
+            {
+                case 0 when type == 31:
+                    body.Expect([1, 0]); body.U16(); // targetUser can be uninitialized on Windows.
+                    break;
+                case 1 when type == 20:
+                    body.Expect([4, 0]); body.Take(6);
+                    break;
+                case 2 when type == 20:
+                    if (body.U16() != 2 || body.U16() != mcs.UserId || body.U32() != share.ServerId)
+                        throw new InvalidDataException("Server did not grant control to this user.");
+                    break;
+                case 3 when type == 40:
+                    body.Expect([0, 0, 0, 0, 3, 0]); body.U16();
+                    break;
+                default: throw new InvalidDataException("Unexpected RDP activation sequence.");
+            }
+            body.End();
+        }
+        return (share, reader);
+    }
+
+    private static byte[] ClientInfo(RdpClientOptions options) => RdpWire.Build(w =>
+    {
+        w.Write(0x40u); // Basic security header: SEC_INFO_PKT inside TLS.
+        w.Write(options.KeyboardLayout & 0xffff); w.Write(0x00000151u); // mouse, Unicode, logon notify, Windows key
+        w.Write(new byte[20]); // Five empty string lengths and five UTF-16 terminators. NLA delegated credentials.
+        w.U16(2); WriteString(w, "0.0.0.0"); WriteString(w, "SuirenSDK.RDP");
+    });
+
+    private static void WriteString(BinaryWriter w, string value)
+    {
+        byte[] bytes = Encoding.Unicode.GetBytes(value + "\0");
+        w.U16(bytes.Length); w.Write(bytes);
+    }
+
+    private static void RequireValidLicense(ReadOnlyMemory<byte> data)
+    {
+        var p = new PacketReader(data);
+        if ((p.U16() & ~0x0200) != 0x80) throw new InvalidDataException("Expected licensing security header.");
+        p.U16();
+        if (p.Byte() != 0xff) throw new NotSupportedException("Server requires a licensing exchange.");
+        if ((p.Byte() & 15) is not (2 or 3) || p.U16() != data.Length - 4 ||
+            p.U32() != 7 || p.U32() != 2)
+            throw new RdpNegotiationException("Server did not return a valid-client license result.");
+        p.U16(); p.Take(p.U16()); p.End();
+    }
+
+    private static ActiveShare DemandActive(McsConnection mcs, ReadOnlyMemory<byte> data)
+    {
+        var p = new PacketReader(data);
+        if (p.U16() != data.Length || p.U16() != 0x11) throw new InvalidDataException("Expected Demand Active.");
+        int source = p.U16();
+        uint id = p.U32();
+        int nameLength = p.U16(), capsLength = p.U16();
+        p.Take(nameLength);
+        var caps = new PacketReader(p.Take(capsLength));
+        p.U32(); p.End(); // sessionId
+        int count = caps.U16(); caps.U16();
+        RdpSessionInfo? info = null;
+        bool input = false, general = false;
+        for (int i = 0; i < count; i++)
+        {
+            int type = caps.U16();
+            var cap = new PacketReader(caps.Take(caps.U16() - 4));
+            switch (type)
+            {
+                case 1:
+                    if (general || cap.Remaining != 20) throw new InvalidDataException("Invalid General capability.");
+                    cap.Take(4); general = cap.U16() == 0x200;
+                    break;
+                case 2:
+                    if (info is not null || cap.Remaining != 24) throw new InvalidDataException("Invalid Bitmap capability.");
+                    int bpp = cap.U16(); cap.Take(6);
+                    int width = cap.U16(), height = cap.U16();
+                    cap.Take(4);
+                    if (width is < 200 or > 4096 || height is < 200 or > 2160 || bpp != 16 || cap.U16() != 1)
+                        throw new NotSupportedException("Unsupported negotiated desktop mode.");
+                    info = new(width, height, bpp);
+                    break;
+                case 13:
+                    if (input || cap.Remaining != 84) throw new InvalidDataException("Invalid Input capability.");
+                    input = (cap.U16() & 1) != 0;
+                    break;
+            }
+        }
+        caps.End();
+        if (!general || !input || info is null) throw new NotSupportedException("Required server capabilities missing.");
+        return new(mcs, id, source, info);
+    }
+
+    internal static byte[] ControlHeader(int type, int source, byte[] body) => RdpWire.Build(w =>
+    {
+        w.U16(6 + body.Length); w.U16(0x10 | type); w.U16(source); w.Write(body);
+    });
+
+    private static byte[] ConfirmActive(ActiveShare share, RdpClientOptions options)
+    {
+        byte[] caps = RdpWire.Build(w =>
+        {
+            w.U16(5); w.U16(0);
+            w.U16(1); w.U16(24); // General: slow path, no bulk compression or fast-path output.
+            w.U16(1); w.U16(3); w.U16(0x200); w.Write(new byte[14]);
+            w.U16(2); w.U16(28); w.U16(16); w.U16(1); w.U16(1); w.U16(1);
+            w.U16(share.Info.Width); w.U16(share.Info.Height); w.U16(0); w.U16(0);
+            w.U16(1); w.U16(0); w.U16(1); w.U16(0);
+            w.U16(3); w.U16(88); // No drawing orders or bitmap caches.
+            w.Write(new byte[20]); w.U16(1); w.U16(20); w.U16(0); w.U16(1);
+            w.U16(0); w.U16(0x2a); w.Write(new byte[52]);
+            w.U16(8); w.U16(8); w.U16(0); w.U16(0); // No color pointer cache.
+            w.U16(13); w.U16(88); w.U16(1); w.U16(0); w.Write(options.KeyboardLayout);
+            w.Write(4u); w.Write(0u); w.Write(12u); w.Write(new byte[64]);
+        });
+        return ControlHeader(3, share.Mcs.UserId, RdpWire.Build(w =>
+        {
+            w.Write(share.Id); w.U16(share.ServerId); w.U16(4); w.U16(caps.Length);
+            w.Write("RDP\0"u8); w.Write(caps);
+        }));
+    }
+}

@@ -1,0 +1,194 @@
+using System.Net;
+using System.Security.Authentication;
+
+namespace SuirenSDK.RDP;
+
+public static partial class RdpClient
+{
+    public static Task<RdpSession> ConnectAsync(string host, NetworkCredential credential, RdpClientOptions options,
+        int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
+        OpenAsync(host, credential, options, port, progress, async (mcs, token) =>
+        {
+            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, token).ConfigureAwait(false);
+            progress?.Report(RdpStage.SessionActive);
+            return new RdpSession(share, reader);
+        }, cancellationToken);
+}
+
+public enum RdpPointerAction { Move, LeftDown, LeftUp, RightDown, RightUp, MiddleDown, MiddleUp }
+
+public sealed class RdpSession : IAsyncDisposable
+{
+    private readonly ActiveShare share;
+    private readonly ShareReader reader;
+    private readonly Queue<RdpEvent> pending = new();
+    private readonly SemaphoreSlim readGate = new(1), writeGate = new(1);
+    private readonly object closeLock = new();
+    private Task? closing;
+    private int closed;
+    public RdpSessionInfo Info => share.Info;
+
+    internal RdpSession(ActiveShare share, ShareReader reader)
+    {
+        this.share = share;
+        this.reader = reader;
+    }
+
+    /// <summary>Pulls one owned screen rectangle or server logon notification. A cancelled partial read closes the session.</summary>
+    public async ValueTask<RdpEvent> ReadEventAsync(CancellationToken token = default)
+    {
+        await readGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfClosed();
+            while (pending.Count == 0)
+            {
+                var (type, body) = share.ReadData(await reader.NextAsync(token).ConfigureAwait(false));
+                switch (type)
+                {
+                    case 2:
+                        int update = body.U16();
+                        if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
+                        if (update != 1) throw new NotSupportedException("Unsupported graphics update.");
+                        foreach (var bitmap in BitmapUpdate.Decode(body, Info)) pending.Enqueue(bitmap);
+                        break;
+                    case 38:
+                        if (ReadLogon(body)) pending.Enqueue(new RdpLogonNotification());
+                        break;
+                    case 27: // Server pointer shape/position is outside the framebuffer.
+                    case 41: // Keyboard indicators.
+                    case 47: // Nonzero error already handled in ReadData.
+                        break;
+                    default: throw new NotSupportedException("Unsupported session data PDU.");
+                }
+            }
+            return pending.Dequeue();
+        }
+        catch (Exception error)
+        {
+            Abort();
+            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+            throw;
+        }
+        finally { readGate.Release(); }
+    }
+
+    // Identity fields are validated as bounded UTF-16 strings and immediately discarded.
+    internal static bool ReadLogon(PacketReader body)
+    {
+        switch (body.U32())
+        {
+            case 0:
+                Name(body, body.U32(), 52);
+                Name(body, body.U32(), 512);
+                body.U32();
+                break;
+            case 1:
+                if (body.U16() != 1 || body.U32() is not (18 or 576))
+                    throw new InvalidDataException("Invalid long logon information.");
+                body.U32();
+                uint domain = body.U32(), user = body.U32();
+                body.Take(558);
+                Name(body, domain); Name(body, user);
+                break;
+            case 2: body.Take(576); break;
+            case 3:
+                // Extended info can contain a reconnect cookie or a logon warning. It never proves logon.
+                body.U16();
+                uint fields = body.U32();
+                if ((fields & 1) != 0) body.Take(Length(body.U32()));
+                if ((fields & 2) != 0)
+                {
+                    if (body.U32() != 8) throw new InvalidDataException("Invalid logon status.");
+                    body.Take(8);
+                    throw new AuthenticationException("Server reported a logon warning or error.");
+                }
+                body.Take(570); body.End();
+                return false;
+            default: throw new InvalidDataException("Invalid logon notification type.");
+        }
+        body.End();
+        return true;
+
+        static int Length(uint n) => n <= ushort.MaxValue ? (int)n : throw new InvalidDataException("Invalid logon length.");
+        static void Name(PacketReader p, uint n, int? fixedSize = null)
+        {
+            int len = Length(n);
+            var data = p.Take(fixedSize ?? len);
+            if (len < 2 || len > data.Length || (len & 1) != 0 || data.Span[len - 1] != 0 || data.Span[len - 2] != 0)
+                throw new InvalidDataException("Invalid logon name field.");
+        }
+    }
+
+    public ValueTask SendKeyAsync(byte scanCode, bool pressed, bool extended = false, CancellationToken token = default)
+    {
+        if (scanCode is 0 or > 0x7f) throw new ArgumentOutOfRangeException(nameof(scanCode));
+        return InputAsync(4, (pressed ? 0 : 0x8000) | (extended ? 0x100 : 0), scanCode, 0, token);
+    }
+
+    public ValueTask SendPointerAsync(int x, int y, RdpPointerAction action, CancellationToken token = default)
+    {
+        if ((uint)x >= Info.Width || (uint)y >= Info.Height) throw new ArgumentOutOfRangeException(nameof(x));
+        int flags = action switch
+        {
+            RdpPointerAction.Move => 0x0800,
+            RdpPointerAction.LeftDown => 0x9000, RdpPointerAction.LeftUp => 0x1000,
+            RdpPointerAction.RightDown => 0xa000, RdpPointerAction.RightUp => 0x2000,
+            RdpPointerAction.MiddleDown => 0xc000, RdpPointerAction.MiddleUp => 0x4000,
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+        return InputAsync(0x8001, flags, x, y, token);
+    }
+
+    private async ValueTask InputAsync(int type, int flags, int first, int second, CancellationToken token)
+    {
+        await writeGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfClosed();
+            await share.SendDataAsync(28, RdpWire.Build(w =>
+            {
+                w.U16(1); w.U16(0); w.Write(0u); w.U16(type); w.U16(flags); w.U16(first); w.U16(second);
+            }), token).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            Abort();
+            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+            throw;
+        }
+        finally { writeGate.Release(); }
+    }
+
+    private void ThrowIfClosed()
+    {
+        if (Volatile.Read(ref closed) != 0) throw new ObjectDisposedException(nameof(RdpSession));
+    }
+
+    private void Abort()
+    {
+        Interlocked.Exchange(ref closed, 1);
+        share.Mcs.Stream.Dispose();
+    }
+
+    public ValueTask DisconnectAsync()
+    {
+        lock (closeLock) return new(closing ??= CloseAsync());
+    }
+
+    private async Task CloseAsync()
+    {
+        if (Interlocked.Exchange(ref closed, 1) != 0) return;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            await writeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
+            try { await RdpWire.WriteAsync(share.Mcs.Stream, [0x21, 0x80], deadline.Token).ConfigureAwait(false); }
+            finally { writeGate.Release(); }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException) { }
+        finally { await share.Mcs.Stream.DisposeAsync().ConfigureAwait(false); }
+    }
+
+    public ValueTask DisposeAsync() => DisconnectAsync();
+}
