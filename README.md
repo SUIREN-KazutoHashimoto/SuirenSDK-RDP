@@ -1,6 +1,6 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。実装中の開発ブランチです。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。Alpha 段階の開発ブランチです。[初版仕様](docs/spec-v0.1.0.md)
 
 ## 対応する経路
 
@@ -25,10 +25,22 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--debug` | 全モードで接続段階と経過ミリ秒を標準エラーに出力。 |
 | `--mcs-only` | 両チャネルの参加確認まで進んで終了。ログオンの確認は既定モードで行います。 |
 | `--view` | ウィンドウを開いてキーボードのロック状態を同期します。最初の画像を描画してから、ウィンドウ内で操作したキーとマウスを送信します。閉じると切断します。 |
+| `--client-name NAME` | 接続元として通知する名前。省略時は実行端末のマシン名。 |
+| `--layout HEX` | キーボードレイアウトの 16 進表記。例は日本語の `00000411`。 |
 | `--port` | TCP ポート。既定は 3389。 |
 | `--help` | 接続を開始せず使用法を表示。 |
 
 終了コードは 0 が指定モードの完了、1 が処理失敗、2 が引数または起動環境のエラー、3 がログオン通知・初回ビットマップの観測期限切れ、130 がキャンセルです。接続期限と既定モードの観測期限はそれぞれ 30 秒です。`CredentialsDelegated`、`ChannelsJoined`、`SessionActive`、サーバーのログオン通知を個別に表示します。画面・入力・認証トークンをファイルや診断出力へ記録する機能はありません。
+
+### クライアント名の確認
+
+```powershell
+.\SuirenSDK.RDP.Cli.exe --host rdp.example.test --client-name SDK-ALPHA --view --debug
+```
+
+SDK では接続前に `RdpClientOptions.ClientName` を指定します。RDP の Client Core Data に UTF-16LE で送信します。指定名は終端を除いて UTF-16 で 15 コード単位以内です。空白だけの名前、NUL を含む名前、不正な UTF-16、長すぎる名前は拒否します。`--check-tls` では指定できません。
+
+接続先のセッションで新しく開いた PowerShell の `$env:CLIENTNAME` を指定名と比較できます。Windows のセッション情報を直接照合する場合は [WTSQuerySessionInformationW](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw) の `WTSClientName` を使います。クライアントの自己申告値なので、端末の認証やアクセス制御には使用しないでください。
 
 ## 接続の診断
 
@@ -88,10 +100,25 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 
 ## 検証
 
+### Windows での確認結果
+
+検証用ビルド `d9af93c`（Windows x64、.NET 10）の結果です。実機試験は管理下の Windows から Windows への直接接続で、利用者が対話操作を行いました。
+
+| 試験 | 確認した内容 |
+| --- | --- |
+| 実機の `--view` | TLS と NLA/CredSSP でログオンし、単一画面を表示。接続先でキーボードとマウスの操作を確認。 |
+| 実機の `--client-name` | 指定したクライアント名が接続先で一致したとの報告。 |
+| 自動テスト | 合成データ・ループバックの 88 件がクラウドと Windows で通過。Windows では追加の合成画像テストを含む 89 件が通過。 |
+| Windows x64 検証用 ZIP | 展開した 9 ファイルのハッシュ、CLI の起動とヘルプ、ループバックでの自己署名警告のキャンセルを確認。 |
+
+実機試験には自己署名証明書への接続をその都度確認して続行したケースを含みます。信頼済み証明書での一連の実機動作、WTS API による直接照会、他の Windows バージョンや RDS 構成での互換性は、この結果の対象外です。
+
+### 自動テストの実行
+
 ```sh
 dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false
 ```
 
 Windows ではテストコマンドの末尾に `-- --viewer-smoke` を付けると、合成データだけを使ったウィンドウ試験も実行します。最初の再描画要求に応答せず、再要求で fast-path 形式の RLE 圧縮した試験画像を返し、Windows の初回描画成功後に自動終了します。
 
-合成ストリームとループバックを使い、TLS の拒否、CredSSP の順序、MCS/GCC の割り当て、有効化、ログオン通知、RGB565 と RLE の復号、入力 PDU、切断を検証します。Windows SSPI による実認証、表示ウィンドウの動作、接続先での入力結果と WTSClientName の照合は実機試験の対象です。
+合成ストリームとループバックを使い、TLS の拒否、CredSSP の順序、MCS/GCC の割り当て、有効化、ログオン通知、RGB565 と RLE の復号、入力 PDU、切断を検証します。実際の Windows アカウントや外部の RDP サーバーは使用しません。
