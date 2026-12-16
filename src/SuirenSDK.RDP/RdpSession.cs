@@ -46,6 +46,11 @@ public sealed partial class RdpSession : IAsyncDisposable
             ReceivePointerUpdates = share.Info.ReceivePointerUpdates } :
             options.ForSession();
         if (this.options.RemoteAppAlias is { } alias) remoteProgram = new(alias);
+        if (options?.Devices is { } selected)
+        {
+            if (selected.Static) devices = new(selected, options.Validate());
+            if (selected.Dynamic) deviceDynamic = new(selected);
+        }
         clipboard = new(this.options);
         display = new(this.options.EnableDisplayControl);
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);

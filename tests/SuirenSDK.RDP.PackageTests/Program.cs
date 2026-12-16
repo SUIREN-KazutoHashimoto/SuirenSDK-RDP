@@ -8,6 +8,9 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+if (new RdpClientOptions().Devices is not null ||
+    new RdpDeviceOptions { Drive = new RdpReadOnlyDrive(new Dictionary<string, byte[]> { ["test.txt"] = [1] }) }.Drive is null)
+    throw new Exception("Unexpected device options.");
 if (new RdpClientOptions().Licensing is not null || new RdpRemoteAppResult(3,0).Launched ||
     new RdpClientOptions { CollectionName = "Collection01", RemoteAppAlias = "editor" }.RemoteAppAlias != "editor")
     throw new Exception("Unexpected RDS options.");

@@ -65,7 +65,8 @@ public sealed partial class RdpSession
             if (!assemblies.TryGetValue(id, out var assembly))
             {
                 bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
-                assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : 65536);
+                bool device = devices is not null && share.Mcs.Channels.TryGetValue("rdpdr", out int deviceId) && deviceId == id;
+                assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : device ? 65536 + 56 : 65536);
             }
             if (assembly.Append(fragment) is not { } complete) return;
             data = complete;
@@ -77,6 +78,7 @@ public sealed partial class RdpSession
             if (share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) && id == dvc)
             {
                 if (share.Mcs.Tunnel is { Ready: true } tunnel) tunnel.Arrived(data, side);
+                if (display.Negotiated) deviceDynamic?.CheckCreate(data);
                 if (graphicsChannel is not null && display.Negotiated &&
                     graphicsChannel.Route(data, display.Channel, inputAudio?.Channel, Info, pending, EmitRectangles) is { } graphicsReplies)
                 {
@@ -88,8 +90,19 @@ public sealed partial class RdpSession
                     foreach (var message in messages) await WriteChannelAsync(id, message, token).ConfigureAwait(false);
                     return;
                 }
+                if (display.Negotiated && deviceDynamic?.Route(data, pending, display.Channel) is { } deviceReplies)
+                {
+                    foreach (var reply in deviceReplies) await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
+                    return;
+                }
                 if (display.Process(data, pending) is { } response)
                     await WriteChannelAsync(id, response, token).ConfigureAwait(false);
+                return;
+            }
+            if (devices is not null && share.Mcs.Channels.TryGetValue("rdpdr", out int deviceId) && id == deviceId)
+            {
+                foreach (var reply in devices.Process(data, pending))
+                    await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
                 return;
             }
             if (remoteProgram is not null && share.Mcs.Channels.TryGetValue("rail", out int rail) && id == rail)
@@ -165,7 +178,7 @@ public sealed partial class RdpSession
         }
         finally
         {
-            if (IsClosed) { clipboard.Clear(); outputAudio?.Clear(); }
+            if (IsClosed) { clipboard.Clear(); outputAudio?.Clear(); devices = null; deviceDynamic = null; }
             writeGate.Release();
         }
     }

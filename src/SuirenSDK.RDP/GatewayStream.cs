@@ -157,7 +157,8 @@ internal sealed class GatewayStream(WebSocket socket, IDisposable? owner = null)
         if ((fields & 2) != 0 && auth.U32() != 0) throw new RdpUnsupportedException("Gateway requires an idle timeout.");
         auth.End();
         bool clip = options.EnableClipboardText || options.ComplexClipboard;
-        if (((blocked & 0x40000000) != 0 && (clip || options.EnableAudioInput || options.EnableAudioOutput)) ||
+        if ((options.Devices is { Policy: not 0 } device && (blocked & (device.Policy | 0x40000000)) != 0) ||
+            ((blocked & 0x40000000) != 0 && (clip || options.EnableAudioInput || options.EnableAudioOutput)) ||
             ((blocked & 8) != 0 && clip) || ((blocked & 1) != 0 && options.EnableClipboardFiles) ||
             ((blocked & 16) != 0 && options.EnableAudioInput) || (blocked & ~0xc000001fu) != 0)
             throw new AuthenticationException("Gateway redirection policy does not allow the requested channels.");

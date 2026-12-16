@@ -160,6 +160,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 get_TcpRetryCount() []
   Int32 get_Width() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
+  SuirenSDK.RDP.RdpDeviceOptions Devices init
+  SuirenSDK.RDP.RdpDeviceOptions get_Devices() []
   SuirenSDK.RDP.RdpGatewayOptions Gateway init
   SuirenSDK.RDP.RdpGatewayOptions get_Gateway() []
   SuirenSDK.RDP.RdpGraphicsMode GraphicsMode init
@@ -189,6 +191,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_ClientName(System.String) [value]
   Void set_CollectionName(System.String) [value]
   Void set_ConnectTimeout(System.TimeSpan) [value]
+  Void set_Devices(SuirenSDK.RDP.RdpDeviceOptions) [value]
   Void set_EnableAudioInput(Boolean) [value]
   Void set_EnableAudioOutput(Boolean) [value]
   Void set_EnableClipboardFiles(Boolean) [value]
@@ -404,6 +407,83 @@ sealed SuirenSDK.RDP.RdpDesktopBuffer : System.Object
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo) [info]
   Void CopyRegionTo(SuirenSDK.RDP.RdpRegion, System.Span`1[System.Byte], Int32) [region, destination, stride]
   Void Dispose() []
+sealed SuirenSDK.RDP.RdpDeviceOperation : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  CameraSample = 5
+  SerialControl = 2
+  SerialRead = 0
+  SerialWrite = 1
+  SmartCardControl = 3
+  WebAuthn = 4
+sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceOptions]
+  Boolean EnableSerialPort init
+  Boolean EnableSmartCardRequests init
+  Boolean EnableVirtualCamera init
+  Boolean EnableWebAuthnRequests init
+  Boolean Equals(SuirenSDK.RDP.RdpDeviceOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean ReceivePrintJobs init
+  Boolean get_EnableSerialPort() []
+  Boolean get_EnableSmartCardRequests() []
+  Boolean get_EnableVirtualCamera() []
+  Boolean get_EnableWebAuthnRequests() []
+  Boolean get_ReceivePrintJobs() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDeviceOptions <Clone>$() []
+  SuirenSDK.RDP.RdpReadOnlyDrive Drive init
+  SuirenSDK.RDP.RdpReadOnlyDrive get_Drive() []
+  System.String ToString() []
+  Void .ctor() []
+  Void set_Drive(SuirenSDK.RDP.RdpReadOnlyDrive) [value]
+  Void set_EnableSerialPort(Boolean) [value]
+  Void set_EnableSmartCardRequests(Boolean) [value]
+  Void set_EnableVirtualCamera(Boolean) [value]
+  Void set_EnableWebAuthnRequests(Boolean) [value]
+  Void set_ReceivePrintJobs(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceOptions, SuirenSDK.RDP.RdpDeviceOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceOptions, SuirenSDK.RDP.RdpDeviceOptions) [left, right]
+sealed SuirenSDK.RDP.RdpDeviceRequest : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceRequest]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDeviceRequest) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 MaximumResponseBytes
+  Int32 get_MaximumResponseBytes() []
+  SuirenSDK.RDP.RdpDeviceOperation Operation
+  SuirenSDK.RDP.RdpDeviceOperation get_Operation() []
+  SuirenSDK.RDP.RdpDeviceRequest <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  UInt32 Code
+  UInt32 get_Code() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceRequest, SuirenSDK.RDP.RdpDeviceRequest) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceRequest, SuirenSDK.RDP.RdpDeviceRequest) [left, right]
+sealed SuirenSDK.RDP.RdpDeviceStatus : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceStatus]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDeviceStatus) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDeviceStatus <Clone>$() []
+  System.String Device init
+  System.String ToString() []
+  System.String get_Device() []
+  UInt32 Status init
+  UInt32 get_Status() []
+  Void .ctor(System.String, UInt32) [Device, Status]
+  Void Deconstruct(System.String ByRef, UInt32 ByRef) [Device, Status]
+  Void set_Device(System.String) [value]
+  Void set_Status(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
 sealed SuirenSDK.RDP.RdpDisconnectReason : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -842,6 +922,24 @@ sealed SuirenSDK.RDP.RdpPresentation : System.Object
   Void set_Update(SuirenSDK.RDP.RdpEvent) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpPresentation, SuirenSDK.RDP.RdpPresentation) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpPresentation, SuirenSDK.RDP.RdpPresentation) [left, right]
+sealed SuirenSDK.RDP.RdpPrintJob : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPrintJob]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpPrintJob) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpPrintJob <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(System.ReadOnlyMemory`1[System.Byte]) [Data]
+  Void Deconstruct(System.ReadOnlyMemory`1[System.Byte] ByRef) [Data]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPrintJob, SuirenSDK.RDP.RdpPrintJob) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPrintJob, SuirenSDK.RDP.RdpPrintJob) [left, right]
+sealed SuirenSDK.RDP.RdpReadOnlyDrive : System.Object
+  Void .ctor(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.Byte[]]) [files]
 sealed SuirenSDK.RDP.RdpRegion : System.ValueType
   implements System.IEquatable`1[SuirenSDK.RDP.RdpRegion]
   Boolean Equals(SuirenSDK.RDP.RdpRegion) [other]
@@ -1033,6 +1131,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask RequestDesktopResizeAsync(Int32, Int32, Int32, System.Threading.CancellationToken) [width, height, desktopScalePercent=100, token=default]
   System.Threading.Tasks.ValueTask RequestMonitorLayoutAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor], System.Threading.CancellationToken) [monitors, token=default]
   System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RespondToDeviceAsync(SuirenSDK.RDP.RdpDeviceRequest, Boolean, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, allow=False, response=default, token=default]
   System.Threading.Tasks.ValueTask SendAudioAsync(SuirenSDK.RDP.RdpAudioInputReady, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, pcm, token=default]
   System.Threading.Tasks.ValueTask SendCommittedTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask SendKeyAsync(Byte, Boolean, Boolean, System.Threading.CancellationToken) [scanCode, pressed, extended=False, token=default]

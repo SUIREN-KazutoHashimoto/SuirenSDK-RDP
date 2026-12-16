@@ -8,6 +8,8 @@ public sealed record RdpClientOptions
 {
     /// <summary>Optional RD Gateway over WSS. No automatic fallback to direct TCP.</summary>
     public RdpGatewayOptions? Gateway { get; init; }
+    /// <summary>App-supplied devices. Requires strict TLS. Disabled by default.</summary>
+    public RdpDeviceOptions? Devices { get; init; }
     /// <summary>RDS collection alias, sent in the clear in the X.224 routing token. Never supply a secret.</summary>
     public string? CollectionName { get; init; }
     /// <summary>One published RemoteApp alias without the leading double bar. No executable paths or parameters.</summary>
@@ -44,7 +46,8 @@ public sealed record RdpClientOptions
         get
         {
             var channels = new List<string>();
-            if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp) channels.Add("drdynvc");
+            if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp || Devices?.Dynamic == true) channels.Add("drdynvc");
+            if (Devices?.Static == true) channels.Add("rdpdr");
             if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
             if (EnableAudioOutput) channels.Add("rdpsnd");
             if (RemoteAppAlias is not null) channels.Add("rail");
@@ -89,11 +92,14 @@ public sealed record RdpClientOptions
 
     internal RdpClientOptions ForSession() => this with
     {
-        Gateway = null, Licensing = null, OnRevocationUnavailable = null, OnSelfSignedCertificate = null
+        Gateway = null, Licensing = null, Devices = null, OnRevocationUnavailable = null, OnSelfSignedCertificate = null
     };
 
     internal string Validate()
     {
+        if (Devices is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null ||
+            Devices.Dynamic && EnableReliableUdp))
+            throw new ArgumentException("Device redirection requires strict TLS and reliable device channels.");
         Licensing?.Validate();
         if (Licensing is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
             throw new ArgumentException("Licensing requires strict TLS.");

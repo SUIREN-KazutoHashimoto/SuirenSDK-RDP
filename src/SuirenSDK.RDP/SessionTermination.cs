@@ -66,7 +66,7 @@ public sealed partial class RdpSession
             pending.Clear();
             if (writeGate.Wait(0))
             {
-                try { outputAudio?.Clear(); }
+                try { outputAudio?.Clear(); devices = null; deviceDynamic = null; }
                 finally { writeGate.Release(); }
             }
             ResetGraphics(null);

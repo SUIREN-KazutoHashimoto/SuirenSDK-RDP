@@ -75,6 +75,7 @@ AvcTests.Run();
 await ReliableUdpTests.RunAsync();
 await GatewayTests.RunAsync();
 await RdsTests.RunAsync();
+await DeviceTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
 var duration = args switch

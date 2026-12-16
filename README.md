@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.5.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.5.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.6.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.6.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.5.0 の検証範囲
+## 2.6.0 の検証範囲
 
-RDS コレクション、RemoteApp、端末単位のライセンス交換を試験機能として追加しました。実際の RDS 環境での相互運用は未確認です。
+アプリが明示的に選択した仮想デバイスの転送を試験機能として追加しました。実機との相互運用は未確認です。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,12 +13,13 @@ RDS コレクション、RemoteApp、端末単位のライセンス交換を試�
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.5.0 で実機未検証の項目 | RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 2.6.0 で実機未検証の項目 | 仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| 機器の転送（試験機能） | `RdpClientOptions.Devices` は既定で無効です。読み取り専用の `RdpReadOnlyDrive` と印刷データの受信、シリアル・スマートカード・仮想カメラ・WebAuthn の要求を選べます。機器の操作はアプリ側で実装します。`await session.RespondToDeviceAsync(request)` は拒否です。 |
 | RDS（試験機能） | `CollectionName` は初回のコレクション名、`RemoteAppAlias` は公開済みの別名です。`RdpBrokerReferralException` は未確認の転送先を示します。自動で接続し直しません。ウィンドウ情報は `RdpRemoteWindow`、起動結果は `RdpRemoteAppResult` で通知します。 |
 | RDS CAL（試験機能） | 端末単位のライセンス交換は `Licensing` で明示的に有効化します。独立に照合したライセンス用証明書の SHA-256、実際の端末に固有の安定した 16 バイトの識別子、保護された `IRdpLicenseStore` が必要です。新規ライセンスの要求は既定で無効です。 |
 | RD Gateway（試験機能） | `Gateway = new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }` で、現在の Windows アカウントによる Negotiate を使います。アプリで認証する場合は代わりに `AcquirePaaCookieAsync` を設定します。プロキシは `Proxy` で指定できます。ゲートウェイと接続先の双方で標準 TLS 検証が必要です。 |
@@ -93,6 +94,31 @@ WebSocket に対応した RD Gateway でのみ使用できます。次の例は�
 * PAA 対応のゲートウェイでは、アプリが必要な本人確認や多要素認証を行い、`AcquirePaaCookieAsync` で発行元のバイナリ Cookie を返せます。呼び出しごとに新しいバイト配列を渡し、キャンセルに対応してください。SDK は送信後にその配列を消去します。認証方式は 1 つだけ指定します。手動認証が必要なら `ConnectTimeout` を最長 5 分まで設定できます。
 * [MS-TSGU](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-tsgu/) の WebSocket 経由の方式が対象です。2 本の HTTP 接続、RPC over HTTP、再認証、同意文面の表示、アイドル時間の強制、検疫には対応しません。未対応のポリシーが必要な場合や要求した転送が禁止されている場合は接続を終了します。
 
+## 仮想デバイスの選択
+
+SDK 専用の試験機能です。アプリは接続先と転送対象を利用者に示し、承認を受けた対象だけを有効にしてください。TLS の例外処理とは併用できません。ゲートウェイの機器転送制限に抵触する場合は中断します。
+
+```csharp
+var options = new RdpClientOptions
+{
+    Devices = new RdpDeviceOptions
+    {
+        Drive = new RdpReadOnlyDrive(new Dictionary<string, byte[]>
+        {
+            ["sample.txt"] = "sample"u8.ToArray()
+        })
+    }
+};
+```
+
+* `SHARE` は直下の最大 128 ファイル、合計 16 MiB までをコピーして公開します。パスは受け取らず、削除や書き込みはできません。サーバーからの受理結果は `RdpDeviceStatus` で確認します。
+* `ReceivePrintJobs` は Generic / Text Only のキューを 1 つ追加し、閉じられたジョブを `RdpPrintJob` で渡します。上限は 4 MiB です。データは未検証で、自動印刷やコマンドとしての実行は避けてください。
+* `EnableSerialPort` は COM1 の読み書きと制御、`EnableSmartCardRequests` はスマートカードの制御要求を `RdpDeviceRequest` で通知します。アプリが制御コードを許可リストで検証し、必要な構造を解析して応答します。実機ドライバーへの直接転送は行わないでください。
+* `EnableWebAuthnRequests` は WebAuthN_Channel 上の CBOR バイト列を渡します。SDK は CBOR の内容やオリジンを検証しません。アプリが RP、オリジン、要求内容、本人の同意を検証できない場合は拒否してください。秘密鍵や PIN を返す用途ではありません。
+* `EnableVirtualCamera` は 640×480、30 fps の単一ストリームを提示します。アプリは `CameraSample` 要求ごとに H.264 のサンプルを最大 1 MiB まで指定します。映像の取得、圧縮はアプリが担当します。WebAuthn とカメラは TCP 接続専用です。
+* 要求は受信したセッションで一度だけ処理します。拒否は `await session.RespondToDeviceAsync(request)`、許可は `await session.RespondToDeviceAsync(request, true, bytes)` で応答します。上限は `MaximumResponseBytes` です。要求、応答、印刷データはログに残さないでください。
+* 参照仕様は MS-RDPEFS、MS-RDPEPC、MS-RDPESP、MS-RDPESC、MS-RDPECAM、MS-RDPEWA です。
+
 ## RDS と RemoteApp
 
 ```powershell
@@ -126,7 +152,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.5.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.6.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -148,7 +174,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.5.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.6.0]" />
 </ItemGroup>
 ```
 

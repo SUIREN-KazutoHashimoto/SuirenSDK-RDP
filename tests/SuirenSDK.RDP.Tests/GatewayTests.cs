@@ -98,6 +98,15 @@ internal static class GatewayTests
         await Reject([2,0,0,0,255,255,255,255],Standard,1,"Gateway oversized packet rejected before allocation");
         await Reject([.. Hello, .. Tunnel, .. Reply(7,"000000000200000005000000")],Standard,3,
             "Gateway cannot ignore a required idle policy");
+        foreach (var (flag, device) in new (string, RdpDeviceOptions)[]
+        {
+            ("01", new() { Drive = new RdpReadOnlyDrive(new Dictionary<string,byte[]>()) }),
+            ("02", new() { ReceivePrintJobs = true }),
+            ("04", new() { EnableSerialPort = true }),
+            ("10", new() { EnableVirtualCamera = true })
+        })
+            await Reject([..Hello,..Tunnel,..Reply(7,"0000000001000000" + flag + "000000")],
+                Standard with { Devices = device },3,"Gateway blocks device class " + flag);
         await RejectUntrustedAsync(token);
     }
 
