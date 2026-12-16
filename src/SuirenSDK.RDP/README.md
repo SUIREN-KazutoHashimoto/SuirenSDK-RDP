@@ -17,14 +17,34 @@ static async Task DisplayAsync(string host, NetworkCredential credential,
     await using var session = await RdpClient.ConnectAsync(
         host, credential, options, cancellationToken: cancellationToken);
 
-    while (!cancellationToken.IsCancellationRequested)
+    await foreach (var update in session.ReadEventsAsync(cancellationToken))
     {
-        var update = await session.ReadEventAsync(cancellationToken);
         if (update is RdpBitmap bitmap)
             await paint(bitmap);
     }
 }
 ```
+
+### GUI の描画バッファーとイベント
+
+`ReadEventsAsync` は要求に応じて順にイベントを返します。読み取りは接続ごとに 1 か所にまとめてください。ループを break した場合にもセッションは閉じません。終了時には `await using` または `DisconnectAsync()` で解放します。
+
+```csharp
+static async Task ReceiveAsync(RdpSession session,
+    Func<int, int, byte[], Task> presentOnUiThread, CancellationToken token)
+{
+    using var desktop = new RdpDesktopBuffer(session.Info);
+    await foreach (var update in session.ReadEventsAsync(token))
+    {
+        if (desktop.Apply(update))
+        {
+            await presentOnUiThread(desktop.Width, desktop.Height, desktop.Bgra32.ToArray());
+        }
+    }
+}
+```
+
+この例は別のスレッドで安全に描画できるよう、更新ごとに全体のコピーを渡します。フレームバッファーを UI スレッドで管理できる場合は、同じスレッドで `Apply` と描画を行い、更新矩形だけを転送するとコピーを減らせます。`Bgra32` は次の更新で内容が変わります。中断時と破棄時にバッファーを消去します。コピーを保管する場合はアプリ側で保護・消去してください。
 
 - `RdpBitmap.Bgra32` は左上原点、行優先の BGRA32 矩形です。描画位置は `X` と `Y`、サイズは `Width` と `Height` です。
 - `session.Security` から TLS 版、SSPI の方式、相互認証の有無を取得できます。`RequireKerberosForDelegation = true` は Windows Negotiate の結果が相互認証済みの Kerberos のときだけ CredSSP 委任を許可します。OS の NTLM 制限を代替する設定ではありません。

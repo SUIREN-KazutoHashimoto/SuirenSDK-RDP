@@ -7,7 +7,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 0.7.0-alpha.1
+dotnet add package SuirenSDK.RDP --version 0.8.0-alpha.1
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -29,9 +29,11 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[0.7.0-alpha.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.8.0-alpha.1]" />
 </ItemGroup>
 ```
+
+Windows では `tests/SuirenSDK.RDP.PackageTests/WinForms.cs` が SDK のみを参照する描画試験です。プロジェクトに `-p:GuiSmoke=true` を指定すると、合成画像を `PictureBox` に描画し、2 色の画素位置を確認します。RDP 接続は行いません。
 
 [GUI での受信例](src/SuirenSDK.RDP/README.md) を参照してください。検証用 CLI とビューアーはパッケージに含まれません。
 

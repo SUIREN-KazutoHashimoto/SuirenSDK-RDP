@@ -51,6 +51,49 @@ internal static class DisplayTests
         McsTests.Check(first.Bgr24.Span[2] == 3 && ReferenceEquals(first, await session.ReadEventAsync()) &&
             await session.ReadEventAsync() is RdpSystemPointer { Hidden: true } &&
             await session.ReadEventAsync() is RdpSystemPointer { Hidden: false }, "Fast-path cursor events in wire order");
+
+        var feed = new ScriptedStream([0, 8, 5, 0, 0, 6, 0, 0]);
+        var transport = new McsConnection(feed, 1010, 1007);
+        await using var streamSession = new RdpSession(new(transport, 1, 1002, info), new(transport));
+        int count = 0;
+        await foreach (var item in streamSession.ReadEventsAsync())
+        {
+            if (item is not RdpSystemPointer pointer || pointer.Hidden != (count == 0))
+                throw new Exception("Event order");
+            if (++count == 2) break;
+        }
+        McsTests.Check(!streamSession.IsClosed && count == 2, "Breaking event iteration leaves the session open");
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        try
+        {
+            await foreach (var _ in streamSession.ReadEventsAsync().WithCancellation(cancel.Token)) { }
+            throw new Exception("Ignored event cancellation.");
+        }
+        catch (OperationCanceledException) { McsTests.Check(!streamSession.IsClosed, "Pre-cancelled iterator performs no read"); }
+
+        using var buffer = new RdpDesktopBuffer(info);
+        var view = buffer.Bgra32;
+        var patch = new RdpBitmap(799, 598, 1, 2, new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 });
+        McsTests.Check(!buffer.Apply(new RdpLogonNotification()) && !buffer.HasImage && buffer.Apply(patch) &&
+            buffer.HasImage && view.Span[^4] == 4 && view.Span[^(buffer.Stride + 4)] == 1 && view.Span[^5] == 0,
+            "Desktop buffer composes rectangles at the bottom-right edge");
+        foreach (var bad in new[] { patch with { Width = int.MaxValue }, patch with { Y = -1 },
+            patch with { X = 800 }, patch with { Bgra32 = ReadOnlyMemory<byte>.Empty } })
+        {
+            try { buffer.Apply(bad); throw new Exception("Malformed patch."); }
+            catch (ArgumentException) { }
+        }
+        McsTests.Check(view.Span[^4] == 4 && buffer.Apply(new RdpSessionDeactivated()) && !buffer.HasImage &&
+            !view.Span.ContainsAnyExcept((byte)0), "Invalid rectangles are atomic and deactivation clears earlier views");
+        try { buffer.Apply(patch); throw new Exception("Paint on inactive desktop."); }
+        catch (InvalidOperationException) { }
+        buffer.Apply(new RdpSessionReactivated(new(1024, 768, 32)));
+        var resized = buffer.Bgra32;
+        buffer.Apply(patch);
+        buffer.Dispose();
+        McsTests.Check(resized.Length == 1024 * 768 * 4 && !resized.Span.ContainsAnyExcept((byte)0),
+            "New desktop dimensions and zeroed view after disposal");
     }
 
     private static byte[] Pixels(int depth, int flags, int width, int height, string data)

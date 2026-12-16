@@ -12,4 +12,9 @@ if (options.BitsPerPixel != 32 || !options.ReceivePointerUpdates || options.Clie
     connect.Method.Module.Assembly.GetName().Name != "SuirenSDK.RDP" ||
     Directory.EnumerateFiles(AppContext.BaseDirectory, "SuirenSDK.RDP.Cli*").Any())
     throw new InvalidOperationException("Unexpected SDK package contents.");
+using var surface = new RdpDesktopBuffer(new(800, 600, 16));
+if (!surface.Apply(update) || !surface.HasImage || surface.Bgra32.Span[2] != 255)
+    throw new InvalidOperationException("Consumer paint failed.");
+Func<RdpSession, CancellationToken, IAsyncEnumerable<RdpEvent>> events = (session, token) => session.ReadEventsAsync(token);
+_ = events;
 Console.WriteLine("PASS standalone SuirenSDK.RDP PackageReference");

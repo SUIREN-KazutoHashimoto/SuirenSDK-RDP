@@ -78,6 +78,15 @@ try {
         if ((Get-FileHash $file).Hash -ne $hash) { throw 'SDK binary mismatch.' }
     }
 
+    # Keep the UI reference in a separate project outside the source tree and package.
+    $gui = (New-Item -ItemType Directory -Path (Join-Path $root 'gui')).FullName
+    Copy-Item -Path 'tests/SuirenSDK.RDP.PackageTests/*.csproj','tests/SuirenSDK.RDP.PackageTests/WinForms.cs' -Destination $gui
+    dotnet restore $gui --source $dist --packages (Join-Path $root 'gui-cache') --no-http-cache -p:NuGetAudit=false -p:GuiSmoke=true
+    dotnet build $gui --no-restore -c Release -p:GuiSmoke=true
+    $guiOutput = Join-Path $gui 'bin/Release/net10.0-windows'
+    if ((Get-FileHash "$guiOutput/SuirenSDK.RDP.dll").Hash -ne $hash) { throw 'GUI SDK mismatch.' }
+    dotnet "$guiOutput/SuirenSDK.RDP.PackageTests.dll"
+
     $checksums = foreach ($file in $zip,$package) {
         (Get-FileHash $file).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($file)
     }
