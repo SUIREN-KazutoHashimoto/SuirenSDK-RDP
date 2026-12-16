@@ -1,0 +1,51 @@
+using SuirenSDK.RDP;
+
+static void Check(bool pass, string name)
+{
+    if (!pass) throw new Exception("Failed: " + name);
+    Console.WriteLine("PASS " + name);
+}
+
+static RdpNegotiationException Invalid(byte[] bytes)
+{
+    try { SecurityNegotiation.ParseConfirm(bytes); }
+    catch (RdpNegotiationException error) { return error; }
+    throw new Exception("Invalid confirmation accepted.");
+}
+
+var request = Convert.FromHexString("030000130EE000000000000100080003000000");
+Check(SecurityNegotiation.CreateRequest().SequenceEqual(request), "Request fixture");
+var confirm = Convert.FromHexString("030000130ED000001234000201080002000000");
+Check(SecurityNegotiation.ParseConfirm(confirm).ServerFlags == 1, "Explicit NLA");
+var modified = confirm.ToArray();
+modified[6] = 0x42;
+modified[10] = 0x11;
+Check(SecurityNegotiation.ParseConfirm(modified).ServerFlags == 1, "X.224 references and class options ignored");
+modified = confirm.ToArray();
+modified[15] = 1;
+Check(Invalid(modified).ServerFailureCode is null, "TLS-only downgrade rejected");
+modified[11] = 3;
+modified[15] = 5;
+Check(Invalid(modified).ServerFailureCode == 5, "Server failure surfaced");
+for (int i = 0; i < confirm.Length; i++) Invalid(confirm[..i]);
+Check(true, "All truncated lengths rejected");
+modified = confirm.ToArray();
+modified[13] = 7;
+Check(Invalid(modified).ServerFailureCode is null, "Invalid negotiation length");
+using var fragmented = new OneByteStream([.. confirm, 0xAA]);
+Check((await SecurityNegotiation.ReadConfirmAsync(fragmented)).ServerFlags == 1 &&
+      fragmented.ReadByte() == 0xAA, "Fragmented reads and no overread");
+using var shortStream = new OneByteStream(confirm[..^1]);
+try { await SecurityNegotiation.ReadConfirmAsync(shortStream); throw new Exception("EOF accepted."); }
+catch (EndOfStreamException) { Check(true, "Partial stream EOF rejected"); }
+using var cancelled = new CancellationTokenSource();
+cancelled.Cancel();
+using var cancelStream = new OneByteStream(confirm);
+try { await SecurityNegotiation.ReadConfirmAsync(cancelStream, cancelled.Token); throw new Exception("Cancellation ignored."); }
+catch (OperationCanceledException) { Check(true, "Read cancellation"); }
+
+sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)
+{
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        => base.ReadAsync(buffer[..Math.Min(1, buffer.Length)], cancellationToken);
+}
