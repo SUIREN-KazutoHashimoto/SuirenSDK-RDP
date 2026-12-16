@@ -1126,6 +1126,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpGraphicsStatistics get_GraphicsStatistics() []
   SuirenSDK.RDP.RdpSessionInfo Info
   SuirenSDK.RDP.RdpSessionInfo get_Info() []
+  SuirenSDK.RDP.RdpSessionSample Sample() []
   SuirenSDK.RDP.RdpTrafficStatistics TrafficStatistics
   SuirenSDK.RDP.RdpTrafficStatistics get_TrafficStatistics() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
@@ -1230,6 +1231,34 @@ sealed SuirenSDK.RDP.RdpSessionManager : System.Object
   System.Threading.Tasks.ValueTask DisposeAsync() []
   System.Threading.Tasks.ValueTask`1[System.Boolean] RemoveAsync(System.Guid) [id]
   Void .ctor() []
+sealed SuirenSDK.RDP.RdpSessionRates : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionRates]
+  Boolean Equals(SuirenSDK.RDP.RdpSessionRates) [other]
+  Boolean Equals(System.Object) [obj]
+  Double PixelsPerSecond init
+  Double ReceivedBytesPerSecond init
+  Double RectanglesPerSecond init
+  Double SentBytesPerSecond init
+  Double get_PixelsPerSecond() []
+  Double get_ReceivedBytesPerSecond() []
+  Double get_RectanglesPerSecond() []
+  Double get_SentBytesPerSecond() []
+  Int32 GetHashCode() []
+  System.String ToString() []
+  System.TimeSpan DecodeTime init
+  System.TimeSpan Interval init
+  System.TimeSpan get_DecodeTime() []
+  System.TimeSpan get_Interval() []
+  Void .ctor(System.TimeSpan, Double, Double, Double, Double, System.TimeSpan) [Interval, ReceivedBytesPerSecond, SentBytesPerSecond, RectanglesPerSecond, PixelsPerSecond, DecodeTime]
+  Void Deconstruct(System.TimeSpan ByRef, Double ByRef, Double ByRef, Double ByRef, Double ByRef, System.TimeSpan ByRef) [Interval, ReceivedBytesPerSecond, SentBytesPerSecond, RectanglesPerSecond, PixelsPerSecond, DecodeTime]
+  Void set_DecodeTime(System.TimeSpan) [value]
+  Void set_Interval(System.TimeSpan) [value]
+  Void set_PixelsPerSecond(Double) [value]
+  Void set_ReceivedBytesPerSecond(Double) [value]
+  Void set_RectanglesPerSecond(Double) [value]
+  Void set_SentBytesPerSecond(Double) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionRates, SuirenSDK.RDP.RdpSessionRates) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionRates, SuirenSDK.RDP.RdpSessionRates) [left, right]
 sealed SuirenSDK.RDP.RdpSessionReactivated : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionReactivated]
@@ -1246,6 +1275,12 @@ sealed SuirenSDK.RDP.RdpSessionReactivated : SuirenSDK.RDP.RdpEvent
   Void set_Info(SuirenSDK.RDP.RdpSessionInfo) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpSessionReactivated, SuirenSDK.RDP.RdpSessionReactivated) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionReactivated, SuirenSDK.RDP.RdpSessionReactivated) [left, right]
+sealed SuirenSDK.RDP.RdpSessionSample : System.Object
+  Boolean TryMeasureSince(SuirenSDK.RDP.RdpSessionSample, SuirenSDK.RDP.RdpSessionRates ByRef) [previous, rates]
+  SuirenSDK.RDP.RdpGraphicsStatistics Graphics
+  SuirenSDK.RDP.RdpGraphicsStatistics get_Graphics() []
+  SuirenSDK.RDP.RdpTrafficStatistics Traffic
+  SuirenSDK.RDP.RdpTrafficStatistics get_Traffic() []
 sealed SuirenSDK.RDP.RdpSessionStatus : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionStatus]
   Boolean Equals(SuirenSDK.RDP.RdpSessionStatus) [other]

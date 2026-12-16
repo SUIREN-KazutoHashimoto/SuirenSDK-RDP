@@ -2,14 +2,15 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 2.7.0 の対応範囲
+## 2.8.0 の対応範囲
 
-証明書の追加照合、Kerberos 限定モード、Remote Credential Guard 向けのプロバイダー連携を追加しました。OS 連携用のプロバイダーは同梱していません。
+通信と画像復号のソースを分離しました。パッケージ名、公開型の名前空間、配布する SDK の DLL は従来どおりです。GUI は含めていません。
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Gateway 経由の接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| セッションの計測 | `var before = session.Sample();` で開始時点を記録します。時間を空けて `session.Sample().TryMeasureSince(before, out var rates)` が成功した場合に限り、送受信バイト数、描画矩形数、復号画素数の毎秒の値と区間の復号処理時間を取得できます。別の接続や逆順の計測は無効です。 |
 | 接続の保護 | `ServerCertificateSha256` は標準 TLS 検証に加えてリーフ証明書の SHA-256 を照合します。`KerberosOnly` は SSPI の最初から Kerberos に限定します。どちらも証明書の例外確認とは併用できません。 |
 | Remote Credential Guard（試験機能） | `ConnectWithRemoteGuardAsync` に信頼済みの `IRdpRemoteGuardProvider` と指紋を設定したオプションを渡します。アプリ側で Windows の認証機能との連携が必要です。SDK 単体でのシングルサインオンには対応していません。 |
 | 機器の転送（試験機能） | `RdpClientOptions.Devices` は既定で無効です。読み取り専用の `RdpReadOnlyDrive` と印刷データの受信、シリアル・スマートカード・仮想カメラ・WebAuthn の要求を選べます。機器の操作はアプリ側で実装します。`await session.RespondToDeviceAsync(request)` は拒否です。 |
@@ -156,4 +157,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.7.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.8.0)

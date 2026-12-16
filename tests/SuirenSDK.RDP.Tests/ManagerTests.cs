@@ -20,11 +20,20 @@ internal static class ManagerTests
         await using var owner = new RdpSessionManager();
         var left = Session(Convert.FromHexString("008021011B000100010000000000C700C700C800C800100001040500F3409C00F8"));
         var right = Session();
+        var before = left.Sample();
         var a = owner.Add(left);
         var b = owner.Add(right);
         try { owner.Add(left); throw new Exception("Duplicate ownership."); } catch (InvalidOperationException) { }
         await left.ReadEventAsync();
         await right.SendKeyAsync(0x1d, true);
+        await Task.Delay(1);
+        var after = left.Sample();
+        McsTests.Check(after.TryMeasureSince(before, out var rates) && rates.Interval > TimeSpan.Zero &&
+            Math.Abs(rates.PixelsPerSecond * rates.Interval.TotalSeconds - 40000) < 0.001 &&
+            Math.Abs(rates.ReceivedBytesPerSecond * rates.Interval.TotalSeconds - 30) < 0.001 &&
+            rates.SentBytesPerSecond == 0, "Sample rates use payload and decoded pixels from the same connection");
+        McsTests.Check(!before.TryMeasureSince(after,out _) && !after.TryMeasureSince(after,out _) &&
+            !right.Sample().TryMeasureSince(before,out _), "Sample interval rejects reversed, equal and unrelated samples");
         var snapshot = owner.Snapshot();
         McsTests.Check(a != b && snapshot.Count == 2 && snapshot.Single(s => s.Id == a) is
             { Graphics.Pixels: 40000, Traffic.ReceivedPackets: 1, Traffic.ReceivedBytes: 30, Traffic.SentBytes: 0 } &&
@@ -41,6 +50,7 @@ internal static class ManagerTests
         }, deadline.Token);
         McsTests.Check(recovered == next && owner.Get(a) == next && next.TrafficStatistics.SentBytes == 0,
             "Recovery replaces the session without replaying input");
+        McsTests.Check(!next.Sample().TryMeasureSince(after,out _), "Sample interval never crosses reconnection");
         await right.DisconnectAsync();
         try { await owner.ReplaceAsync(b, (_, _) => throw new Exception(), default); throw new Exception(); }
         catch (InvalidOperationException) { McsTests.Check(true, "Local close cannot trigger transport recovery"); }

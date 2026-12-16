@@ -11,6 +11,12 @@ internal static class PublicApi
         using var expected = new StreamReader(typeof(PublicApi).Assembly.GetManifestResourceStream("PublicApi.txt")!);
         if (!StringComparer.Ordinal.Equals(expected.ReadToEnd().ReplaceLineEndings("\n"), Snapshot()))
             throw new Exception("SDK contract changed. Review --print-api against PublicApi.txt.");
+        var references = typeof(RdpClient).Assembly.GetReferencedAssemblies();
+        McsTests.Check(references.All(name => name.Name is not null &&
+            !name.Name.StartsWith("SuirenSDK.",StringComparison.Ordinal) &&
+            name.Name is not ("PresentationCore" or "PresentationFramework" or "WindowsBase" or "System.Windows.Forms"
+                or "System.Drawing.Common" or "Microsoft.UI.Xaml")),
+            "No desktop GUI or independent module assembly dependency");
         McsTests.Check(true, "Public SDK surface matches the reviewed snapshot");
     }
 

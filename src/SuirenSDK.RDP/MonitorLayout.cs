@@ -23,7 +23,7 @@ public sealed partial class RdpSession
 
 internal static class MonitorLayout
 {
-    internal const int MaxPixels = 2 * 3840 * 2160;
+    internal const int MaxPixels = DecodeLimits.MaxPixels;
     internal static bool Fits(int width, int height) =>
         width is >= 200 and <= 8192 && height is >= 200 and <= 8192 && (long)width * height <= MaxPixels;
 

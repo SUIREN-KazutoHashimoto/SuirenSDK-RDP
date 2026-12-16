@@ -1,6 +1,13 @@
 using System.Net;
 using SuirenSDK.RDP;
 
+Func<RdpSession,RdpSessionSample> sample = s => s.Sample();
+_ = sample;
+if (typeof(RdpClient).Assembly != typeof(RdpStage).Assembly ||
+    typeof(RdpRegion).Assembly != typeof(RdpSessionSample).Assembly ||
+    typeof(RdpClient).Assembly != typeof(RdpRegion).Assembly)
+    throw new Exception("SDK module type identity changed.");
+Console.WriteLine("PASS transport, codecs and session APIs share one SDK assembly");
 // Compile against public APIs only. This executable never starts a connection.
 Func<string, NetworkCredential, RdpClientOptions, int, IProgress<RdpStage>?, CancellationToken,
     Task<RdpSession>> connect = RdpClient.ConnectAsync;

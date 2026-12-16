@@ -1,11 +1,5 @@
 namespace SuirenSDK.RDP;
 
-/// <summary>Rectangle in desktop pixels. A zero-sized rectangle denotes a non-display event.</summary>
-public readonly record struct RdpRegion(int X, int Y, int Width, int Height)
-{
-    public bool IsEmpty => Width == 0 || Height == 0;
-}
-
 /// <summary>A centered, aspect-preserving viewport in host client pixels.</summary>
 public sealed class RdpViewport
 {

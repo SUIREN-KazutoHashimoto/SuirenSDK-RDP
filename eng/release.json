@@ -1,6 +1,6 @@
 {
-  "version": "2.7.0",
-  "previousVersion": "2.6.0",
-  "baseCommit": "9c7329348f2b297c200e45aa14c41798cc1b3466435a06e37d156b9a791cff31",
-  "notes": "## SuirenSDK.RDP 2.7.0\n\n* 標準 TLS 検証に加えて、指定した接続先証明書の SHA-256 を照合できます。CLI では --strict-tls --cert-sha256 と 64 桁の指紋を指定します。\n* --strict-tls --kerberos-only は最初の SSPI 呼び出しから Kerberos のみを選択し、相互認証を要求します。\n* SDK に Remote Credential Guard 用の試験的な接続 API と認証リダイレクト用チャネルを追加しました。OS と連携する信頼済みプロバイダーはアプリ側で用意します。パスワード認証への自動切り替えはありません。\n\n証明書の拒否はローカル TLS、認証連携は合成プロバイダーで試験しました。Windows での Remote Credential Guard による実ログオンは未検証です。"
+  "version": "2.8.0",
+  "previousVersion": "2.7.0",
+  "baseCommit": "5bbaa3aaa07f1c67354ffced5070ffa3a71f12d6b333743aa37a4a867e93868e",
+  "notes": "## SuirenSDK.RDP 2.8.0\n\n* TLS、X.224、通信フレームなどの処理と画像コーデックを独立してビルドし、セッションや GUI への依存を検査します。\n* NuGet はこれまでと同じ SuirenSDK.RDP の 1 パッケージ、SDK は 1 DLL です。テスト用ビューアーはライブラリに含めません。\n* RdpSession.Sample と TryMeasureSince で、同一接続で受信・送信したデータ量、描画矩形数と画素数の毎秒の値、復号処理時間の差分を取得できます。\n\nパッケージからの利用と既存アプリのバイナリ互換性を試験しました。これらの数値は通信回線の実効速度やモニターに表示したフレーム数を表すものではありません。"
 }

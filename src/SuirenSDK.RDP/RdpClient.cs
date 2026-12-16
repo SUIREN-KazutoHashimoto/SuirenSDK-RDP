@@ -19,26 +19,6 @@ public sealed class RdpException : IOException
         => Error = error;
 }
 
-// Only local protocol diagnostics may be included in CLI errors. OS and peer text stays private.
-internal sealed class RdpUnsupportedException(string detail) : NotSupportedException(detail);
-
-internal sealed class RdpTlsException(SslPolicyErrors policy, X509ChainStatusFlags chain, bool mismatch = false)
-    : AuthenticationException(mismatch ? "The server certificate does not match the configured SHA-256 fingerprint." :
-        policy == SslPolicyErrors.None && chain == X509ChainStatusFlags.NoError
-        ? "TLS handshake failed without a certificate policy error."
-        : $"Policy={policy}. Chain={chain}.");
-
-public enum RdpStage
-{
-    TcpConnected, CredentialsDelegated, ChannelsJoined, SessionActive,
-    TcpConnecting, NlaSelected, TlsEstablished, CredSspStarted, ServerBindingVerified,
-    McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived,
-    FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
-    KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying,
-    ReliableUdpConnecting, ReliableUdpReady, ReliableUdpUnavailable, FirstReliableUdpData,
-    GatewayConnecting, GatewayAuthenticationRequested, GatewayTunnelCreated, GatewayChannelReady, RemoteGuardVerified
-}
-
 public static partial class RdpClient
 {
     /// <summary>Checks X.224 NLA selection and strict TLS only. Never begins CredSSP.</summary>

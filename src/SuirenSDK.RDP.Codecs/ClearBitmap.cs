@@ -59,7 +59,7 @@ internal sealed class ClearBitmap
         }
         if (a != 0 && index != area) throw Bad();
 
-        int budget = 4 * MonitorLayout.MaxPixels;
+        int budget = 4 * DecodeLimits.MaxPixels;
         while (bands.Remaining > 0)
         {
             int left = bands.U16(), right = bands.U16(), top = bands.U16(), bottom = bands.U16();
