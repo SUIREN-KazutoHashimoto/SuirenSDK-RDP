@@ -46,6 +46,7 @@ catch (OperationCanceledException) { Check(true, "Read cancellation"); }
 
 await TlsTests.RunAsync();
 await CredSspFrameTests.RunAsync();
+CredSspRequestTests.Run();
 
 sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)
 {
