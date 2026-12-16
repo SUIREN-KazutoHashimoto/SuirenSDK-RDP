@@ -10,6 +10,13 @@ if (args is ["--verify-cli", var path])
     await TlsTests.VerifyCliAsync(Path.GetFullPath(path));
     return;
 }
+if (args is not ([] or ["--viewer-smoke"] or ["--benchmark"] or ["--soak"] or
+    ["--soak-day"] or ["--soak-72h"] or ["--soak-minutes", _]))
+{
+    Console.Error.WriteLine("Unknown test arguments. No run started.");
+    Environment.ExitCode = 2;
+    return;
+}
 PublicApi.Verify();
 static void Check(bool pass, string name)
 {

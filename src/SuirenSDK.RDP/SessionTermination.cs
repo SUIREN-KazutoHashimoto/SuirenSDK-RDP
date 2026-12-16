@@ -57,6 +57,14 @@ public sealed partial class RdpSession
         return true;
     }
 
+    // Under the writer gate. A simultaneous receive can still own the channel state,
+    // so it will release that data itself after exiting the reader gate.
+    private void ReleaseWriter()
+    {
+        writeGate.Release();
+        if (IsClosed) ReleaseReceivedData();
+    }
+
     // Never wait for a reader from a progress callback. The last reader also tries this after releasing its gate.
     private void ReleaseReceivedData()
     {
@@ -67,7 +75,14 @@ public sealed partial class RdpSession
             share.Mcs.Guard?.Dispose();
             if (writeGate.Wait(0))
             {
-                try { outputAudio?.Clear(); devices = null; deviceDynamic = null; }
+                try
+                {
+                    outputAudio?.Clear();
+                    inputAudio?.Clear();
+                    pressedKeys.Clear();
+                    devices = null;
+                    deviceDynamic = null;
+                }
                 finally { writeGate.Release(); }
             }
             ResetGraphics(null);

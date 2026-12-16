@@ -57,7 +57,7 @@ public sealed partial class RdpSession
             var reply = await tunnel.InitiateAsync(fragment, false, false, token).ConfigureAwait(false);
             await writeGate.WaitAsync(token).ConfigureAwait(false);
             try { ThrowIfClosed(); await share.Mcs.SendChannelAsync(id, reply!, token).ConfigureAwait(false); }
-            finally { writeGate.Release(); }
+            finally { ReleaseWriter(); }
             return;
         }
         else
@@ -131,7 +131,7 @@ public sealed partial class RdpSession
             }
             throw new InvalidDataException("Unknown virtual channel.");
         }
-        finally { writeGate.Release(); }
+        finally { ReleaseWriter(); }
     }
 
     // Called only under writeGate. Fragment writes cannot interleave with disconnect or input.
@@ -184,8 +184,8 @@ public sealed partial class RdpSession
         }
         finally
         {
-            if (IsClosed) { clipboard.Clear(); outputAudio?.Clear(); devices = null; deviceDynamic = null; }
-            writeGate.Release();
+            if (IsClosed) clipboard.Clear();
+            ReleaseWriter();
         }
     }
 }

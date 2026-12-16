@@ -107,6 +107,17 @@ internal sealed class AudioInput
         }
     }
 
+    internal void Clear()
+    {
+        channel = null;
+        active = null;
+        formats = null;
+        negotiated = false;
+        if (assembly is not null) Array.Clear(assembly);
+        assembly = null;
+        cursor = 0;
+    }
+
     internal byte[][] Send(RdpAudioInputReady request, ReadOnlyMemory<byte> pcm)
     {
         if (channel is not uint id || active is null || !ReferenceEquals(active, request))

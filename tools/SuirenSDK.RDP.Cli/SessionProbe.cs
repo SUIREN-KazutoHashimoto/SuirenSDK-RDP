@@ -13,6 +13,7 @@ internal static class SessionProbe
         long rectangles = 0, reactivations = 0;
         bool inactive = false;
         output.WriteLine("Observing the session without sending input.");
+        var initial = session.Sample();
         var reporting = diagnostics is null ? Task.CompletedTask :
             ReportAsync(session, diagnostics, clock, progressInterval ?? TimeSpan.FromMinutes(1), stop.Token);
         try
@@ -41,7 +42,10 @@ internal static class SessionProbe
             await reporting.ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
-        output.WriteLine($"Observation ended. Seconds {(long)clock.Elapsed.TotalSeconds}, rectangles {rectangles}, reactivations {reactivations}.");
+        var final = session.Sample();
+        var received = final.Traffic.ReceivedPackets - initial.Traffic.ReceivedPackets;
+        output.WriteLine($"Observation ended. Elapsed ms {clock.ElapsedMilliseconds}, received packets {received}, rectangles {rectangles}, reactivations {reactivations}.");
+        if (received == 0) output.WriteLine("No new packets observed. Peer liveness is unconfirmed.");
     }
 
     // A local timer is not evidence of server liveness. Never send synthetic input.
@@ -49,13 +53,18 @@ internal static class SessionProbe
         TimeSpan interval, CancellationToken token)
     {
         using var timer = new PeriodicTimer(interval);
+        var previous = session.Sample();
         try
         {
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
             {
-                var totals = session.TrafficStatistics;
+                var current = session.Sample();
+                var totals = current.Traffic;
+                var rates = current.TryMeasureSince(previous, out var measured)
+                    ? FormattableString.Invariant($" receivedBytesPerSecond={measured.ReceivedBytesPerSecond:F1} pixelsPerSecond={measured.PixelsPerSecond:F1} decodeMs={measured.DecodeTime.TotalMilliseconds:F1}") : "";
+                previous = current;
                 long idle = totals.SinceLastReceive is TimeSpan last ? (long)last.TotalSeconds : -1;
-                writer.WriteLine($"[debug] Observation seconds={(long)clock.Elapsed.TotalSeconds} receivedBytes={totals.ReceivedBytes} lastReceiveSecondsAgo={idle} rectangles={session.GraphicsStatistics.Rectangles} managedBytes={GC.GetTotalMemory(false)}");
+                writer.WriteLine($"[debug] Observation seconds={(long)clock.Elapsed.TotalSeconds} receivedBytes={totals.ReceivedBytes} lastReceiveSecondsAgo={idle} rectangles={current.Graphics.Rectangles} managedBytes={GC.GetTotalMemory(false)}{rates}");
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.8.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.8.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[プレビュー版 2.9.0-beta.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.9.0-beta.1) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.8.0 の検証範囲
+## 2.9.0-beta.1 の検証範囲
 
-通信と画像復号のソースを分離しました。パッケージ名、公開型の名前空間、配布する SDK の DLL は従来どおりです。GUI は含めていません。
+3.0 に向けたプレリリースです。切断時の後処理を改善し、通信・復号の区間計測と継続試験を拡張しました。2.8.0 に戻すにはパッケージのバージョンを明示してください。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,7 +13,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.8.0 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 2.9.0-beta.1 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
@@ -145,6 +145,18 @@ var options = new RdpClientOptions
 * `RdpLicenseOptions.RequestNewLicense` は既定で無効です。発行を許可された環境でのみ有効にしてください。標準 TLS 検証に加え、ライセンス交換用 X.509 証明書の固定 SHA-256 と期限、RSA 2048～4096 ビットが必要です。ライセンス用証明書を省略する方式は対象外です。新規要求時のユーザー名と端末名は ASCII のみ、CAL は 12,000 バイト以下です。規格上の旧式の暗号処理は TLS 内部のライセンス交換に限定しています。
 * 参照仕様は [MS-RDPBCGR](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/)、[MS-RDPERP](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdperp/)、[MS-RDPELE](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpele/) です。
 
+## 継続試験と観測
+
+ソースから短い合成試験を行う例です。実在する接続先や資格情報は使用しません。
+
+```powershell
+dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false -- --soak-minutes 2
+```
+
+表示・キーボード・ポインターのカウンターを同じセッションで追跡し、別の接続の作成と破棄を 100 件ずつ繰り返します。観測間隔が 45 秒を超えた場合や処理中に試験を中断した場合は完走になりません。`Synthetic completed` の行に指定秒数、経過ミリ秒、反復回数、継続セッションの検査回数、GC 後の最大管理ヒープ量、最大観測間隔を記録します。試験を行うマシンと実際の接続先の負荷は異なります。
+
+テスト用 CLI の `--observe-minutes N --debug` は追加の入力を送信しません。1 分ごとの受信量と復号画素数の毎秒値、区間中の復号時間を確認できます。受信パケットが増えなかった場合、時間が経過しても接続先の稼働を証明できません。
+
 ## SDK の構成
 
 `SuirenSDK.RDP` だけを参照します。NuGet パッケージに含む実行バイナリは `lib/net10.0/SuirenSDK.RDP.dll` だけです。テスト用ビューアーは SDK に含めません。既存アプリではモジュールごとの DLL 参照や名前空間の変更は不要です。
@@ -175,7 +187,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.8.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.9.0-beta.1 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -197,7 +209,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.8.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.9.0-beta.1]" />
 </ItemGroup>
 ```
 

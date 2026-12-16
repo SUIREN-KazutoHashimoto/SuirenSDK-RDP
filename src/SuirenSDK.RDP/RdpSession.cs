@@ -75,6 +75,9 @@ public sealed partial class RdpSession : IAsyncDisposable
             ThrowIfClosed();
             while (pending.Count == 0)
             {
+                // A synchronous stream can keep returning control-only PDUs even after cancellation.
+                token.ThrowIfCancellationRequested();
+                ThrowIfClosed();
                 // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
                 if (fastUpdates is { Remaining: > 0 })
                 {
@@ -316,7 +319,7 @@ public sealed partial class RdpSession : IAsyncDisposable
             if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
             throw;
         }
-        finally { writeGate.Release(); }
+        finally { ReleaseWriter(); }
     }
 
     private void ThrowIfClosed()
@@ -346,7 +349,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         {
             await writeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
             try { await RdpWire.WriteAsync(share.Mcs.Stream, [0x21, 0x80], deadline.Token).ConfigureAwait(false); }
-            finally { writeGate.Release(); }
+            finally { ReleaseWriter(); }
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException) { }
         finally

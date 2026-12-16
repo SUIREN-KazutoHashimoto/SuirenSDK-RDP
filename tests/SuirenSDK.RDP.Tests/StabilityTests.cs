@@ -15,26 +15,126 @@ internal static class StabilityTests
         await CancellationAsync();
         await ObservationProgressAsync();
         await OverlappingCloseAsync();
+        await CancelBusyStreamAsync();
+        await CheckReleasedAsync();
+        using var stream = new RepeatingPeer();
+        var mcs = new McsConnection(stream,1010,1007);
+        await using var persistent = new RdpSession(new(mcs,1,1002,new(200,200,16)),new(mcs));
+        using var desktop = new RdpDesktopBuffer(persistent.Info);
+        int samples = 0;
+        long peakLive = 0;
+        TimeSpan gap = TimeSpan.Zero, last = TimeSpan.Zero;
+        Console.WriteLine($"Synthetic start requestedSeconds={(long)duration.TotalSeconds}");
         var elapsed = Stopwatch.StartNew();
         int cycles = 0;
         long baseline = GC.GetTotalMemory(true);
         do
         {
+            using var batch = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var before = elapsed.Elapsed;
+            if (before-last > gap) gap = before-last;
+            if (gap > TimeSpan.FromSeconds(45)) throw new Exception("Synthetic observation interrupted.");
+            last = before;
+            await CheckPersistentAsync(persistent,desktop,++samples,batch.Token);
             var references = new WeakReference[100];
             for (int i = 0; i < references.Length; i++) references[i] = await CycleAsync();
             cycles += references.Length;
             GC.Collect();
             GC.WaitForPendingFinalizers();
             long live = GC.GetTotalMemory(true);
+            peakLive = Math.Max(peakLive,live);
             int retained = references.Count(r => r.IsAlive);
             // A runtime may keep the last completed state machine alive across a collection.
             if (retained > 1) throw new Exception("Prior session references retained.");
-            Console.WriteLine($"Synthetic cycles {cycles}, retained sessions {retained}, managed bytes {live}, delta {live - baseline}.");
+            Console.WriteLine($"Synthetic cycles {cycles}, retained sessions {retained}, managed bytes {live}, delta {live - baseline}, samples {samples}, elapsedMs {elapsed.ElapsedMilliseconds}.");
             var wait = duration - elapsed.Elapsed;
             if (wait > TimeSpan.Zero)
                 await Task.Delay(wait < TimeSpan.FromSeconds(10) ? wait : TimeSpan.FromSeconds(10));
         } while (elapsed.Elapsed < duration);
+        using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await CheckPersistentAsync(persistent,desktop,++samples,finish.Token);
+        if (elapsed.Elapsed-last > gap) gap = elapsed.Elapsed-last;
+        if (gap > TimeSpan.FromSeconds(45) || elapsed.Elapsed < duration || !persistent.IsActive ||
+            stream.Writes != samples * 3) throw new Exception("Incomplete synthetic observation.");
+        await persistent.DisconnectAsync();
+        McsTests.Check((await persistent.Completion).Reason == RdpDisconnectReason.LocalClose,
+            "Persistent session retains correct frame and input counters across churn");
+        Console.WriteLine($"Synthetic completed requestedSeconds={(long)duration.TotalSeconds} elapsedMs={elapsed.ElapsedMilliseconds} cycles={cycles} samples={samples} peakLiveBytes={peakLive} maxGapMs={(long)gap.TotalMilliseconds}");
         McsTests.Check(cycles >= 100, "Synthetic lifecycle, frame delivery, input, concurrent close and collection");
+    }
+
+    private sealed class RepeatingPeer() : MemoryStream(Tile)
+    {
+        internal long Writes;
+        public override ValueTask<int> ReadAsync(Memory<byte> data, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            if (Position == Length) Position = 0;
+            return base.ReadAsync(data[..Math.Min(3,data.Length)],token);
+        }
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested(); Writes++; return ValueTask.CompletedTask;
+        }
+    }
+
+    private static async Task CheckPersistentAsync(RdpSession session, RdpDesktopBuffer desktop, int n, CancellationToken token)
+    {
+        if (!desktop.Apply(await session.ReadEventAsync(token)) || desktop.Bgra32.Span[^2] != 255)
+            throw new Exception("Synthetic desktop drift.");
+        await session.SendKeyAsync(0x1e,true,token:token);
+        await session.SendKeyAsync(0x1e,false,token:token);
+        await session.SendPointerAsync(100,80,RdpPointerAction.Move,token);
+        var sample = session.Sample();
+        if (sample.Traffic.ReceivedPackets != n || sample.Traffic.SentPackets != 3L*n ||
+            sample.Graphics.Pixels != 40000L*n || sample.Graphics.Rectangles != n)
+            throw new Exception("Synthetic counter drift.");
+    }
+
+    private sealed class BusyPeer(byte[] frame, CancellationTokenSource stop) : MemoryStream(frame)
+    {
+        internal int Frames;
+        public override ValueTask<int> ReadAsync(Memory<byte> data, CancellationToken token = default)
+        {
+            if (Position == Length) Position = 0;
+            if (Position == 0 && ++Frames > 2) throw new Exception("Cancellation not observed.");
+            var read = base.ReadAsync(data,CancellationToken.None);
+            if (Position == Length) stop.Cancel();
+            return read;
+        }
+    }
+
+    private static async Task CancelBusyStreamAsync()
+    {
+        using var stop = new CancellationTokenSource();
+        // A complete fast-path Synchronize update has no desktop event.
+        using var stream = new BusyPeer([0,5,3,0,0],stop);
+        var mcs = new McsConnection(stream,1010,1007);
+        await using var session = new RdpSession(new(mcs,1,1002,new(200,200,16)),new(mcs));
+        try { await session.ReadEventAsync(stop.Token); throw new Exception("Unexpected event."); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            McsTests.Check(stream.Frames == 1 && session.IsClosed, "Busy synchronous stream honors cancellation between updates");
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<(RdpSession Session, WeakReference Snapshot)> ClosedWithDeviceAsync()
+    {
+        var snapshot = new RdpReadOnlyDrive(new Dictionary<string,byte[]> { ["demo"] = new byte[1024] });
+        var mcs = new McsConnection(new ScriptedStream([]),1010,1007);
+        var session = new RdpSession(new(mcs,1,1002,new(200,200,16)),new(mcs),
+            options:new() { Devices = new() { Drive = snapshot } });
+        await session.DisposeAsync();
+        return (session,new WeakReference(snapshot));
+    }
+
+    private static async Task CheckReleasedAsync()
+    {
+        var closed = await ClosedWithDeviceAsync();
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        McsTests.Check(!closed.Snapshot.IsAlive && closed.Session.IsClosed,"Closed session releases shared device snapshot");
+        GC.KeepAlive(closed.Session);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -103,7 +203,8 @@ internal static class StabilityTests
         await using var active = new RdpSession(new(ipc, 1, 1002, new(200, 200, 16)), new(ipc));
         using var output = new StringWriter();
         await SessionProbe.MonitorAsync(active, TimeSpan.FromMilliseconds(80), output, default);
-        McsTests.Check(output.ToString().Contains("Observation ended") && !idle.CanRead, "CLI observation ends an idle read at its deadline");
+        McsTests.Check(output.ToString().Contains("Observation ended") &&
+            output.ToString().Contains("Peer liveness is unconfirmed") && !idle.CanRead, "CLI observation ends an idle read at its deadline");
     }
 
     private static async Task RetryAsync()
@@ -175,6 +276,7 @@ internal static class StabilityTests
         var sample = await progress.Sample.Task.WaitAsync(deadline.Token);
         McsTests.Check(sample.StartsWith("[debug] Observation seconds=") &&
             sample.Contains(" receivedBytes=0 lastReceiveSecondsAgo=-1 rectangles=0 managedBytes=") &&
+            sample.Contains("receivedBytesPerSecond=0.0 pixelsPerSecond=0.0 decodeMs=0.0") &&
             !sample.Contains("private") && !task.IsCompleted && session.TrafficStatistics.SentPackets == 0,
             "Idle observation provides local statistics without exposing the host or sending input");
         cancel.Cancel();

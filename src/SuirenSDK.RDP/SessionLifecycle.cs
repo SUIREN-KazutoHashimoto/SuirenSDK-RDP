@@ -48,7 +48,7 @@ public sealed partial class RdpSession
             receivedBitmap = false;
             return new RdpSessionDeactivated();
         }
-        finally { writeGate.Release(); }
+        finally { ReleaseWriter(); }
     }
 
     private async ValueTask<RdpEvent> ReactivateAsync(CancellationToken token)
@@ -74,7 +74,7 @@ public sealed partial class RdpSession
                 deactivated = false;
                 return new RdpSessionReactivated(share.Info);
             }
-            finally { writeGate.Release(); }
+            finally { ReleaseWriter(); }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
         {
