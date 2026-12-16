@@ -40,6 +40,11 @@ internal static class TlsTransport
             }, deadline.Token).ConfigureAwait(false);
             return tls;
         }
+        catch (AuthenticationException)
+        {
+            await tls.DisposeAsync().ConfigureAwait(false);
+            throw new RdpTlsException();
+        }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         {
             await tls.DisposeAsync().ConfigureAwait(false);

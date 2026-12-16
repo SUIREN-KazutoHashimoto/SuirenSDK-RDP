@@ -48,6 +48,7 @@ await TlsTests.RunAsync();
 await CredSspFrameTests.RunAsync();
 CredSspRequestTests.Run();
 await CredSspClientTests.RunAsync();
+await McsTests.RunAsync();
 
 sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)
 {

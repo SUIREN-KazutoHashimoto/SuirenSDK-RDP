@@ -9,10 +9,17 @@ internal static class CredSspFrame
     internal static async ValueTask<byte[]> ReadAsync(Stream tls, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(tls);
-        byte[] header = new byte[5];
+        byte[] header = new byte[2];
         await tls.ReadExactlyAsync(header.AsMemory(0, 2), token).ConfigureAwait(false);
         if (header[0] != 0x30) throw new InvalidDataException("Expected a CredSSP DER sequence.");
 
+        return await ReadBodyAsync(tls, header, token).ConfigureAwait(false);
+    }
+
+    internal static async ValueTask<byte[]> ReadBodyAsync(Stream tls, byte[] prefix, CancellationToken token)
+    {
+        byte[] header = new byte[5];
+        prefix.AsSpan(0, 2).CopyTo(header);
         int size = header[1];
         int headerSize = 2;
         if (size >= 0x80)

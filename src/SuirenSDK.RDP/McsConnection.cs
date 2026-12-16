@@ -1,0 +1,157 @@
+using System.Formats.Asn1;
+using System.Text;
+
+namespace SuirenSDK.RDP;
+
+internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
+{
+    private const int UserBase = 1001;
+    private enum ConnectResult { Successful = 0 }
+
+    internal static async Task<McsConnection> OpenAsync(Stream stream, RdpClientOptions options, CancellationToken token)
+    {
+        await RdpWire.WriteAsync(stream, ConnectInitial(options), token).ConfigureAwait(false);
+        int io = ParseResponse(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false));
+        await RdpWire.WriteAsync(stream, [0x04, 1, 0, 1, 0], token).ConfigureAwait(false);
+        await RdpWire.WriteAsync(stream, [0x28], token).ConfigureAwait(false);
+        var attach = new PacketReader(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false));
+        attach.Expect([0x2e, 0]);
+        int encodedUser = attach.Big16();
+        attach.End();
+        int user = UserBase + encodedUser;
+        if (user > ushort.MaxValue || user == io) throw new InvalidDataException("Invalid MCS user ID.");
+        foreach (int channel in new[] { user, io })
+        {
+            byte[] join = RdpWire.Build(w => { w.Write((byte)0x38); w.Big16(encodedUser); w.Big16(channel); });
+            await RdpWire.WriteAsync(stream, join, token).ConfigureAwait(false);
+            var confirm = new PacketReader(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false));
+            confirm.Expect([0x3e, 0]);
+            if (confirm.Big16() != encodedUser || confirm.Big16() != channel || confirm.Big16() != channel)
+                throw new InvalidDataException("MCS channel join did not match the requested channel.");
+            confirm.End();
+        }
+        return new(stream, user, io);
+    }
+
+    internal static byte[] ConnectInitial(RdpClientOptions options)
+    {
+        string name = options.Validate();
+        byte[] blocks = RdpWire.Build(w =>
+        {
+            w.U16(0xc001); w.U16(216); w.Write(0x00080004u);
+            w.U16(options.Width); w.U16(options.Height); w.U16(0xca01); w.U16(0xaa03);
+            w.Write(options.KeyboardLayout); w.Write(1u);
+            var clientName = new byte[32];
+            Encoding.Unicode.GetBytes(name, clientName);
+            w.Write(clientName);
+            w.Write(4u); w.Write(0u); w.Write(12u); w.Write(new byte[64]);
+            w.U16(0xca03); w.U16(1); w.Write(0u); w.U16(16); w.U16(2);
+            w.U16(0); w.Write(new byte[64]); w.Write((byte)0); w.Write((byte)0); w.Write(2u);
+            w.U16(0xc002); w.U16(12); w.Write(0u); w.Write(0u); // External TLS security.
+            w.U16(0xc003); w.U16(8); w.Write(0u); // No static virtual channels.
+        });
+        byte[] conference = RdpWire.Build(w =>
+        {
+            w.Write(new byte[] { 0, 8, 0, 16, 0, 1, 0xc0, 0 });
+            w.Write("Duca"u8); w.PerLength(blocks.Length); w.Write(blocks);
+        });
+        byte[] gcc = RdpWire.Build(w =>
+        {
+            w.Write(new byte[] { 0, 5, 0, 20, 124, 0, 1 });
+            w.PerLength(conference.Length); w.Write(conference);
+        });
+        var ber = new AsnWriter(AsnEncodingRules.BER);
+        using (ber.PushSequence(new Asn1Tag(TagClass.Application, 101, true)))
+        {
+            ber.WriteOctetString([1]); ber.WriteOctetString([1]); ber.WriteBoolean(true);
+            Parameters(34, 2, 0, 65535);
+            Parameters(1, 1, 1, 1056);
+            Parameters(65535, 65535, 65535, 65535);
+            ber.WriteOctetString(gcc);
+        }
+        return ber.Encode();
+
+        void Parameters(int channels, int users, int tokens, int size)
+        {
+            using (ber.PushSequence())
+                foreach (int value in new[] { channels, users, tokens, 1, 0, 1, size, 2 })
+                    ber.WriteInteger(value);
+        }
+    }
+
+    internal static int ParseResponse(byte[] message)
+    {
+        try
+        {
+            var reader = new AsnReader(message, AsnEncodingRules.BER);
+            var response = reader.ReadSequence(new Asn1Tag(TagClass.Application, 102, true));
+            if (response.ReadEnumeratedValue<ConnectResult>() != ConnectResult.Successful)
+                throw new RdpNegotiationException("Server rejected MCS Connect Initial.");
+            response.ReadInteger();
+            var parameters = response.ReadSequence();
+            for (int i = 0; i < 8; i++) parameters.ReadInteger();
+            parameters.ThrowIfNotEmpty();
+            var gcc = new PacketReader(response.ReadOctetString());
+            response.ThrowIfNotEmpty();
+            reader.ThrowIfNotEmpty();
+            gcc.Expect([0, 5, 0, 20, 124, 0, 1]);
+            gcc.PerLength(); // T.124 connectPDU length is ignored per MS-RDPBCGR 2.2.1.4.
+            gcc.Expect([0x14]); gcc.Big16(); // conference nodeID
+            gcc.Expect([1, 1, 0, 1, 0xc0, 0]);
+            gcc.Expect("McDn"u8);
+            var blocks = new PacketReader(gcc.Take(gcc.PerLength()));
+            gcc.End();
+            bool core = false, security = false;
+            int channel = 0;
+            while (blocks.Remaining > 0)
+            {
+                int type = blocks.U16();
+                var block = new PacketReader(blocks.Take(blocks.U16() - 4));
+                switch (type)
+                {
+                    case 0x0c01:
+                        if (core || block.Remaining is not (4 or 8 or 12) || block.U32() < 0x80004 ||
+                            (block.Remaining >= 4 && block.U32() != 3))
+                            throw new InvalidDataException("Invalid GCC core settings or protocol echo.");
+                        core = true;
+                        break;
+                    case 0x0c02:
+                        if (security || block.U32() != 0 || block.U32() != 0)
+                            throw new InvalidDataException("Unexpected GCC security settings under TLS.");
+                        block.End();
+                        security = true;
+                        break;
+                    case 0x0c03:
+                        if (channel != 0 || (channel = block.U16()) < UserBase || block.U16() != 0)
+                            throw new InvalidDataException("Unexpected GCC channel assignment.");
+                        block.End();
+                        break;
+                }
+            }
+            if (!core || !security || channel == 0) throw new InvalidDataException("Incomplete GCC server settings.");
+            return channel;
+        }
+        catch (AsnContentException e) { throw new InvalidDataException("Invalid MCS Connect Response.", e); }
+    }
+
+    internal ValueTask SendAsync(byte[] data, CancellationToken token) =>
+        RdpWire.WriteAsync(Stream, RdpWire.Build(w =>
+        {
+            w.Write((byte)0x64); w.Big16(UserId - UserBase); w.Big16(IoChannel);
+            w.Write((byte)0x70); w.PerLength(data.Length); w.Write(data);
+        }), token);
+
+    internal async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken token)
+    {
+        var pdu = new PacketReader(await RdpWire.ReadAsync(Stream, token).ConfigureAwait(false));
+        int opcode = pdu.Byte();
+        if (opcode == 0x21) throw new EndOfStreamException("MCS provider disconnected.");
+        if (opcode != 0x68) throw new InvalidDataException("Expected MCS Send Data Indication.");
+        pdu.Big16(); // server initiator
+        if (pdu.Big16() != IoChannel || (pdu.Byte() & 0x30) != 0x30)
+            throw new NotSupportedException("Unsupported channel or segmented MCS message.");
+        var data = pdu.Take(pdu.PerLength());
+        pdu.End();
+        return data;
+    }
+}
