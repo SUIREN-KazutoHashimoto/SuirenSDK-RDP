@@ -1,5 +1,11 @@
 using SuirenSDK.RDP;
 
+if (args is ["--print-api"])
+{
+    Console.Write(PublicApi.Snapshot());
+    return;
+}
+PublicApi.Verify();
 static void Check(bool pass, string name)
 {
     if (!pass) throw new Exception("Failed: " + name);

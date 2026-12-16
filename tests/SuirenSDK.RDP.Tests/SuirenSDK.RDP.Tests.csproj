@@ -7,6 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="PublicApi.txt" LogicalName="PublicApi.txt" />
     <ProjectReference Include="../../src/SuirenSDK.RDP/SuirenSDK.RDP.csproj" />
     <Compile Include="../../tools/SuirenSDK.RDP.Cli/DesktopWindow.cs" Link="DesktopWindow.cs" />
     <Compile Include="../../tools/SuirenSDK.RDP.Cli/StageOutput.cs" Link="StageOutput.cs" />
