@@ -78,6 +78,12 @@ public sealed partial class RdpSession
             if (share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) && id == dvc)
             {
                 if (share.Mcs.Tunnel is { Ready: true } tunnel) tunnel.Arrived(data, side);
+                if (display.Negotiated && share.Mcs.Guard is { } guard &&
+                    await guard.RouteAsync(data,display.Channel,token).ConfigureAwait(false) is { } guarded)
+                {
+                    foreach (var reply in guarded) await WriteChannelAsync(id,reply,token).ConfigureAwait(false);
+                    return;
+                }
                 if (display.Negotiated) deviceDynamic?.CheckCreate(data);
                 if (graphicsChannel is not null && display.Negotiated &&
                     graphicsChannel.Route(data, display.Channel, inputAudio?.Channel, Info, pending, EmitRectangles) is { } graphicsReplies)

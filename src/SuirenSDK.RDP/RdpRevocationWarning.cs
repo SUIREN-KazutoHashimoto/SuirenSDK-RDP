@@ -16,8 +16,15 @@ public sealed record RdpSelfSignedWarning(string Host, int Port, string Certific
 
 internal sealed class CertificateValidation(string host, int port,
     Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? decide, CancellationToken token,
-    Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? selfSigned = null)
+    Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? selfSigned = null, string? expectedSha256 = null)
 {
+    internal static void ValidatePin(string? value)
+    {
+        if (value is not null && (value.Length != 64 || !value.All(char.IsAsciiHexDigit)))
+            throw new ArgumentException("Expected a SHA-256 certificate fingerprint.");
+    }
+
+    internal bool Mismatch { get; private set; }
     internal bool Declined { get; private set; }
     internal SslPolicyErrors PolicyErrors { get; private set; }
     internal X509ChainStatusFlags ChainErrors { get; private set; }
@@ -28,6 +35,14 @@ internal sealed class CertificateValidation(string host, int port,
         PolicyErrors = errors;
         ChainErrors = chain is null ? X509ChainStatusFlags.NoError : Flags(chain.ChainStatus);
         if (token.IsCancellationRequested || certificate is null) return false;
+        if (expectedSha256 is not null)
+        {
+            if (errors != SslPolicyErrors.None || ChainErrors != X509ChainStatusFlags.NoError) return false;
+            ValidatePin(expectedSha256);
+            Mismatch = !CryptographicOperations.FixedTimeEquals(certificate.GetCertHash(HashAlgorithmName.SHA256),
+                Convert.FromHexString(expectedSha256));
+            return !Mismatch;
+        }
         if (errors == SslPolicyErrors.None) return ChainErrors == X509ChainStatusFlags.NoError;
         if (chain is null || chain.ChainElements.Count == 0) return false;
 

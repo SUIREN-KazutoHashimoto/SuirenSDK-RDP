@@ -5,6 +5,7 @@ namespace SuirenSDK.RDP;
 
 internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 {
+    internal RemoteGuardChannel? Guard { get; init; }
     internal RdpConnectionSecurity? Security { get; init; }
     internal IReadOnlyDictionary<string, int> Channels { get; init; } = new Dictionary<string, int>();
     internal int MessageChannel { get; init; }

@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.6.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.6.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.7.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.7.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.6.0 の検証範囲
+## 2.7.0 の検証範囲
 
-アプリが明示的に選択した仮想デバイスの転送を試験機能として追加しました。実機との相互運用は未確認です。
+証明書の追加照合、Kerberos 限定モード、Remote Credential Guard 向けのプロバイダー連携を追加しました。OS 連携用のプロバイダーは同梱していません。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,12 +13,14 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.6.0 で実機未検証の項目 | 仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 2.7.0 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| 接続の保護 | `ServerCertificateSha256` は標準 TLS 検証に加えてリーフ証明書の SHA-256 を照合します。`KerberosOnly` は SSPI の最初から Kerberos に限定します。どちらも証明書の例外確認とは併用できません。 |
+| Remote Credential Guard（試験機能） | `ConnectWithRemoteGuardAsync` に信頼済みの `IRdpRemoteGuardProvider` と指紋を設定したオプションを渡します。アプリ側で Windows の認証機能との連携が必要です。SDK 単体でのシングルサインオンには対応していません。 |
 | 機器の転送（試験機能） | `RdpClientOptions.Devices` は既定で無効です。読み取り専用の `RdpReadOnlyDrive` と印刷データの受信、シリアル・スマートカード・仮想カメラ・WebAuthn の要求を選べます。機器の操作はアプリ側で実装します。`await session.RespondToDeviceAsync(request)` は拒否です。 |
 | RDS（試験機能） | `CollectionName` は初回のコレクション名、`RemoteAppAlias` は公開済みの別名です。`RdpBrokerReferralException` は未確認の転送先を示します。自動で接続し直しません。ウィンドウ情報は `RdpRemoteWindow`、起動結果は `RdpRemoteAppResult` で通知します。 |
 | RDS CAL（試験機能） | 端末単位のライセンス交換は `Licensing` で明示的に有効化します。独立に照合したライセンス用証明書の SHA-256、実際の端末に固有の安定した 16 バイトの識別子、保護された `IRdpLicenseStore` が必要です。新規ライセンスの要求は既定で無効です。 |
@@ -94,6 +96,17 @@ WebSocket に対応した RD Gateway でのみ使用できます。次の例は�
 * PAA 対応のゲートウェイでは、アプリが必要な本人確認や多要素認証を行い、`AcquirePaaCookieAsync` で発行元のバイナリ Cookie を返せます。呼び出しごとに新しいバイト配列を渡し、キャンセルに対応してください。SDK は送信後にその配列を消去します。認証方式は 1 つだけ指定します。手動認証が必要なら `ConnectTimeout` を最長 5 分まで設定できます。
 * [MS-TSGU](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-tsgu/) の WebSocket 経由の方式が対象です。2 本の HTTP 接続、RPC over HTTP、再認証、同意文面の表示、アイドル時間の強制、検疫には対応しません。未対応のポリシーが必要な場合や要求した転送が禁止されている場合は接続を終了します。
 
+## 証明書の追加照合と Windows 認証
+
+証明書の固定値は接続先の DER 形式のリーフ証明書全体から計算します。更新時は事前に別経路で新しい値を確認してください。名前の不一致、期限切れ、信頼できない発行元、失効確認の失敗は指紋が一致しても拒否します。証明書の固定と Kerberos 限定モードはそれぞれ独立した設定です。
+
+`RdpClient.ConnectWithRemoteGuardAsync` は信頼済みの OS 連携部品を提供できるアプリ向けの接続口です。Windows の FQDN、標準 TLS と指紋、相互認証付き Kerberos が必要です。プロバイダーはサービス名と検証済み証明書に対して新しい OS のセキュリティコンテキストを作成します。OS の委任ポリシー、TLS 公開鍵へのバインド、相互認証、保護された委任モードを検証してから `IsRemoteGuardVerified` を返す責任があります。これらを検証できない実装は使用しないでください。
+
+* SDK は MS-RDPBCGR のサーバー対応フラグ、MS-CSSP の順序、MS-RDPEAR の外部ヘッダーを検査します。保護されたペイロードの検証と処理はプロバイダーが担当します。認証コンテキストは接続ごとに破棄します。
+* プロバイダーは毎回新しい配列を返し、受け取ったバッファーを保持しないでください。処理中はキャンセルを尊重し、同じセッションの送信 API を呼び出さないでください。失敗時の動作は切断です。認証データを記録しないでください。
+* 直接接続の固定サイズの Classic 表示に限定しています。ゲートウェイ、RDS 拡張、機器の転送、UDP、別の動的チャネルとは併用できません。再接続時はこの API からやり直してください。通常の `ReconnectAsync` でパスワード認証に切り替えることはできません。
+* Windows 連携部品は同梱していません。テスト用プロバイダーは順序と異常時の停止の検証専用です。実ログオンやシングルサインオンの成功を示すものではありません。
+
 ## 仮想デバイスの選択
 
 SDK 専用の試験機能です。アプリは接続先と転送対象を利用者に示し、承認を受けた対象だけを有効にしてください。TLS の例外処理とは併用できません。ゲートウェイの機器転送制限に抵触する場合は中断します。
@@ -152,7 +165,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.6.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.7.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -174,7 +187,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.6.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.7.0]" />
 </ItemGroup>
 ```
 
@@ -204,6 +217,8 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | --- | --- |
 | 既定 | サーバーのログオン通知と最初のビットマップの両方を受信して終了。入力は送信しません。 |
 | `--check-audio` | ログオン通知と最初の画像に加え、PCM の受信と応答を確認して切断。再生・保存はしません。接続先で音声が発生しないと時間切れになります。 |
+| `--cert-sha256` | `--strict-tls` と併用し、別の信頼できる経路で照合した接続先のリーフ証明書の SHA-256 を区切りなしの 16 進数 64 桁で指定します。`--check-tls` にも使用できます。 |
+| `--kerberos-only` | `--strict-tls` と接続先の DNS 名が必要です。Windows SSPI の最初の認証方式を Kerberos に固定し、相互認証を要求します。 |
 | `--strict-tls` | ログオンを伴うモードで、自己署名と失効情報の取得失敗について例外の確認を表示せずに接続を拒否します。 |
 | `--check-tls` | 資格情報の入力なしで NLA の選択と TLS の検証まで行い、CredSSP を開始せずに切断。証明書の例外は許可しません。 |
 | `--debug` | 全モードで接続段階と経過ミリ秒を標準エラーに出力。 |

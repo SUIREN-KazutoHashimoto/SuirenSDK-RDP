@@ -130,7 +130,7 @@ internal sealed class DeviceDynamic(RdpDeviceOptions settings)
         throw new ArgumentException("Unknown or expired device request.");
     }
 
-    private static byte[][] Packetize(uint id, byte[] bytes)
+    internal static byte[][] Packetize(uint id, byte[] bytes)
     {
         var packets = new List<byte[]>();
         const int chunk = 1500;

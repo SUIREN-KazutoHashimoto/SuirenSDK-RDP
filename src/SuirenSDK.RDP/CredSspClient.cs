@@ -32,15 +32,16 @@ internal static class CredSspClient
         try
         {
             tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token,
-                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate, negotiatedFlags, options.CollectionName).ConfigureAwait(false);
+                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate, negotiatedFlags, options.CollectionName, options.ServerCertificateSha256).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             if (tls.RemoteCertificate is not X509Certificate certificate || !tls.IsEncrypted || !tls.IsSigned)
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");
 
             progress?.Report(RdpStage.CredSspStarted);
-            using var negotiate = new WindowsNegotiate(host, credential, options.RequireKerberosForDelegation);
+            bool mutual = options.RequireKerberosForDelegation || options.KerberosOnly;
+            using var negotiate = new WindowsNegotiate(host, credential, mutual, options.KerberosOnly);
             await ExchangeAsync(tls, certificate.GetPublicKey(), negotiate,
-                () => EncodePassword(credential), deadline.Token, progress, options.RequireKerberosForDelegation)
+                () => EncodePassword(credential), deadline.Token, progress, mutual)
                 .ConfigureAwait(false);
             return (tls, new(tls.SslProtocol, negotiate.Package, negotiate.Mutual));
         }
@@ -170,11 +171,13 @@ internal static class CredSspClient
         static Asn1Tag Tag(int number) => new(TagClass.ContextSpecific, number, isConstructed: true);
     }
 
-    private sealed class WindowsNegotiate(string host, NetworkCredential credential, bool requireMutual) : ICredSspNegotiate, IDisposable
+    internal static string PackageName(bool kerberosOnly) => kerberosOnly ? "Kerberos" : "Negotiate";
+
+    private sealed class WindowsNegotiate(string host, NetworkCredential credential, bool requireMutual, bool kerberosOnly) : ICredSspNegotiate, IDisposable
     {
         private readonly NegotiateAuthentication context = new(new NegotiateAuthenticationClientOptions
         {
-            Package = "Negotiate",
+            Package = PackageName(kerberosOnly),
             RequireMutualAuthentication = requireMutual,
             TargetName = "TERMSRV/" + host,
             Credential = credential,

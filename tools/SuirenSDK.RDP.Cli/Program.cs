@@ -3,9 +3,9 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
-string? host = null, clientName = null, gateway = null, collection = null, remoteApp = null;
+string? host = null, clientName = null, gateway = null, collection = null, remoteApp = null, pin = null;
 int gatewayPort = 443;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
@@ -15,7 +15,7 @@ for (int i = 0; i < args.Length; i++)
 {
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
-    if (option is "--require-kerberos-for-delegation" or "--strict-tls") continue;
+    if (option is "--require-kerberos-for-delegation" or "--strict-tls" or "--kerberos-only") continue;
     if (option is "--fit-window" or "--reliable-udp") continue;
     if (option == "--check-audio") continue;
     if (option == "--local-ime") continue;
@@ -40,6 +40,7 @@ for (int i = 0; i < args.Length; i++)
         case "--host": host = args[i]; break;
         case "--collection": collection = args[i]; break;
         case "--remote-app": remoteApp = args[i]; break;
+        case "--cert-sha256" when args[i].Length == 64 && args[i].All(char.IsAsciiHexDigit): pin = args[i]; break;
         case "--gateway-windows" when Uri.CheckHostName(args[i]) == UriHostNameType.Dns: gateway = args[i]; break;
         case "--gateway-port" when int.TryParse(args[i], out gatewayPort) && gatewayPort is > 0 and <= 65535: break;
         case "--port" when int.TryParse(args[i], out port) && port is > 0 and <= 65535: break;
@@ -50,6 +51,9 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+bool kerberosOnly = seen.Contains("--kerberos-only");
+if ((pin is not null || kerberosOnly) && !seen.Contains("--strict-tls")) return Invalid();
+if (kerberosOnly && (checkTls || Uri.CheckHostName(host) != UriHostNameType.Dns)) return Invalid();
 if (gateway is null && seen.Contains("--gateway-port")) return Invalid();
 if (gateway is not null && (!seen.Contains("--strict-tls") || checkTls || seen.Contains("--reliable-udp") ||
     seen.Contains("--tcp-retries") || gateway.Length > 253)) return Invalid();
@@ -97,7 +101,8 @@ try
     {
         Console.WriteLine("TLS check only. No credentials or logon.");
         progress.Mark(CliStage.TlsCheck);
-        await RdpClient.ProbeTlsAsync(host, port, progress, stop.Token);
+        if (pin is not null) await RdpClient.ProbePinnedTlsAsync(host, pin, port, progress, stop.Token);
+        else await RdpClient.ProbeTlsAsync(host, port, progress, stop.Token);
         progress.Mark(CliStage.Finished);
         Console.WriteLine("TLS validation passed. Disconnected before CredSSP.");
         return 0;
@@ -118,6 +123,8 @@ try
         {
             UseWindowsAuthentication = true, Port = gatewayPort
         },
+        ServerCertificateSha256 = pin,
+        KerberosOnly = kerberosOnly,
         CollectionName = collection,
         RemoteAppAlias = remoteApp,
         TcpRetryCount = tcpRetries,

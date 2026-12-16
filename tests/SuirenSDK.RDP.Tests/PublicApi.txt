@@ -1,6 +1,14 @@
 abstract SuirenSDK.RDP.IRdpLicenseStore
   Byte[] Read(SuirenSDK.RDP.RdpLicenseKey) [key]
   Void Write(SuirenSDK.RDP.RdpLicenseKey, System.ReadOnlyMemory`1[System.Byte]) [key, license]
+abstract SuirenSDK.RDP.IRdpRemoteGuardContext
+  implements System.IDisposable
+  Boolean IsRemoteGuardVerified
+  Boolean get_IsRemoteGuardVerified() []
+  System.Threading.Tasks.ValueTask`1[System.Byte[]] NextFrameAsync(System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [serverFrame, cancellationToken]
+  System.Threading.Tasks.ValueTask`1[System.Byte[]] RedirectAsync(System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [packet, cancellationToken]
+abstract SuirenSDK.RDP.IRdpRemoteGuardProvider
+  SuirenSDK.RDP.IRdpRemoteGuardContext Create(System.String, System.ReadOnlyMemory`1[System.Byte]) [servicePrincipalName, serverCertificate]
 sealed SuirenSDK.RDP.RdpAudioBlock : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioBlock]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -120,8 +128,10 @@ sealed SuirenSDK.RDP.RdpCertificateDecision : System.Enum
   ContinueOnce = 1
 abstract sealed SuirenSDK.RDP.RdpClient : System.Object
   static System.Threading.Tasks.Task ProbeChannelsAsync(System.String, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, credential, options, port=3389, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task ProbePinnedTlsAsync(System.String, System.String, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, sha256, port=3389, progress=default, cancellationToken=default]
   static System.Threading.Tasks.Task ProbeTlsAsync(System.String, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, port=3389, progress=default, cancellationToken=default]
   static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectAsync(System.String, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, credential, options, port=3389, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectWithRemoteGuardAsync(System.String, SuirenSDK.RDP.IRdpRemoteGuardProvider, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, provider, options, port=3389, progress=default, cancellationToken=default]
 sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClientOptions]
   Boolean EnableAudioInput init
@@ -136,6 +146,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean EnableReliableUdp init
   Boolean Equals(SuirenSDK.RDP.RdpClientOptions) [other]
   Boolean Equals(System.Object) [obj]
+  Boolean KerberosOnly init
   Boolean ReceivePointerUpdates init
   Boolean RequireKerberosForDelegation init
   Boolean get_EnableAudioInput() []
@@ -148,6 +159,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean get_EnableDrawingOrders() []
   Boolean get_EnableMultifragmentUpdates() []
   Boolean get_EnableReliableUdp() []
+  Boolean get_KerberosOnly() []
   Boolean get_ReceivePointerUpdates() []
   Boolean get_RequireKerberosForDelegation() []
   Int32 BitsPerPixel init
@@ -177,10 +189,12 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   System.String ClientName init
   System.String CollectionName init
   System.String RemoteAppAlias init
+  System.String ServerCertificateSha256 init
   System.String ToString() []
   System.String get_ClientName() []
   System.String get_CollectionName() []
   System.String get_RemoteAppAlias() []
+  System.String get_ServerCertificateSha256() []
   System.TimeSpan ConnectTimeout init
   System.TimeSpan get_ConnectTimeout() []
   UInt32 KeyboardLayout init
@@ -205,6 +219,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_Gateway(SuirenSDK.RDP.RdpGatewayOptions) [value]
   Void set_GraphicsMode(SuirenSDK.RDP.RdpGraphicsMode) [value]
   Void set_Height(Int32) [value]
+  Void set_KerberosOnly(Boolean) [value]
   Void set_KeyboardLayout(UInt32) [value]
   Void set_Licensing(SuirenSDK.RDP.RdpLicenseOptions) [value]
   Void set_OnRevocationUnavailable(System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
@@ -212,6 +227,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_ReceivePointerUpdates(Boolean) [value]
   Void set_RemoteAppAlias(System.String) [value]
   Void set_RequireKerberosForDelegation(Boolean) [value]
+  Void set_ServerCertificateSha256(System.String) [value]
   Void set_TcpRetryCount(Int32) [value]
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
@@ -376,7 +392,9 @@ sealed SuirenSDK.RDP.RdpConnectionSecurity : System.Object
   Boolean Equals(SuirenSDK.RDP.RdpConnectionSecurity) [other]
   Boolean Equals(System.Object) [obj]
   Boolean IsMutuallyAuthenticated init
+  Boolean RemoteGuard init
   Boolean get_IsMutuallyAuthenticated() []
+  Boolean get_RemoteGuard() []
   Int32 GetHashCode() []
   SuirenSDK.RDP.RdpConnectionSecurity <Clone>$() []
   SuirenSDK.RDP.RdpSspiPackage Package init
@@ -1294,6 +1312,7 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   ReliableUdpConnecting = 22
   ReliableUdpReady = 23
   ReliableUdpUnavailable = 24
+  RemoteGuardVerified = 30
   ServerBindingVerified = 8
   SessionActive = 3
   TcpConnected = 0

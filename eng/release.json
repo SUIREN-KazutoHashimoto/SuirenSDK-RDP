@@ -1,6 +1,6 @@
 {
-  "version": "2.6.0",
-  "previousVersion": "2.5.0",
-  "baseCommit": "9879f56360481d839d3edcd7464264478548156de0c264dc42b12ba599bcb07d",
-  "notes": "## SuirenSDK.RDP 2.6.0\n\n* SDK で読み取り専用のメモリドライブ、印刷データの受け取り、シリアルポートとスマートカードの要求通知を追加しました。\n* 仮想カメラ向けの H.264 サンプル送信と WebAuthn の要求・応答用の動的チャネルを追加しました。機器の制御、WebAuthn の CBOR 処理と利用者の確認は組み込みアプリが担当します。\n* すべて明示的に有効にする試験機能です。標準の TLS 検証が必要です。ローカルのドライブ、認証器、印刷機器などにはアクセスしません。\n\n合成試験と公開仕様のパケット例で確認しました。Windows との機器の相互運用、物理デバイスは未検証です。"
+  "version": "2.7.0",
+  "previousVersion": "2.6.0",
+  "baseCommit": "9c7329348f2b297c200e45aa14c41798cc1b3466435a06e37d156b9a791cff31",
+  "notes": "## SuirenSDK.RDP 2.7.0\n\n* 標準 TLS 検証に加えて、指定した接続先証明書の SHA-256 を照合できます。CLI では --strict-tls --cert-sha256 と 64 桁の指紋を指定します。\n* --strict-tls --kerberos-only は最初の SSPI 呼び出しから Kerberos のみを選択し、相互認証を要求します。\n* SDK に Remote Credential Guard 用の試験的な接続 API と認証リダイレクト用チャネルを追加しました。OS と連携する信頼済みプロバイダーはアプリ側で用意します。パスワード認証への自動切り替えはありません。\n\n証明書の拒否はローカル TLS、認証連携は合成プロバイダーで試験しました。Windows での Remote Credential Guard による実ログオンは未検証です。"
 }

@@ -8,6 +8,9 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+if (new RdpClientOptions().ServerCertificateSha256 is not null || new RdpClientOptions().KerberosOnly ||
+    !new RdpClientOptions { KerberosOnly = true }.KerberosOnly)
+    throw new Exception("Unexpected authentication settings.");
 if (new RdpClientOptions().Devices is not null ||
     new RdpDeviceOptions { Drive = new RdpReadOnlyDrive(new Dictionary<string, byte[]> { ["test.txt"] = [1] }) }.Drive is null)
     throw new Exception("Unexpected device options.");

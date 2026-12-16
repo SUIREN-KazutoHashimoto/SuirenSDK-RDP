@@ -22,8 +22,9 @@ public sealed class RdpException : IOException
 // Only local protocol diagnostics may be included in CLI errors. OS and peer text stays private.
 internal sealed class RdpUnsupportedException(string detail) : NotSupportedException(detail);
 
-internal sealed class RdpTlsException(SslPolicyErrors policy, X509ChainStatusFlags chain)
-    : AuthenticationException(policy == SslPolicyErrors.None && chain == X509ChainStatusFlags.NoError
+internal sealed class RdpTlsException(SslPolicyErrors policy, X509ChainStatusFlags chain, bool mismatch = false)
+    : AuthenticationException(mismatch ? "The server certificate does not match the configured SHA-256 fingerprint." :
+        policy == SslPolicyErrors.None && chain == X509ChainStatusFlags.NoError
         ? "TLS handshake failed without a certificate policy error."
         : $"Policy={policy}. Chain={chain}.");
 
@@ -35,14 +36,23 @@ public enum RdpStage
     FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
     KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying,
     ReliableUdpConnecting, ReliableUdpReady, ReliableUdpUnavailable, FirstReliableUdpData,
-    GatewayConnecting, GatewayAuthenticationRequested, GatewayTunnelCreated, GatewayChannelReady
+    GatewayConnecting, GatewayAuthenticationRequested, GatewayTunnelCreated, GatewayChannelReady, RemoteGuardVerified
 }
 
 public static partial class RdpClient
 {
     /// <summary>Checks X.224 NLA selection and strict TLS only. Never begins CredSSP.</summary>
-    public static async Task ProbeTlsAsync(string host, int port = 3389,
-        IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default)
+    public static Task ProbeTlsAsync(string host, int port = 3389,
+        IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
+        ProbeTlsCoreAsync(host, null, port, progress, cancellationToken);
+
+    /// <summary>Require standard TLS validation and a matching leaf fingerprint. Disconnect before SSPI.</summary>
+    public static Task ProbePinnedTlsAsync(string host, string sha256, int port = 3389,
+        IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
+        ProbeTlsCoreAsync(host, sha256 ?? "", port, progress, cancellationToken);
+
+    private static async Task ProbeTlsCoreAsync(string host, string? sha256, int port,
+        IProgress<RdpStage>? progress, CancellationToken cancellationToken)
     {
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown || port is < 1 or > 65535)
             throw new RdpException(RdpError.Configuration);
@@ -51,13 +61,14 @@ public static partial class RdpClient
         deadline.CancelAfter(timeout);
         try
         {
+            CertificateValidation.ValidatePin(sha256);
             deadline.Token.ThrowIfCancellationRequested();
             progress?.Report(RdpStage.TcpConnecting);
             using var client = new TcpClient { NoDelay = true };
             await client.ConnectAsync(host, port, deadline.Token).ConfigureAwait(false);
             progress?.Report(RdpStage.TcpConnected);
             await using var tls = await TlsTransport.EstablishAsync(client.GetStream(), host, timeout,
-                deadline.Token, port: port, progress: progress).ConfigureAwait(false);
+                deadline.Token, port: port, progress: progress, expectedSha256: sha256).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         { throw new RdpException(RdpError.Timeout); }
@@ -75,11 +86,12 @@ public static partial class RdpClient
         await channels.Stream.DisposeAsync().ConfigureAwait(false);
     }
 
-    private static async Task<T> OpenAsync<T>(string host, NetworkCredential credential, RdpClientOptions options,
+    private static async Task<T> OpenAsync<T>(string host, NetworkCredential? credential, RdpClientOptions options,
         int port, IProgress<RdpStage>? progress, Func<McsConnection, IPAddress, CancellationToken, Task<T>> finish,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IRdpRemoteGuardProvider? provider = null)
     {
         Stream? transport = null;
+        RemoteGuardChannel? guard = null;
         Socket? socket = null;
         ReliableTunnel? tunnel = null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -87,8 +99,12 @@ public static partial class RdpClient
         {
             ArgumentNullException.ThrowIfNull(options);
             options.Validate();
+            if (options.KerberosOnly && Uri.CheckHostName(host) != UriHostNameType.Dns)
+                throw new ArgumentException("Kerberos-only authentication requires a DNS name.");
             if (Uri.CheckHostName(host) == UriHostNameType.Unknown || port is < 1 or > 65535 ||
-                credential is null || string.IsNullOrWhiteSpace(credential.UserName))
+                options.RemoteGuard != (provider is not null) ||
+                (provider is null ? credential is null || string.IsNullOrWhiteSpace(credential.UserName) :
+                    credential is not null || !host.Contains('.') || !ConnectionBroker.ValidName(host,253)))
                 throw new ArgumentException("Invalid connection settings.");
             cancellationToken.ThrowIfCancellationRequested();
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
@@ -112,10 +128,27 @@ public static partial class RdpClient
                 socket = null;
                 progress?.Report(RdpStage.TcpConnected);
             }
-            var secured = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress, value => flags = value)
-                .ConfigureAwait(false);
-            transport = secured.Stream;
-            progress?.Report(RdpStage.CredentialsDelegated);
+            (SslStream Stream, RdpConnectionSecurity Security) secured;
+            if (provider is null)
+            {
+                secured = await CredSspClient.OpenAsync(transport, host, credential!, options, port, deadline.Token,
+                    progress, value => flags = value).ConfigureAwait(false);
+                transport = secured.Stream;
+                progress?.Report(RdpStage.CredentialsDelegated);
+            }
+            else
+            {
+                var tls = await TlsTransport.EstablishAsync(transport, host, options.ConnectTimeout, deadline.Token,
+                    port:port, progress:progress, expectedSha256:options.ServerCertificateSha256, remoteGuard:true).ConfigureAwait(false);
+                transport = tls;
+                if (!tls.IsEncrypted || !tls.IsSigned || tls.RemoteCertificate is null) throw new AuthenticationException();
+                guard = new();
+                progress?.Report(RdpStage.CredSspStarted);
+                await guard.AuthenticateAsync(tls,provider,host,tls.RemoteCertificate.GetRawCertData(),progress,deadline.Token)
+                    .ConfigureAwait(false);
+                secured = (tls, new(tls.SslProtocol, RdpSspiPackage.Kerberos, true) { RemoteGuard = true });
+                progress?.Report(RdpStage.RemoteGuardVerified);
+            }
             // Extended client data blocks require EXTENDED_CLIENT_DATA_SUPPORTED.
             var offered = options.EnableReliableUdp && (flags & 1) == 0 ? options with { EnableReliableUdp = false } : options;
             var mcs = await McsConnection.OpenAsync(transport, offered, deadline.Token, progress).ConfigureAwait(false);
@@ -128,10 +161,11 @@ public static partial class RdpClient
                 }
                 else progress?.Report(RdpStage.ReliableUdpUnavailable);
             }
-            mcs = mcs with { Security = secured.Security, Tunnel = tunnel };
+            mcs = mcs with { Security = secured.Security, Tunnel = tunnel, Guard = guard };
             progress?.Report(RdpStage.ChannelsJoined);
             var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
             tunnel = null;
+            guard = null;
             transport = null; // Ownership passes to the successful caller.
             return result;
         }
@@ -141,6 +175,7 @@ public static partial class RdpClient
         { throw new RdpException(category, SafeDetail(error)); }
         finally
         {
+            guard?.Dispose();
             tunnel?.Dispose();
             if (transport is not null) await transport.DisposeAsync().ConfigureAwait(false);
             socket?.Dispose();

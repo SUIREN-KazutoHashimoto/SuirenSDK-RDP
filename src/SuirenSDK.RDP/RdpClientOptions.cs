@@ -41,12 +41,13 @@ public sealed record RdpClientOptions
     public RdpGraphicsMode GraphicsMode { get; init; }
     internal bool EnableGraphicsPipeline => GraphicsMode != RdpGraphicsMode.Classic;
 
+    internal bool RemoteGuard { get; init; }
     internal string[] ChannelNames
     {
         get
         {
             var channels = new List<string>();
-            if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp || Devices?.Dynamic == true) channels.Add("drdynvc");
+            if (RemoteGuard || EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp || Devices?.Dynamic == true) channels.Add("drdynvc");
             if (Devices?.Static == true) channels.Add("rdpdr");
             if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
             if (EnableAudioOutput) channels.Add("rdpsnd");
@@ -72,6 +73,10 @@ public sealed record RdpClientOptions
     public string? ClientName { get; init; }
     /// <summary>Decline CredSSP delegation unless Windows Negotiate reports mutually authenticated Kerberos.</summary>
     public bool RequireKerberosForDelegation { get; init; }
+    /// <summary>Restrict SSPI to Kerberos before the first token. Requires strict TLS.</summary>
+    public bool KerberosOnly { get; init; }
+    /// <summary>Optional additional SHA-256 of the DER leaf certificate. Strict PKI validation is always required.</summary>
+    public string? ServerCertificateSha256 { get; init; }
     /// <summary>Extra TCP establishment attempts (0–3). The overall connection deadline never resets.</summary>
     public int TcpRetryCount { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -100,6 +105,14 @@ public sealed record RdpClientOptions
         if (Devices is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null ||
             Devices.Dynamic && EnableReliableUdp))
             throw new ArgumentException("Device redirection requires strict TLS and reliable device channels.");
+        if (RemoteGuard && (ServerCertificateSha256 is null || !KerberosOnly || Gateway is not null ||
+            Licensing is not null || Devices is not null || CollectionName is not null || RemoteAppAlias is not null ||
+            BrokerSessionId.HasValue || EnableReliableUdp || EnableAudioInput || EnableGraphicsPipeline || EnableDisplayControl))
+            throw new ArgumentException("Remote Credential Guard requires direct pinned TLS and a dedicated dynamic channel.");
+        CertificateValidation.ValidatePin(ServerCertificateSha256);
+        if ((KerberosOnly || ServerCertificateSha256 is not null) &&
+            (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
+            throw new ArgumentException("Kerberos-only and certificate pinning require strict TLS.");
         Licensing?.Validate();
         if (Licensing is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
             throw new ArgumentException("Licensing requires strict TLS.");

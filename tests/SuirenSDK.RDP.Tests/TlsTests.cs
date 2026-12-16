@@ -18,6 +18,7 @@ internal static class TlsTests
 
         // Prepare the disposable fixture outside the client's handshake deadline.
         using var certificate = CreateServerCertificate();
+        await PinTests(certificate);
         await RunCase(Scenario.CheckCertificate, certificate);
         await RunCase(Scenario.RejectCertificate, certificate);
         Console.WriteLine("PASS Untrusted loopback certificate rejected");
@@ -55,6 +56,36 @@ internal static class TlsTests
         Console.WriteLine("PASS Silent loopback peer times out");
     }
 
+    private static async Task PinTests(X509Certificate2 certificate)
+    {
+        var fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256).ToLowerInvariant();
+        var validation = new CertificateValidation("localhost",3389,null,default,expectedSha256:fingerprint);
+        McsTests.Check(validation.Validate(validation,certificate,null,SslPolicyErrors.None) && !validation.Mismatch,
+            "TLS pin exact DER SHA-256 with clean platform policy");
+        var wrong = new CertificateValidation("localhost",3389,null,default,expectedSha256:new string('0',64));
+        McsTests.Check(!wrong.Validate(wrong,certificate,null,SslPolicyErrors.None) && wrong.Mismatch,
+            "TLS pin mismatch rejects a policy-clean peer");
+        McsTests.Check(!validation.Validate(validation,certificate,null,SslPolicyErrors.RemoteCertificateNameMismatch) &&
+            !validation.Validate(validation,certificate,null,SslPolicyErrors.RemoteCertificateChainErrors),
+            "TLS pin does not override name or chain failures");
+        foreach (var options in new RdpClientOptions[]
+        {
+            new() { ServerCertificateSha256 = new string('z',64) },
+            new() { ServerCertificateSha256 = fingerprint, OnSelfSignedCertificate = (_,_) => RdpCertificateDecision.ContinueOnce },
+            new() { KerberosOnly = true, OnRevocationUnavailable = (_,_) => RdpCertificateDecision.ContinueOnce }
+        })
+        {
+            try { options.Validate(); throw new Exception("Invalid policy accepted."); }
+            catch (ArgumentException) { McsTests.Check(true, "TLS pin or Kerberos policy rejects unsafe settings"); }
+        }
+        try { await RdpClient.ProbePinnedTlsAsync("localhost",""); throw new Exception("Empty pin accepted."); }
+        catch (RdpException e) when (e.Error == RdpError.Configuration) { McsTests.Check(true,"TLS pin validated before TCP"); }
+        McsTests.Check(CredSspClient.PackageName(true) == "Kerberos" && CredSspClient.PackageName(false) == "Negotiate",
+            "Kerberos-only selects the Windows package before the initial SSPI token");
+        await CheckTlsProbe(certificate, fingerprint);
+        McsTests.Check(true,"TLS pin matched on loopback still rejects untrusted root and wrong name");
+    }
+
     private static async Task CheckSelfSignedChoices(X509Certificate2 certificate)
     {
         foreach (string target in new[] { "localhost", "127.0.0.1" })
@@ -80,7 +111,7 @@ internal static class TlsTests
         Console.WriteLine("PASS Failed self-signed prompt rejects before CredSSP");
     }
 
-    private static async Task CheckTlsProbe(X509Certificate2 certificate)
+    private static async Task CheckTlsProbe(X509Certificate2 certificate, string? pin = null)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -88,7 +119,9 @@ internal static class TlsTests
         using var output = new StringWriter();
         using var debug = new StringWriter();
         // The SAN is DNS localhost, not an IP address. Both errors must survive the SDK boundary.
-        var probe = RdpClient.ProbeTlsAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port,
+        var probe = pin is null ? RdpClient.ProbeTlsAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port,
+            new StageOutput(output,debug), deadline.Token) :
+            RdpClient.ProbePinnedTlsAsync("127.0.0.1", pin, ((IPEndPoint)listener.LocalEndpoint).Port,
             new StageOutput(output, debug), deadline.Token);
         using var peer = await listener.AcceptTcpClientAsync(deadline.Token);
         var server = Serve(peer, Scenario.RejectCertificate, certificate, deadline.Token);
@@ -114,6 +147,12 @@ internal static class TlsTests
     // Start the packaged executable, keeping the synthetic peer inside this process.
     internal static async Task VerifyCliAsync(string file)
     {
+        await VerifyCliAsync(file,false);
+        await VerifyCliAsync(file,true);
+    }
+
+    private static async Task VerifyCliAsync(string file, bool pin)
+    {
         if (Path.GetFileName(file) is not ("SuirenSDK.RDP.Cli" or "SuirenSDK.RDP.Cli.exe" or "SuirenSDK.RDP.Cli.dll") || !File.Exists(file))
             throw new ArgumentException("Expected the published CLI executable.", nameof(file));
         using var certificate = CreateServerCertificate();
@@ -127,6 +166,12 @@ internal static class TlsTests
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "--host", "127.0.0.1", "--port", port, "--check-tls", "--strict-tls", "--debug" }
         };
+        string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+        if (pin)
+        {
+            start.ArgumentList.Add("--cert-sha256");
+            start.ArgumentList.Add(fingerprint);
+        }
         if (Path.GetExtension(file) == ".dll")
         {
             start.FileName = "dotnet";
@@ -152,11 +197,12 @@ internal static class TlsTests
                 !log.Contains("TlsValidation") || !log.Contains("RemoteCertificateNameMismatch") || !log.Contains("UntrustedRoot"))
                 throw new Exception("Missing certificate failure or wrong CLI exit status.");
             string combined = messages + log;
-            foreach (var forbidden in new[] { "127.0.0.1", "localhost", "User:", "Password:", "Domain (optional):",
+            foreach (var forbidden in new[] { fingerprint, "127.0.0.1", "localhost", "User:", "Password:", "Domain (optional):",
                                               "ContinueOnce", "CredSspStarted", "CredentialsDelegated", "SessionActive", "Finished" })
                 if (combined.Contains(forbidden, StringComparison.OrdinalIgnoreCase))
                     throw new Exception("Unexpected identifying data, credential prompt, or success indicator.");
-            Console.WriteLine("PASS packaged CLI rejects loopback before CredSSP and reports only safe diagnostics");
+            Console.WriteLine(pin ? "PASS packaged CLI pin never overrides a PKI error" :
+                "PASS packaged CLI rejects loopback before CredSSP and reports only safe diagnostics");
         }
         finally
         {
