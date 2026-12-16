@@ -23,6 +23,7 @@ jobs:
         id: package
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_SOURCE: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
@@ -34,8 +35,8 @@ jobs:
           spec = json.loads(Path("release.json").read_text(encoding="utf-8-sig"))
           version = spec["version"]
           publisher = spec["publisher"]
-          if not re.fullmatch(r"(?:0\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?|1\.0\.0-rc\.\d+)", version):
-              raise ValueError("Only pre-1.0 releases are eligible")
+          if version != "1.0.0" and not re.fullmatch(r"(?:0\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?|1\.0\.0-rc\.\d+)", version):
+              raise ValueError("Only pre-1.0 releases and 1.0.0 are eligible")
           if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", publisher):
               raise ValueError("Invalid NuGet profile")
           repo = "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP"
@@ -50,6 +51,8 @@ jobs:
               if (metadata.findtext("{*}id") != "SuirenSDK.RDP" or metadata.findtext("{*}version") != version
                       or metadata.find("{*}repository").get("url") != repo):
                   raise ValueError("Unexpected NuGet metadata")
+              if version == "1.0.0" and metadata.find("{*}repository").get("commit") != os.environ["RELEASE_SOURCE"]:
+                  raise ValueError("Stable package must match the release commit")
               dll = archive.read("lib/net10.0/SuirenSDK.RDP.dll")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("version=" + version, file=output)

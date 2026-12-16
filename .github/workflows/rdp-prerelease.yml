@@ -1,9 +1,9 @@
-name: Build, verify and publish a SuirenSDK.RDP prerelease
+name: Build, verify and publish SuirenSDK.RDP
 
 on:
   push:
     branches: [impl/rdp-v0.1-alpha]
-    paths: [eng/prerelease.json]
+    paths: [eng/prerelease.json, eng/release-1.0.0.json]
 
 permissions: {}
 concurrency:
@@ -32,10 +32,18 @@ jobs:
           git clone --quiet --no-checkout --single-branch --branch impl/rdp-v0.1-alpha https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP.git source
           git -C source checkout --quiet --detach $env:SOURCE
           if ((git -C source rev-parse HEAD) -ne $env:SOURCE) { throw 'Unexpected source revision' }
-          $manifest = Get-Content .\source\eng\prerelease.json -Raw | ConvertFrom-Json
+          $title = git -C source log -1 --format=%s
+          if ($title -ceq 'Release SuirenSDK.RDP 1.0.0') {
+              $manifest = Get-Content .\source\eng\release-1.0.0.json -Raw | ConvertFrom-Json
+              if ($manifest.version -cne '1.0.0' -or (git -C source rev-parse 'HEAD^') -cne '2bbba9b481aa78451beb159ca7da37e6390551d7dc5e91f3c2c08ecebdc4f0c6') {
+                  throw 'Unexpected 1.0.0 release base'
+              }
+          } else {
+              $manifest = Get-Content .\source\eng\prerelease.json -Raw | ConvertFrom-Json
+              if ($manifest.version -cnotmatch '\A(?:0\.\d+\.\d+-(?:alpha|beta|rc)\.\d+|1\.0\.0-rc\.\d+)\z') { throw 'Invalid prerelease version' }
+          }
           $version = $manifest.version
-          if ($version -cnotmatch '\A(?:0\.\d+\.\d+-(?:alpha|beta|rc)\.\d+|1\.0\.0-rc\.\d+)\z') { throw 'Invalid prerelease version' }
-          if ((git -C source log -1 --format=%s) -cne "Release SuirenSDK.RDP $version") { throw 'Unexpected title' }
+          if ($title -cne "Release SuirenSDK.RDP $version") { throw 'Unexpected title' }
           if ([string]::IsNullOrWhiteSpace($manifest.notes)) { throw 'Release notes are missing' }
           $project = [xml](Get-Content .\source\src\SuirenSDK.RDP\SuirenSDK.RDP.csproj -Raw)
           if ($project.Project.PropertyGroup.Version -cne $version) { throw 'Version mismatch' }
@@ -44,7 +52,7 @@ jobs:
           $manifest.notes | Set-Content -Encoding utf8NoBOM .\notes.md
           .\source\eng\Build-Alpha.ps1 -Destination "$PWD\artifacts" -ViewerSmoke
 
-      - name: Stage the prerelease with checksums
+      - name: Stage the release with checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,7 +61,8 @@ jobs:
           if (git -C source ls-remote --tags origin "refs/tags/$env:TAG") { throw 'Tag already exists' }
           $assets = @(Get-ChildItem .\artifacts\dist -File | ForEach-Object FullName)
           if ($assets.Count -ne 3) { throw 'Unexpected asset count' }
-          gh release create $env:TAG @assets --repo $repo --target $env:SOURCE --prerelease --draft --latest=false --title "SuirenSDK.RDP $env:VERSION" --notes-file notes.md
+          $flag = if ($env:VERSION -ceq '1.0.0') { '--prerelease=false' } else { '--prerelease' }
+          gh release create $env:TAG @assets --repo $repo --target $env:SOURCE $flag --draft --latest=false --title "SuirenSDK.RDP $env:VERSION" --notes-file notes.md
 
       - name: Publish only to GitHub Packages and restore to an empty cache
         env:
@@ -82,17 +91,26 @@ jobs:
           dotnet run --project .\artifacts\consumer --no-build -c Release
           if ((Get-FileHash .\artifacts\consumer\bin\Release\net10.0\SuirenSDK.RDP.dll).Hash -ne (Get-FileHash .\artifacts\unpacked\SuirenSDK.RDP.dll).Hash) { throw 'Consumer DLL mismatch' }
 
-      - name: Verify uploaded assets before publishing the prerelease
+      - name: Verify uploaded assets before publishing the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $repo = $env:GITHUB_REPOSITORY
           $release = gh release view $env:TAG --repo $repo --json isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
-          if (!$release.isDraft -or !$release.isPrerelease -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 3) { throw 'Unexpected draft' }
+          $stable = $env:VERSION -ceq '1.0.0'
+          if (!$release.isDraft -or $release.isPrerelease -eq $stable -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 3) { throw 'Unexpected draft' }
           gh release download $env:TAG --repo $repo --dir received
           foreach ($file in Get-ChildItem .\artifacts\dist -File) {
               if ((Get-FileHash $file).Hash -ne (Get-FileHash (Join-Path received $file.Name)).Hash) { throw 'Release asset mismatch' }
           }
-          gh release edit $env:TAG --repo $repo --draft=false --prerelease --latest=false
-          gh release view $env:TAG --repo $repo --json url,tagName,isPrerelease,isDraft
+          if ($stable) {
+              gh release edit $env:TAG --repo $repo --draft=false --prerelease=false --latest
+          } else {
+              gh release edit $env:TAG --repo $repo --draft=false --prerelease --latest=false
+          }
+          $published = gh release view $env:TAG --repo $repo --json url,tagName,isPrerelease,isDraft | ConvertFrom-Json
+          if ($published.isDraft -or $published.isPrerelease -eq $stable -or $published.tagName -cne $env:TAG) {
+              throw 'Published release state mismatch'
+          }
+          $published | ConvertTo-Json -Compress

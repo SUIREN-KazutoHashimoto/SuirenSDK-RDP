@@ -1,8 +1,8 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。1.0.0 のリリース候補です。正式版は未公開です。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.0.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.0.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## リリース候補の検証範囲
+## 1.0.0 の検証範囲
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -11,14 +11,14 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 正式版に向けた残課題 | リリース候補を用いた AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 1.0.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
 
 ## 別プロジェクトから NuGet で参照する
 
-.NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
+.NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 1.0.0-rc.1
+dotnet add package SuirenSDK.RDP --version 1.0.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -40,7 +40,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[1.0.0-rc.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[1.0.0]" />
 </ItemGroup>
 ```
 
