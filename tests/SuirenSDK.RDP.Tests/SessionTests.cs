@@ -36,6 +36,28 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        byte[] richBitmap = (byte[])bitmap.Clone();
+        richBitmap[4] = 24;
+        byte[] richCaps = [5, 0, 0, 0, .. general, .. richBitmap, .. input,
+            3, 0, 88, 0, .. new byte[84], 26, 0, 8, 0, 0, 0, 32, 0];
+        byte[] richDemand = Control(1, RdpWire.Build(w =>
+        {
+            w.Write(ShareId); w.U16(0); w.U16(richCaps.Length); w.Write(richCaps); w.Write(0u);
+        }));
+        byte[] slowOrder = Data(2, [0, 0, 0, 0, 1, 0, 0, 0, .. GraphicsTests.Red]);
+        var richStream = new ScriptedStream([.. Indication(License), .. Indication(richDemand),
+            .. Indication([.. sync, .. cooperate, .. grant, .. font, .. slowOrder])]);
+        var richMcs = new McsConnection(richStream, User, Io);
+        var (rich, richReader) = await SessionActivation.OpenAsync(richMcs,
+            options with { EnableMultifragmentUpdates = true, EnableDrawingOrders = true, BitsPerPixel = 24 },
+            IPAddress.Loopback, default);
+        await using (var richSession = new RdpSession(rich, richReader))
+        {
+            var fill = (RdpBitmap)await richSession.ReadEventAsync();
+            McsTests.Check(rich.Info is { DrawingOrdersEnabled: true, MaxFastPathUpdateBytes: FastPathFragments.Limit } &&
+                richStream.Sent[1].AsSpan().IndexOf(new byte[] { 26, 0, 8, 0, 0, 0, 64, 0 }) >= 0 &&
+                fill.Bgra32.Span[2] == 255, "Graphics capability negotiation and slow-path drawing");
+        }
         byte[] off = Control(6, [0, 0, 0, 0, 0, 0]);
         byte[] resumedDemand = (byte[])demand.Clone();
         resumedDemand[resumedDemand.AsSpan().IndexOf(bitmap) + 12] = 0x40;
@@ -382,15 +404,22 @@ internal static class SessionTests
         McsTests.Check(types.SequenceEqual(new[] { 1, 2, 3, 4, 8, 13, 15, 16, 17, 20, 12 }), "Confirm Active capability lengths and count");
     }
 
+    private static int[] DecodeRuns(PacketReader input, int width, int height)
+    {
+        var result = new int[width * height];
+        InterleavedRle.Decode(input, width, height, 16, (y, row) => row.CopyTo(result.AsSpan(y * width)));
+        return result;
+    }
+
     private static void CompressionTests()
     {
-        int[] pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("0183FFFF000000F804")), 4, 2);
+        int[] pixels = DecodeRuns(new PacketReader(Convert.FromHexString("0183FFFF000000F804")), 4, 2);
         McsTests.Check(pixels.SequenceEqual(new int[] { 0, 65535, 0, 0xf800, 0, 65535, 0, 0xf800 }), "RLE literal and previous scanline");
-        pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("01030103")), 4, 2);
+        pixels = DecodeRuns(new PacketReader(Convert.FromHexString("01030103")), 4, 2);
         McsTests.Check(pixels.SequenceEqual(new int[] { 0, 65535, 0, 0, 0, 0, 0, 0 }), "Consecutive background runs on first and subsequent rows");
-        pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("D003E00705E200F81F00")), 8, 1);
+        pixels = DecodeRuns(new PacketReader(Convert.FromHexString("D003E00705E200F81F00")), 8, 1);
         McsTests.Check(pixels.SequenceEqual(new int[] { 0x7e0, 0, 0x7e0, 0, 0xf800, 31, 0xf800, 31 }), "RLE set-foreground mask and dithered pairs");
-        pixels = InterleavedRle.Decode(new PacketReader(Convert.FromHexString("F302001F00F9FD FE".Replace(" ", ""))), 12, 1);
+        pixels = DecodeRuns(new PacketReader(Convert.FromHexString("F302001F00F9FD FE".Replace(" ", ""))), 12, 1);
         McsTests.Check(pixels[0] == 31 && pixels[2] == 65535 && pixels[4] == 0 && pixels[^2] == 65535, "Extended runs, special mask and colors");
         byte[] compressed = Convert.FromHexString("0100030004000600040004000100100001000B000000030004000800641F00");
         var bitmap = BitmapUpdate.Decode(new PacketReader(compressed), new(800, 600, 16))[0];
@@ -398,7 +427,7 @@ internal static class SessionTests
             "Compressed rectangle with compression header");
         foreach (string hex in new[] { "03", "05", "F50000", "6400", "F00000" })
         {
-            try { InterleavedRle.Decode(new PacketReader(Convert.FromHexString(hex)), 4, 1); throw new Exception("Invalid bitmap."); }
+            try { DecodeRuns(new PacketReader(Convert.FromHexString(hex)), 4, 1); throw new Exception("Invalid bitmap."); }
             catch (InvalidDataException) { }
         }
         McsTests.Check(true, "RLE rejects incomplete, oversized and unsupported runs");

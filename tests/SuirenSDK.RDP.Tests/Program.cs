@@ -57,6 +57,7 @@ await CredSspClientTests.RunAsync();
 await McsTests.RunAsync();
 await SessionTests.RunAsync();
 await DisplayTests.RunAsync();
+await GraphicsTests.RunAsync(args is ["--benchmark"]);
 await ChannelTests.RunAsync();
 await ClipboardTests.RunAsync();
 var duration = args switch

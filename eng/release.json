@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "previousVersion": "1.0.0",
-  "baseCommit": "7c9fb9f36d7cbe67bc7342e48e679443bbc1a62d8961251bf6f7e0712049b897",
-  "notes": "## 1.1.0 — 切断理由と再接続の判断\n\n* RdpSession.Completion で最初の切断理由とサーバーの数値コードを取得できます。終了後は未配信の画面と未完了のチャネルデータを解放します。\n* TcpRetryCount を 1〜3 に設定すると、一時的な TCP 接続失敗だけを同じ期限内で再試行します。既定は 0。TLS・認証・入力を再送しません。\n* CLI に --tcp-retries と --observe-minutes を追加しました。観測開始にはログオン通知と最初の画像が必要です。\n\n.NET 10 / Windows x64。合成・ループバック試験と SDK 単独利用の検証を行います。実際の Windows 端末間での長時間接続、機種別・AD 環境の互換性は未確認です。"
+  "version": "1.2.0",
+  "previousVersion": "1.1.0",
+  "baseCommit": "95d3b8a84c37dcd03640ea72d31a4caa2bf76ea09be05fa1bf180304ede7967c",
+  "notes": "## 1.2.0 — 画像の展開と描画\n* 16/24 bpp の Interleaved RLE の中間バッファを 1 行に削減。RdpSession.GraphicsStatistics で矩形・画素・符号化データ量と展開時間を取得できます。\n* オプションで fast-path 分割更新、24/32 bpp の OpaqueRect・MemBlt とメモリ内のビットマップキャッシュ（Rev.1）に対応。CLI は --graphics-extensions --bpp 24 で試せます。\n* 合成データで上限、順序、切り抜き、キャッシュ分離、1080p の割り当て量を検証します。\n\n既定の接続設定は従来どおりです。描画拡張の Windows 実機相互運用・動画フレームレート・長時間接続は未確認です。"
 }

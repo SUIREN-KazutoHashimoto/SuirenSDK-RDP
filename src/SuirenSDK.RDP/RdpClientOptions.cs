@@ -20,6 +20,10 @@ public sealed record RdpClientOptions
         _ => []
     };
 
+    /// <summary>Enable bounded multifragment fast-path output where offered by the server.</summary>
+    public bool EnableMultifragmentUpdates { get; init; }
+    /// <summary>Request OpaqueRect and cached MemBlt drawing on 24/32 bpp desktops.</summary>
+    public bool EnableDrawingOrders { get; init; }
     public bool ReceivePointerUpdates { get; init; }
     // Japanese 106/109 (type 7, subtype 2) for Japanese HKLs, enhanced 101/102 elsewhere.
     internal bool IsJapanese => (KeyboardLayout & 0xffff) == 0x0411;

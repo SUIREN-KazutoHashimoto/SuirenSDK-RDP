@@ -48,6 +48,8 @@ public sealed partial class RdpSession : IAsyncDisposable
         this.host = host;
         this.port = port;
         this.share = share;
+        readOrders = ReadOrders;
+        ResetGraphics(share.Info);
         if (share.Info.ReceivePointerUpdates) pointers = new();
         this.reader = reader;
         this.progress = progress;
@@ -65,7 +67,7 @@ public sealed partial class RdpSession : IAsyncDisposable
                 // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
                 if (fastUpdates is { Remaining: > 0 })
                 {
-                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending) is { } bitmap) DecodeBitmap(bitmap);
+                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending, fragments, readOrders) is { } bitmap) DecodeBitmap(bitmap);
                     continue;
                 }
                 fastUpdates = null;
@@ -100,6 +102,12 @@ public sealed partial class RdpSession : IAsyncDisposable
                 {
                     case 2:
                         int update = body.U16();
+                        if (update == 0)
+                        {
+                            body.U16(); int count = body.U16(); body.U16();
+                            ReadOrders(body, count);
+                            break;
+                        }
                         if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
                         if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
                         DecodeBitmap(body);
@@ -129,12 +137,33 @@ public sealed partial class RdpSession : IAsyncDisposable
 
     private void DecodeBitmap(PacketReader body)
     {
-        if (!receivedBitmap)
+        int size = body.Remaining;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var rectangles = BitmapUpdate.Decode(body, Info);
+        foreach (var bitmap in rectangles) orders?.Remember(bitmap);
+        EmitRectangles(rectangles, size, start);
+    }
+
+    private void EmitRectangles(IReadOnlyList<RdpBitmap> rectangles, int bytes, long start)
+    {
+        if (rectangles.Count > 0 && !receivedBitmap)
         {
             receivedBitmap = true;
             progress?.Report(RdpStage.FirstBitmapPdu);
         }
-        foreach (var bitmap in BitmapUpdate.Decode(body, Info)) pending.Enqueue(bitmap);
+        long pixels = 0;
+        foreach (var bitmap in rectangles)
+        {
+            pixels += (long)bitmap.Width * bitmap.Height;
+            pending.Enqueue(bitmap);
+        }
+        lock (statisticsLock)
+        {
+            totalRectangles += rectangles.Count;
+            totalPixels += pixels;
+            totalBytes += bytes;
+            totalDecodeTime += System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        }
     }
 
     // Identity fields are validated as bounded UTF-16 strings and immediately discarded.

@@ -41,6 +41,7 @@ public sealed partial class RdpSession
             deactivated = true;
             pressedKeys.Clear();
             pointers = null;
+            ResetGraphics(null);
             receivedBitmap = false;
             return new RdpSessionDeactivated();
         }
@@ -65,6 +66,7 @@ public sealed partial class RdpSession
                 ThrowIfClosed();
                 share = await SessionActivation.ActivateAsync(share.Mcs, reader, options, demand, deadline.Token,
                     progress).ConfigureAwait(false);
+                ResetGraphics(share.Info);
                 if (share.Info.ReceivePointerUpdates) pointers = new();
                 deactivated = false;
                 return new RdpSessionReactivated(share.Info);

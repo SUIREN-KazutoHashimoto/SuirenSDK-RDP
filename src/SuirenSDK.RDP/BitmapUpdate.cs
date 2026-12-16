@@ -56,21 +56,25 @@ internal static class BitmapUpdate
                 if (bpp == 32) PlanarBitmap.Decode(bitmap, width, height, bgra, visibleWidth, visibleHeight);
                 else
                 {
-                    var source = InterleavedRle.Decode(bitmap, width, height, bpp);
-                    for (int row = 0; row < visibleHeight; row++)
-                    for (int col = 0; col < visibleWidth; col++)
+                    InterleavedRle.Decode(bitmap, width, height, bpp, (sourceY, line) =>
                     {
-                        int rgb = source[(height - row - 1) * width + col];
-                        var pixel = bgra.AsSpan((row * visibleWidth + col) * 4, 4);
-                        if (bpp == 16) Write565(pixel, rgb);
-                        else
+                        int row = height - sourceY - 1;
+                        if (row >= visibleHeight) return;
+                        var dest = bgra.AsSpan(row * visibleWidth * 4, visibleWidth * 4);
+                        for (int col = 0; col < visibleWidth; col++)
                         {
-                            pixel[0] = (byte)rgb;
-                            pixel[1] = (byte)(rgb >> 8);
-                            pixel[2] = (byte)(rgb >> 16);
+                            int rgb = line[col];
+                            var pixel = dest.Slice(col * 4, 4);
+                            if (bpp == 16) Write565(pixel, rgb);
+                            else
+                            {
+                                pixel[0] = (byte)rgb;
+                                pixel[1] = (byte)(rgb >> 8);
+                                pixel[2] = (byte)(rgb >> 16);
+                            }
+                            pixel[3] = 255;
                         }
-                        pixel[3] = 255;
-                    }
+                    });
                 }
             }
             bitmap.End();
@@ -96,11 +100,20 @@ internal static class InterleavedRle
     private enum Operation { Background, Foreground, Mask, Color, Literal, Dither, White, Black }
 
     // MS-RDPBCGR 2.2.9.1.1.3.1.2.4. Each decode starts a new bottom-up bitmap.
-    internal static int[] Decode(PacketReader input, int width, int height, int depth = 16)
+    internal delegate void OutputLine(int row, ReadOnlySpan<int> pixels);
+
+    internal static void Decode(PacketReader input, int width, int height, int depth, OutputLine output)
+    {
+        var line = System.Buffers.ArrayPool<int>.Shared.Rent(width);
+        try { DecodeRuns(input, width, height, depth, line.AsSpan(0, width), output); }
+        finally { System.Buffers.ArrayPool<int>.Shared.Return(line, clearArray: true); }
+    }
+
+    private static void DecodeRuns(PacketReader input, int width, int height, int depth, Span<int> line, OutputLine output)
     {
         int Color() => depth == 16 ? input.U16() : input.U16() | input.Byte() << 16;
         int white = depth == 16 ? 0xffff : 0xffffff;
-        var pixels = new int[width * height];
+        int size = checked(width * height), column = 0, row = 0;
         int pos = 0, foreground = white;
         bool previousBackground = false, previousFirstLine = true;
         while (input.Remaining != 0)
@@ -130,7 +143,7 @@ internal static class InterleavedRle
                 else if (count == 0) count = input.Byte() + mask + 1;
             }
             if (op == Operation.Dither) count *= 2;
-            if (count == 0 || count > pixels.Length - pos) throw new InvalidDataException("Invalid bitmap run length.");
+            if (count == 0 || count > size - pos) throw new InvalidDataException("Invalid bitmap run length.");
             if (code is 12 or 13 or 0xf6 or 0xf7) foreground = Color();
             int color = op is Operation.Color or Operation.Dither ? Color() : 0;
             int alternate = op == Operation.Dither ? Color() : 0;
@@ -139,9 +152,9 @@ internal static class InterleavedRle
             bool insert = previousBackground && firstLine == previousFirstLine;
             for (int i = 0; i < count; i++, pos++)
             {
-                int background = pos < width ? 0 : pixels[pos - width];
+                int background = row == 0 ? 0 : line[column];
                 if (op == Operation.Mask && code is not (0xf9 or 0xfa) && (i & 7) == 0) bits = input.Byte();
-                pixels[pos] = op switch
+                line[column++] = op switch
                 {
                     Operation.Background => i == 0 && insert ? background ^ foreground : background,
                     Operation.Foreground => background ^ foreground,
@@ -153,11 +166,15 @@ internal static class InterleavedRle
                     Operation.Black => 0,
                     _ => throw new InvalidDataException()
                 };
+                if (column == width)
+                {
+                    output(row++, line);
+                    column = 0;
+                }
             }
             previousBackground = op == Operation.Background;
             previousFirstLine = firstLine;
         }
-        if (pos != pixels.Length) throw new InvalidDataException("Incomplete bitmap runs.");
-        return pixels;
+        if (pos != size) throw new InvalidDataException("Incomplete bitmap runs.");
     }
 }

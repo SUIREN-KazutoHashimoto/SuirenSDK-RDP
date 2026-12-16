@@ -64,6 +64,7 @@ public sealed partial class RdpSession
         try
         {
             pending.Clear();
+            ResetGraphics(null);
             fastUpdates = null;
             pointers = null;
             assemblies.Clear();

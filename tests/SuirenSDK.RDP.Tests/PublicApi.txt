@@ -41,12 +41,16 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClientOptions]
   Boolean EnableClipboardText init
   Boolean EnableDisplayControl init
+  Boolean EnableDrawingOrders init
+  Boolean EnableMultifragmentUpdates init
   Boolean Equals(SuirenSDK.RDP.RdpClientOptions) [other]
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePointerUpdates init
   Boolean RequireKerberosForDelegation init
   Boolean get_EnableClipboardText() []
   Boolean get_EnableDisplayControl() []
+  Boolean get_EnableDrawingOrders() []
+  Boolean get_EnableMultifragmentUpdates() []
   Boolean get_ReceivePointerUpdates() []
   Boolean get_RequireKerberosForDelegation() []
   Int32 BitsPerPixel init
@@ -76,6 +80,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_ConnectTimeout(System.TimeSpan) [value]
   Void set_EnableClipboardText(Boolean) [value]
   Void set_EnableDisplayControl(Boolean) [value]
+  Void set_EnableDrawingOrders(Boolean) [value]
+  Void set_EnableMultifragmentUpdates(Boolean) [value]
   Void set_Height(Int32) [value]
   Void set_KeyboardLayout(UInt32) [value]
   Void set_OnRevocationUnavailable(System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
@@ -257,6 +263,28 @@ sealed SuirenSDK.RDP.RdpException : System.IO.IOException
   SuirenSDK.RDP.RdpError get_Error() []
   System.Nullable`1[System.UInt32] ServerErrorInfo
   System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+sealed SuirenSDK.RDP.RdpGraphicsStatistics : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsStatistics]
+  Boolean Equals(SuirenSDK.RDP.RdpGraphicsStatistics) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 EncodedBodyBytes init
+  Int64 Pixels init
+  Int64 Rectangles init
+  Int64 get_EncodedBodyBytes() []
+  Int64 get_Pixels() []
+  Int64 get_Rectangles() []
+  System.String ToString() []
+  System.TimeSpan DecodeTime init
+  System.TimeSpan get_DecodeTime() []
+  Void .ctor(Int64, Int64, Int64, System.TimeSpan) [Rectangles, Pixels, EncodedBodyBytes, DecodeTime]
+  Void Deconstruct(Int64 ByRef, Int64 ByRef, Int64 ByRef, System.TimeSpan ByRef) [Rectangles, Pixels, EncodedBodyBytes, DecodeTime]
+  Void set_DecodeTime(System.TimeSpan) [value]
+  Void set_EncodedBodyBytes(Int64) [value]
+  Void set_Pixels(Int64) [value]
+  Void set_Rectangles(Int64) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
 sealed SuirenSDK.RDP.RdpLogonNotification : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpLogonNotification]
@@ -411,6 +439,8 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   Boolean get_IsClosed() []
   SuirenSDK.RDP.RdpConnectionSecurity Security
   SuirenSDK.RDP.RdpConnectionSecurity get_Security() []
+  SuirenSDK.RDP.RdpGraphicsStatistics GraphicsStatistics
+  SuirenSDK.RDP.RdpGraphicsStatistics get_GraphicsStatistics() []
   SuirenSDK.RDP.RdpSessionInfo Info
   SuirenSDK.RDP.RdpSessionInfo get_Info() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
@@ -444,6 +474,7 @@ sealed SuirenSDK.RDP.RdpSessionDeactivated : SuirenSDK.RDP.RdpEvent
   static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionDeactivated, SuirenSDK.RDP.RdpSessionDeactivated) [left, right]
 sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionInfo]
+  Boolean DrawingOrdersEnabled init
   Boolean Equals(SuirenSDK.RDP.RdpSessionInfo) [other]
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePointerUpdates init
@@ -451,6 +482,7 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   Boolean SupportsRefreshRect init
   Boolean SupportsScanCodes
   Boolean SupportsUnicodeInput init
+  Boolean get_DrawingOrdersEnabled() []
   Boolean get_ReceivePointerUpdates() []
   Boolean get_SupportsHorizontalWheel() []
   Boolean get_SupportsRefreshRect() []
@@ -459,9 +491,11 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   Int32 BitsPerPixel init
   Int32 GetHashCode() []
   Int32 Height init
+  Int32 MaxFastPathUpdateBytes init
   Int32 Width init
   Int32 get_BitsPerPixel() []
   Int32 get_Height() []
+  Int32 get_MaxFastPathUpdateBytes() []
   Int32 get_Width() []
   SuirenSDK.RDP.RdpSessionInfo <Clone>$() []
   System.String SecurityProtocol
@@ -470,7 +504,9 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   Void .ctor(Int32, Int32, Int32) [Width, Height, BitsPerPixel]
   Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef) [Width, Height, BitsPerPixel]
   Void set_BitsPerPixel(Int32) [value]
+  Void set_DrawingOrdersEnabled(Boolean) [value]
   Void set_Height(Int32) [value]
+  Void set_MaxFastPathUpdateBytes(Int32) [value]
   Void set_ReceivePointerUpdates(Boolean) [value]
   Void set_SupportsHorizontalWheel(Boolean) [value]
   Void set_SupportsRefreshRect(Boolean) [value]

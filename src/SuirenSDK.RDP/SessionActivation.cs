@@ -11,6 +11,8 @@ public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
     public bool SupportsHorizontalWheel { get; init; }
     public bool SupportsScanCodes => true;
     public bool ReceivePointerUpdates { get; init; }
+    public int MaxFastPathUpdateBytes { get; init; }
+    public bool DrawingOrdersEnabled { get; init; }
     public bool SupportsRefreshRect { get; init; }
 }
 
@@ -196,7 +198,8 @@ internal static class SessionActivation
         int count = caps.U16(); caps.U16();
         RdpSessionInfo? info = null;
         bool general = false, refreshRect = false;
-        int inputFlags = -1;
+        int inputFlags = -1, maxUpdate = 0;
+        bool orderCapability = false;
         for (int i = 0; i < count; i++)
         {
             int type = caps.U16();
@@ -220,6 +223,15 @@ internal static class SessionActivation
                         throw new RdpUnsupportedException("Unsupported negotiated desktop mode.");
                     info = new(width, height, bpp) { ReceivePointerUpdates = options.ReceivePointerUpdates };
                     break;
+                case 3 when options.EnableDrawingOrders:
+                    if (cap.Remaining != 84 || orderCapability) throw new InvalidDataException("Invalid Order capability.");
+                    orderCapability = true;
+                    break;
+                case 26 when options.EnableMultifragmentUpdates:
+                    if (maxUpdate != 0 || cap.Remaining != 4 || cap.U32() == 0)
+                        throw new InvalidDataException("Invalid Multifragment Update capability.");
+                    maxUpdate = FastPathFragments.Limit;
+                    break;
                 case 13:
                     if (inputFlags >= 0 || cap.Remaining != 84) throw new InvalidDataException("Invalid Input capability.");
                     inputFlags = cap.U16();
@@ -230,6 +242,8 @@ internal static class SessionActivation
         if (!general || inputFlags < 0 || (inputFlags & 1) == 0 || info is null) throw new RdpUnsupportedException("Required server capabilities missing.");
         return new(mcs, id, source, info with
         {
+            MaxFastPathUpdateBytes = maxUpdate,
+            DrawingOrdersEnabled = options.EnableDrawingOrders && orderCapability && info.BitsPerPixel >= 24,
             SupportsRefreshRect = refreshRect,
             SupportsUnicodeInput = (inputFlags & 0x10) != 0,
             SupportsHorizontalWheel = (inputFlags & 0x100) != 0
@@ -245,7 +259,7 @@ internal static class SessionActivation
     {
         byte[] caps = RdpWire.Build(w =>
         {
-            w.U16(11); w.U16(0);
+            w.U16(share.Info.MaxFastPathUpdateBytes > 0 ? 12 : 11); w.U16(0);
             w.U16(1); w.U16(24); // General: no bulk compression.
             w.U16(1); w.U16(3); w.U16(0x200); w.U16(0); w.U16(0);
             // MS-RDPBCGR Appendix A <24>, <25>, <36>: Windows requires both fast-path output
@@ -255,10 +269,18 @@ internal static class SessionActivation
             w.U16(share.Info.Width); w.U16(share.Info.Height); w.U16(0); w.U16(options.EnableDisplayControl ? 1 : 0);
             w.U16(1); w.Write((byte)0); w.Write((byte)(share.Info.BitsPerPixel == 32 ? 8 : 0)); // DRAW_ALLOW_SKIP_ALPHA
             w.U16(1); w.U16(0);
-            w.U16(3); w.U16(88); // No drawing orders or bitmap caches.
+            w.U16(3); w.U16(88);
             w.Write(new byte[20]); w.U16(1); w.U16(20); w.U16(0); w.U16(1);
-            w.U16(0); w.U16(0x2a); w.Write(new byte[52]);
-            w.U16(4); w.U16(40); w.Write(new byte[36]); // Revision 1 bitmap cache: zero entries.
+            w.U16(0); w.U16(0x2a);
+            var support = new byte[32];
+            if (share.Info.DrawingOrdersEnabled) support[3] = support[10] = 1; // MEMBLT, OPAQUERECT
+            w.Write(support); w.Write(new byte[20]);
+            w.U16(4); w.U16(40); w.Write(new byte[24]); // Non-persistent revision 1 cache.
+            for (int i = 0; i < 3; i++)
+            {
+                w.U16(share.Info.DrawingOrdersEnabled ? DrawingOrders.Slots : 0);
+                w.U16(share.Info.DrawingOrdersEnabled ? DrawingOrders.CellSize(i, share.Info.BitsPerPixel) : 0);
+            }
             // Advertise 24-bit color pointers only. Omit the arbitrary-depth cache extension.
             w.U16(8); w.U16(8);
             w.U16(options.ReceivePointerUpdates ? 1 : 0);
@@ -273,6 +295,10 @@ internal static class SessionActivation
             w.U16(17); w.U16(12); w.Write(0UL); // offscreen bitmap cache
             w.U16(20); w.U16(8); w.Write(0u); // virtual channel compression
             w.U16(12); w.U16(8); w.Write(0u); // sound
+            if (share.Info.MaxFastPathUpdateBytes > 0)
+            {
+                w.U16(26); w.U16(8); w.Write((uint)share.Info.MaxFastPathUpdateBytes);
+            }
         });
         return ControlHeader(3, share.Mcs.UserId, RdpWire.Build(w =>
         {

@@ -3,7 +3,7 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
@@ -15,6 +15,7 @@ for (int i = 0; i < args.Length; i++)
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
     if (option == "--require-kerberos-for-delegation") continue;
+    if (option == "--graphics-extensions") continue;
     if (option == "--debug") { debug = true; continue; }
     if (option == "--check-tls") { checkTls = true; continue; }
     if (option == "--mcs-only") { mcsOnly = true; continue; }
@@ -40,6 +41,7 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+if (seen.Contains("--graphics-extensions") && (checkTls || mcsOnly)) return Invalid();
 if (observeMinutes != 0 && (checkTls || mcsOnly || view)) return Invalid();
 if (checkTls && seen.Contains("--tcp-retries")) return Invalid();
 if ((resizeWidth != 0 && !view) || (seen.Contains("--scale") && resizeWidth == 0)) return Invalid();
@@ -82,6 +84,8 @@ try
         RequireKerberosForDelegation = seen.Contains("--require-kerberos-for-delegation"),
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
+        EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),
+        EnableDrawingOrders = seen.Contains("--graphics-extensions"),
         EnableDisplayControl = resizeWidth != 0,
         OnSelfSignedCertificate = (warning, token) =>
         {
@@ -129,6 +133,11 @@ try
         }
         finally
         {
+            if (debug)
+            {
+                var stats = session.GraphicsStatistics;
+                Console.Error.WriteLine($"[debug] Rectangles {stats.Rectangles}, pixels {stats.Pixels}, body bytes {stats.EncodedBodyBytes}, decode ms {stats.DecodeTime.TotalMilliseconds:F1}.");
+            }
             if (session.Completion.IsCompletedSuccessfully)
                 progress.Terminated((await session.Completion).Reason);
         }
