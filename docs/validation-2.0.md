@@ -5,7 +5,7 @@
 既存アプリを複製した独立した作業ツリーで、NuGet の参照だけを変更します。検証中は元のロックファイルと配布済みアプリを保存します。新しい接続機能は一つずつ有効にします。
 
 ```powershell
-dotnet add package SuirenSDK.RDP --version 1.9.0-beta.1 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.0.0-rc.1 --source https://api.nuget.org/v3/index.json
 dotnet restore --no-http-cache --packages .\packages-verify --source https://api.nuget.org/v3/index.json
 dotnet build -c Release --no-restore
 ```
@@ -15,6 +15,10 @@ dotnet build -c Release --no-restore
 - 1.x の受信処理では `ReadEventAsync` と `ReadEventsAsync` が引き続き使えます。`PresentAsync` に移行する場合、既存の受信を止め、UI スレッドでは非同期に待ちます。
 - 画像・音声・クリップボードは信頼境界を越えるデータです。意図した接続先と利用者の選択に対してのみ有効化します。自動的にローカル端末のデータを送信しません。
 - サーバーからのログオフや操作による切断後は、ユーザーが明示的に操作するまで接続を再開しません。再接続後は新しいセッションのイベント処理が必要です。
+
+## パッケージの互換性
+
+Windows の配布工程では nuget.org の 1.8.0 と当時のサンプルでアプリを作成し、元のアプリを実行した後、別フォルダーで SDK の DLL だけを差し替えます。アプリ側バイナリが変わっていないことを照合してから、もう一度実行します。依存関係の異なるすべての GUI アプリを保証するものではありません。
 
 ## 合成試験
 
@@ -34,11 +38,11 @@ dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControl
 
 ```powershell
 .\SuirenSDK.RDP.Cli.exe --host server.example.com --check-tls --debug
-.\SuirenSDK.RDP.Cli.exe --host server.example.com --client-name SDK-TEST --view --layout 00000411 --debug
-.\SuirenSDK.RDP.Cli.exe --host server.example.com --view --bpp 24 --graphics-extensions --fit-window
-.\SuirenSDK.RDP.Cli.exe --host server.example.com --view --resize 1920x1080 --monitors 2
-.\SuirenSDK.RDP.Cli.exe --host server.example.com --check-audio
-.\SuirenSDK.RDP.Cli.exe --host server.example.com --observe-minutes 1440 --debug
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --client-name SDK-TEST --view --layout 00000411 --debug
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --view --bpp 24 --graphics-extensions --fit-window
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --view --resize 1920x1080 --monitors 2
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --check-audio
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --observe-minutes 1440 --debug
 ```
 
 | 項目 | 確認方法 |

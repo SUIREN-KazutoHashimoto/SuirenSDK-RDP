@@ -6,6 +6,12 @@ internal static class CertificateWarningTests
 {
     internal static void Run()
     {
+        var outputStage = new StageOutput(TextWriter.Null, null);
+        var normal = CertificatePrompt.Configure(new() { RequireKerberosForDelegation = true }, outputStage, false);
+        var strict = CertificatePrompt.Configure(normal, outputStage, true);
+        Check(normal.OnSelfSignedCertificate is not null && normal.OnRevocationUnavailable is not null &&
+            strict.OnSelfSignedCertificate is null && strict.OnRevocationUnavailable is null && strict.RequireKerberosForDelegation,
+            "Strict CLI drops both interactive exceptions and preserves the Kerberos requirement");
         const SslPolicyErrors chainErrors = SslPolicyErrors.RemoteCertificateChainErrors;
         const X509ChainStatusFlags offline =
             X509ChainStatusFlags.OfflineRevocation | X509ChainStatusFlags.RevocationStatusUnknown;

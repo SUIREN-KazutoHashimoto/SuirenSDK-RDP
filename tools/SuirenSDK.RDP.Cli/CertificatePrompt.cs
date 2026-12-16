@@ -3,6 +3,27 @@ using SuirenSDK.RDP;
 
 internal static class CertificatePrompt
 {
+    internal static RdpClientOptions Configure(RdpClientOptions options, StageOutput progress, bool strict) =>
+        strict ? options with { OnSelfSignedCertificate = null, OnRevocationUnavailable = null } :
+        options with
+        {
+            OnSelfSignedCertificate = (warning, token) =>
+            {
+                progress.Mark(CliStage.SelfSignedWarning);
+                if (warning.NameMismatch) progress.Mark(CliStage.NameMismatch);
+                var choice = CertificatePrompt.Ask(warning, token);
+                if (choice == RdpCertificateDecision.ContinueOnce) progress.Mark(CliStage.ContinueOnce);
+                return choice;
+            },
+            OnRevocationUnavailable = (warning, token) =>
+            {
+                progress.Mark(CliStage.RevocationWarning);
+                var choice = CertificatePrompt.Ask(warning, token);
+                if (choice == RdpCertificateDecision.ContinueOnce) progress.Mark(CliStage.ContinueOnce);
+                return choice;
+            }
+        };
+
     internal static RdpCertificateDecision Ask(RdpRevocationWarning warning, CancellationToken token) =>
         Ask(() => WriteWarning(Console.Out, warning), token);
 

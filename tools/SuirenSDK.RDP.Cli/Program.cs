@@ -3,7 +3,7 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
@@ -14,7 +14,7 @@ for (int i = 0; i < args.Length; i++)
 {
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
-    if (option == "--require-kerberos-for-delegation") continue;
+    if (option is "--require-kerberos-for-delegation" or "--strict-tls") continue;
     if (option == "--fit-window") continue;
     if (option == "--check-audio") continue;
     if (option == "--local-ime") continue;
@@ -98,23 +98,9 @@ try
         EnableAudioOutput = checkAudio,
         EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),
         EnableDrawingOrders = seen.Contains("--graphics-extensions"),
-        EnableDisplayControl = resizeWidth != 0 || fitWindow,
-        OnSelfSignedCertificate = (warning, token) =>
-        {
-            progress.Mark(CliStage.SelfSignedWarning);
-            if (warning.NameMismatch) progress.Mark(CliStage.NameMismatch);
-            var choice = CertificatePrompt.Ask(warning, token);
-            if (choice == RdpCertificateDecision.ContinueOnce) progress.Mark(CliStage.ContinueOnce);
-            return choice;
-        },
-        OnRevocationUnavailable = (warning, token) =>
-        {
-            progress.Mark(CliStage.RevocationWarning);
-            var choice = CertificatePrompt.Ask(warning, token);
-            if (choice == RdpCertificateDecision.ContinueOnce) progress.Mark(CliStage.ContinueOnce);
-            return choice;
-        }
+        EnableDisplayControl = resizeWidth != 0 || fitWindow
     };
+    options = CertificatePrompt.Configure(options, progress, seen.Contains("--strict-tls"));
     var credential = new NetworkCredential(user, password, domain);
     progress.Mark(mcsOnly ? CliStage.ChannelCheck : view ? CliStage.Viewer : CliStage.SessionCheck);
     if (mcsOnly)

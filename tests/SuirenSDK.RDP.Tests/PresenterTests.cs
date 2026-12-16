@@ -69,5 +69,36 @@ internal static class PresenterTests
         callback();
         McsTests.Check(!late && !session.IsClosed && await session.ReadEventAsync() is RdpBitmap,
             "Cancellation removes queued UI work without advancing the stream");
+
+        var next = new McsConnection(new ScriptedStream(tile), 1010, 1007);
+        await using var closing = new RdpSession(new(next, 1, 1002, info), new(next));
+        var abandoned = new Dispatcher();
+        var pending = closing.PresentAsync((_, _) => { late = true; return ValueTask.FromResult(true); }, abandoned);
+        var posted = await abandoned.Next.Task.WaitAsync(timeout.Token);
+        await closing.DisconnectAsync();
+        await pending.WaitAsync(timeout.Token);
+        posted();
+        McsTests.Check(!late && pending.IsCompletedSuccessfully && (await closing.Completion).Reason == RdpDisconnectReason.LocalClose,
+            "Closing the session releases a stalled UI queue without a viewer cancellation token");
+
+        var last = new McsConnection(new ScriptedStream(tile), 1010, 1007);
+        await using var drawing = new RdpSession(new(last, 1, 1002, info), new(last));
+        var active = new Dispatcher();
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ReadOnlyMemory<byte> retained = default;
+        var paint = drawing.PresentAsync(async (frame, _) =>
+        {
+            retained = frame.Desktop.Bgra32;
+            await resume.Task.WaitAsync(timeout.Token);
+            if (retained.Span[2] != 255) throw new Exception("Borrowed pixels cleared too early.");
+            return true;
+        }, active);
+        (await active.Next.Task.WaitAsync(timeout.Token))();
+        await drawing.DisconnectAsync();
+        McsTests.Check(!paint.IsCompleted && retained.Span[2] == 255,
+            "An active callback retains its pixels through session shutdown");
+        resume.SetResult();
+        await paint.WaitAsync(timeout.Token);
+        McsTests.Check(!retained.Span.ContainsAnyExcept((byte)0), "The last callback releases its pixels on completion");
     }
 }

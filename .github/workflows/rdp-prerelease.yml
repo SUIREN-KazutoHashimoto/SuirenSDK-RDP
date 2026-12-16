@@ -60,7 +60,8 @@ jobs:
               $previous.version -cne $manifest.previousVersion -or (git -C source rev-parse 'HEAD^') -cne $manifest.baseCommit) {
               throw 'Unexpected predecessor or source'
           }
-          if ($manifest.version.Split('.')[0] -eq $previous.version.Split('.')[0]) {
+          if ($manifest.version.Split('.')[0] -eq $previous.version.Split('.')[0] -or
+              $manifest.version -eq '2.0.0-rc.1') {
               function Get-ApiEntries($lines) {
                   $owner = ''
                   foreach ($line in $lines) {

@@ -48,6 +48,7 @@ public sealed partial class RdpSession
     /// <summary>
     /// Run one event loop. Dispatch one callback at a time, with optional UI synchronization.
     /// Return false to stop without closing this session. Do not run a second reader.
+    /// Closing a session skips queued callbacks and waits for a running callback in this loop.
     /// </summary>
     public async Task PresentAsync(Func<RdpPresentation, CancellationToken, ValueTask<bool>> present,
         SynchronizationContext? context = null, CancellationToken token = default)
@@ -70,24 +71,44 @@ public sealed partial class RdpSession
         }
     }
 
-    private static async Task<bool> DispatchAsync(SynchronizationContext context,
+    private async Task<bool> DispatchAsync(SynchronizationContext context,
         Func<RdpPresentation, CancellationToken, ValueTask<bool>> present, RdpPresentation frame, CancellationToken token)
     {
-        int claimed = 0;
-        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        // A UI can stop pumping before a queued callback runs. An already running callback
-        // retains its borrowed pixels until it finishes, including during cancellation.
-        using var registration = token.Register(() =>
+        // A stopped UI loop may hold on to the posted state indefinitely. Clear the
+        // delegate on cancellation or session close, releasing the frame and the app.
+        var work = new PresentationWork(async () =>
         {
-            if (Interlocked.Exchange(ref claimed, 1) == 0) done.TrySetCanceled(token);
+            token.ThrowIfCancellationRequested();
+            return !IsClosed && await present(frame, token);
         });
-        context.Post(async _ =>
+        using var registration = token.UnsafeRegister(static (state, ct) => ((PresentationWork)state!).Cancel(ct), work);
+        context.Post(static state => ((PresentationWork)state!).Run(), work);
+        if (await Task.WhenAny(work.Result, Completion).ConfigureAwait(false) == Completion)
+            work.Stop();
+        // A running callback owns the borrowed pixels until its await completes.
+        return await work.Result.ConfigureAwait(false);
+    }
+
+    private sealed class PresentationWork(Func<ValueTask<bool>> invoke)
+    {
+        private Func<ValueTask<bool>>? callback = invoke;
+        private readonly TaskCompletionSource<bool> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Task<bool> Result => done.Task;
+        internal void Cancel(CancellationToken token)
         {
-            if (Interlocked.Exchange(ref claimed, 1) != 0) return;
-            try { done.TrySetResult(await present(frame, token)); }
+            if (Interlocked.Exchange(ref callback, null) is not null) done.TrySetCanceled(token);
+        }
+        internal void Stop()
+        {
+            if (Interlocked.Exchange(ref callback, null) is not null) done.TrySetResult(false);
+        }
+        internal async void Run()
+        {
+            var run = Interlocked.Exchange(ref callback, null);
+            if (run is null) return;
+            try { done.TrySetResult(await run()); }
             catch (OperationCanceledException ex) { done.TrySetCanceled(ex.CancellationToken); }
             catch (Exception ex) { done.TrySetException(ex); }
-        }, null);
-        return await done.Task.ConfigureAwait(false);
+        }
     }
 }
