@@ -21,6 +21,7 @@ internal sealed class StageOutput(TextWriter output, TextWriter? diagnostics) : 
         Trace(value);
     }
 
+    internal void Terminated(RdpDisconnectReason reason) => Trace(reason);
     internal void Mark(CliStage value) => Trace(value);
 
     private void Trace<T>(T value) where T : struct, Enum

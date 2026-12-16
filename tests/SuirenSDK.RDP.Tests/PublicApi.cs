@@ -11,7 +11,7 @@ internal static class PublicApi
         using var expected = new StreamReader(typeof(PublicApi).Assembly.GetManifestResourceStream("PublicApi.txt")!);
         if (!StringComparer.Ordinal.Equals(expected.ReadToEnd().ReplaceLineEndings("\n"), Snapshot()))
             throw new Exception("SDK contract changed. Review --print-api against PublicApi.txt.");
-        McsTests.Check(true, "Public SDK surface matches the RC baseline");
+        McsTests.Check(true, "Public SDK surface matches the reviewed snapshot");
     }
 
     internal static string Snapshot()

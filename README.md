@@ -1,8 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.0.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.0.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.1.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.1.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 1.0.0 の検証範囲
+## 1.1.0 の検証範囲
+
+`RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 250・500・1000 ミリ秒の間隔で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -11,14 +13,24 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 1.0.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 1.1.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+
+### Windows での連続接続試験
+
+許可された試験端末で、展開した CLI から次のように実行します。資格情報は対話入力します。
+
+```powershell
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --tcp-retries 1 --observe-minutes 480 --debug
+```
+
+`--observe-minutes` は 1〜4320 分です。初回のログオン通知と画像を両方受けた後、入力を送らずに観測し、終了時に経過秒数・追加の矩形数・再有効化回数を出力します。途中で切断を検知した場合は失敗、利用者の中断は終了コード 130 です。無通信時の疎通や表示遅延は別途確認が必要です。画面やキー入力を記録しません。Windows 10/11、Server 2019/2022/2025 の実機別の接続、切断後の再接続、8 時間の連続利用は未確認です。CI 上の Windows の試験では外部 RDP サーバーに接続しません。
 
 ## 別プロジェクトから NuGet で参照する
 
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 1.0.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 1.1.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -40,7 +52,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[1.0.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[1.1.0]" />
 </ItemGroup>
 ```
 
@@ -194,7 +206,7 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 
 通常のテストには、合成画面の受信、入力、切断、参照解放を 100 回繰り返す試験と、読み取り途中のキャンセル、書き込み中の切断要求の試験が含まれます。`Synthetic cycles` は合成セッションの試行数です。実機ログオン数ではありません。管理メモリの測定値は傾向を調べるための参考値です。
 
-追加で 8 時間の合成試験を実行する場合は、下記のテストコマンドの末尾に `-- --soak` を付けます。短時間で検証する場合は、代わりに `-- --soak-minutes 1` のように 1〜480 分を指定できます。実機接続を伴う長時間試験と別リポジトリの GUI 統合試験は未確認です。
+追加で 8 時間の合成試験を実行する場合は、下記のテストコマンドの末尾に `-- --soak` を付けます。短時間で検証する場合は、代わりに `-- --soak-minutes 1` のように 1〜4320 分を指定できます。実機接続を伴う長時間試験と別リポジトリの GUI 統合試験は未確認です。
 
 ### 自動テストの実行
 

@@ -33,6 +33,8 @@ public sealed record RdpClientOptions
     public string? ClientName { get; init; }
     /// <summary>Decline CredSSP delegation unless Windows Negotiate reports mutually authenticated Kerberos.</summary>
     public bool RequireKerberosForDelegation { get; init; }
+    /// <summary>Extra TCP establishment attempts (0–3). The overall connection deadline never resets.</summary>
+    public int TcpRetryCount { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -55,6 +57,7 @@ public sealed record RdpClientOptions
             throw new ArgumentOutOfRangeException(nameof(Width), "Unsupported desktop dimensions.");
         if (BitsPerPixel is not (16 or 24 or 32)) throw new ArgumentOutOfRangeException(nameof(BitsPerPixel));
         if (KeyboardLayout == 0) throw new ArgumentOutOfRangeException(nameof(KeyboardLayout));
+        if (TcpRetryCount is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(TcpRetryCount));
         if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(ConnectTimeout));
         string name = ClientName ?? Environment.MachineName;

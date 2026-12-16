@@ -35,9 +35,9 @@ jobs:
           spec = json.loads(Path("release.json").read_text(encoding="utf-8-sig"))
           version = spec["version"]
           publisher = spec["publisher"]
-          if version != "1.0.0" and not re.fullmatch(r"(?:0\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?|1\.0\.0-rc\.\d+)", version):
-              raise ValueError("Only pre-1.0 releases and 1.0.0 are eligible")
-          if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", publisher):
+          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?)", version):
+              raise ValueError("Unexpected release version")
+          if publisher != "KazutoHashimoto":
               raise ValueError("Invalid NuGet profile")
           repo = "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP"
           filename = f"SuirenSDK.RDP.{version}.nupkg"
@@ -51,8 +51,8 @@ jobs:
               if (metadata.findtext("{*}id") != "SuirenSDK.RDP" or metadata.findtext("{*}version") != version
                       or metadata.find("{*}repository").get("url") != repo):
                   raise ValueError("Unexpected NuGet metadata")
-              if version == "1.0.0" and metadata.find("{*}repository").get("commit") != os.environ["RELEASE_SOURCE"]:
-                  raise ValueError("Stable package must match the release commit")
+              if metadata.find("{*}repository").get("commit") != os.environ["RELEASE_SOURCE"]:
+                  raise ValueError("Package must match the release commit")
               dll = archive.read("lib/net10.0/SuirenSDK.RDP.dll")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("version=" + version, file=output)

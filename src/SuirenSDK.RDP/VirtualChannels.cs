@@ -93,7 +93,7 @@ public sealed partial class RdpSession
             try { await WriteChannelAsync(id, message, token).ConfigureAwait(false); }
             catch (Exception error)
             {
-                Abort();
+                Abort(error);
                 if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
                 throw;
             }

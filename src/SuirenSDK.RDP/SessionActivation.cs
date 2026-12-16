@@ -49,6 +49,12 @@ internal sealed class ShareReader(McsConnection mcs)
     private ReadOnlyMemory<byte> pending;
     private readonly Queue<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> earlyUpdates = new();
 
+    internal void Clear()
+    {
+        pending = default;
+        earlyUpdates.Clear();
+    }
+
     internal async ValueTask<ReadOnlyMemory<byte>> ReadDemandAsync(CancellationToken token)
     {
         pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using SuirenSDK.RDP;
 
@@ -9,6 +10,8 @@ internal static class StabilityTests
 
     internal static async Task RunAsync(TimeSpan duration)
     {
+        await TerminationAsync();
+        await RetryAsync();
         await CancellationAsync();
         await OverlappingCloseAsync();
         var elapsed = Stopwatch.StartNew();
@@ -62,7 +65,7 @@ internal static class StabilityTests
         var dispose = session.DisposeAsync().AsTask();
         stream.Resume.TrySetResult();
         await Task.WhenAll(close, dispose, input).WaitAsync(timeout.Token);
-        McsTests.Check(session.IsClosed && stream.Writes == 2 && !stream.CanWrite,
+        McsTests.Check(session.IsClosed && (await session.Completion).Reason == RdpDisconnectReason.LocalClose && stream.Writes == 2 && !stream.CanWrite,
             "Overlapping close waits for input and sends one disconnect");
     }
 
@@ -79,6 +82,74 @@ internal static class StabilityTests
         }
     }
 
+    private static async Task TerminationAsync()
+    {
+        var mcs = new McsConnection(new ScriptedStream(McsTests.Frame([0x21, 0x80])), 1010, 1007);
+        await using var session = new RdpSession(new(mcs, 1, 1002, new(200, 200, 16)), new(mcs));
+        McsTests.Check(!session.Completion.IsCompleted, "No premature termination");
+        try { await session.ReadEventAsync(); throw new Exception("Provider disconnect ignored."); }
+        catch (RdpException e) when (e.Error == RdpError.Disconnected) { }
+        await session.DisposeAsync();
+        McsTests.Check(await session.Completion == new RdpTermination(RdpDisconnectReason.ServerDisconnect, null),
+            "MCS disconnect survives cleanup and is distinct from transport EOF");
+        McsTests.Check(RdpTermination.From(new RdpException(12)).Reason == RdpDisconnectReason.ServerLogoff &&
+            RdpTermination.From(new RdpException(5)).Reason == RdpDisconnectReason.SessionReplaced &&
+            RdpTermination.From(new RdpException(0xdead)) == new RdpTermination(RdpDisconnectReason.ServerError, 0xdead) &&
+            RdpTermination.From(new InvalidDataException()).Reason == RdpDisconnectReason.ProtocolError,
+            "Known, unknown and malformed session termination");
+        using var idle = new PartialFrame();
+        var ipc = new McsConnection(idle, 1010, 1007);
+        await using var active = new RdpSession(new(ipc, 1, 1002, new(200, 200, 16)), new(ipc));
+        using var output = new StringWriter();
+        await SessionProbe.MonitorAsync(active, TimeSpan.FromMilliseconds(80), output, default);
+        McsTests.Check(output.ToString().Contains("Observation ended") && !idle.CanRead, "CLI observation ends an idle read at its deadline");
+    }
+
+    private static async Task RetryAsync()
+    {
+        int attempts = 0;
+        Socket? previous = null;
+        ValueTask Connect(Socket socket, CancellationToken ct)
+        {
+            if (attempts++ == 0)
+            {
+                previous = socket;
+                throw new SocketException((int)SocketError.ConnectionRefused);
+            }
+            return ValueTask.CompletedTask;
+        }
+        using var result = await RdpClient.ConnectTcpAsync(1, null, Connect, default);
+        McsTests.Check(attempts == 2 && previous!.SafeHandle.IsClosed && !result.SafeHandle.IsClosed,
+            "TCP retry uses a fresh socket");
+        attempts = 0;
+        try { await RdpClient.ConnectTcpAsync(new RdpClientOptions().TcpRetryCount, null, Connect, default); throw new Exception(); }
+        catch (SocketException) { McsTests.Check(attempts == 1, "TCP retries disabled by default"); }
+        attempts = 0;
+        try
+        {
+            await RdpClient.ConnectTcpAsync(3, null, (_, _) =>
+            {
+                attempts++;
+                throw new SocketException((int)SocketError.AccessDenied);
+            }, default);
+            throw new Exception();
+        }
+        catch (SocketException) { McsTests.Check(attempts == 1, "No retry on access denial"); }
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            await RdpClient.ConnectTcpAsync(3, null, (_, _) =>
+            {
+                stop.Cancel();
+                throw new SocketException((int)SocketError.TimedOut);
+            }, stop.Token);
+            throw new Exception();
+        }
+        catch (OperationCanceledException) { McsTests.Check(true, "TCP retry honors the original cancellation deadline"); }
+        try { new RdpClientOptions { TcpRetryCount = 4 }.Validate(); throw new Exception(); }
+        catch (ArgumentException) { McsTests.Check(true, "TCP retry cap enforced"); }
+    }
+
     private static async Task CancellationAsync()
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -90,7 +161,7 @@ internal static class StabilityTests
         cancel.Cancel();
         try { await read; throw new Exception("Cancelled read returned an event."); }
         catch (OperationCanceledException) { }
-        McsTests.Check(session.IsClosed && !wire.CanRead, "Cancelled partial frame closes the transport");
+        McsTests.Check(session.IsClosed && !wire.CanRead && (await session.Completion).Reason == RdpDisconnectReason.Cancelled, "Cancelled partial frame closes the transport");
     }
 
     private sealed class PartialFrame() : MemoryStream([0, 8, 5])

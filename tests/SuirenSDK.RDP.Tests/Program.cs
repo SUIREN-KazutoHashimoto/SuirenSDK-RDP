@@ -62,9 +62,9 @@ await ClipboardTests.RunAsync();
 var duration = args switch
 {
     ["--soak"] => TimeSpan.FromHours(8),
-    ["--soak-minutes", var minutes] when int.TryParse(minutes, out var n) && n is >= 1 and <= 480
+    ["--soak-minutes", var minutes] when int.TryParse(minutes, out var n) && n is >= 1 and <= 4320
         => TimeSpan.FromMinutes(n),
-    ["--soak-minutes", ..] => throw new ArgumentException("Expected 1 to 480 minutes."),
+    ["--soak-minutes", ..] => throw new ArgumentException("Expected 1 to 4320 minutes."),
     _ => TimeSpan.Zero
 };
 await StabilityTests.RunAsync(duration);

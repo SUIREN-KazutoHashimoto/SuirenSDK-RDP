@@ -57,7 +57,8 @@ internal static class SessionTests
                 "Pressed key state cleared at reactivation");
             try { await re.ReadEventAsync(); throw new Exception("Unexpected session continuation."); }
             catch (RdpException e) when (e.Error == RdpError.Disconnected && e.ServerErrorInfo == 3)
-            { McsTests.Check(re.IsClosed && !re.IsActive, "Disconnect preserves numeric server error"); }
+            { McsTests.Check(re.IsClosed && !re.IsActive && await re.Completion == new RdpTermination(RdpDisconnectReason.IdleTimeout, 3),
+                "Disconnect preserves numeric server error and idle reason"); }
         }
         var loss = new McsConnection(new ScriptedStream(Indication(off)), User, Io);
         await using (var re = new RdpSession(share with { Mcs = loss }, new(loss), host: "example.invalid"))
@@ -69,7 +70,7 @@ internal static class SessionTests
             await re.ReadEventAsync();
             try { await re.ReadEventAsync(); throw new Exception("Truncated activation accepted."); }
             catch (RdpException e) when (e.Error == RdpError.Disconnected)
-            { McsTests.Check(re.IsClosed && e.ServerErrorInfo is null, "Transport loss during activation has no server status"); }
+            { McsTests.Check(re.IsClosed && e.ServerErrorInfo is null && (await re.Completion).Reason == RdpDisconnectReason.TransportLost, "Transport loss during activation has no server status"); }
             try { await re.ReconnectAsync(placeholder, options, cancellationToken: cancelled); throw new Exception("Retry started."); }
             catch (OperationCanceledException) { McsTests.Check(true, "Cancelled reconnect exits before TCP"); }
         }
@@ -206,6 +207,15 @@ internal static class SessionTests
         McsTests.Check(diagnostics.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
             .Select(s => s.Split(' ')[^1]).SequenceEqual(["ClientInfoSent", "LicenseAccepted", "CapabilitiesReceived",
                 "FastPathOutputAdvertised", "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
+        try
+        {
+            await SessionProbe.MonitorAsync(probeSession, TimeSpan.FromSeconds(3), report, default);
+            throw new Exception("Premature EOF accepted during observation.");
+        }
+        catch (RdpException ex) when (ex.Error == RdpError.Disconnected)
+        {
+            McsTests.Check(!report.ToString().Contains("Observation ended"), "CLI observation rejects premature disconnect");
+        }
         // Same sequence as a Windows desktop: MCS logon notification followed by fast-path graphics.
         byte[] start = [.. Indication(License), .. Indication(demand), .. Indication([.. sync, .. cooperate, .. grant])];
         byte[] pixels = [1, 0, 1, 0, .. rectangle];

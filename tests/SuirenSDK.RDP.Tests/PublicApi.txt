@@ -52,9 +52,11 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 BitsPerPixel init
   Int32 GetHashCode() []
   Int32 Height init
+  Int32 TcpRetryCount init
   Int32 Width init
   Int32 get_BitsPerPixel() []
   Int32 get_Height() []
+  Int32 get_TcpRetryCount() []
   Int32 get_Width() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnRevocationUnavailable init
@@ -80,6 +82,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_OnSelfSignedCertificate(System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
   Void set_ReceivePointerUpdates(Boolean) [value]
   Void set_RequireKerberosForDelegation(Boolean) [value]
+  Void set_TcpRetryCount(Int32) [value]
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
@@ -178,6 +181,25 @@ sealed SuirenSDK.RDP.RdpDesktopBuffer : System.Object
   System.ReadOnlyMemory`1[System.Byte] get_Bgra32() []
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo) [info]
   Void Dispose() []
+sealed SuirenSDK.RDP.RdpDisconnectReason : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  AccessDenied = 10
+  Cancelled = 1
+  IdleTimeout = 6
+  LocalClose = 0
+  LocalError = 13
+  LogonTimeout = 7
+  ProtocolError = 12
+  ServerDisconnect = 4
+  ServerError = 11
+  ServerLogoff = 5
+  ServerResourceLimit = 9
+  SessionReplaced = 8
+  Timeout = 3
+  TransportLost = 2
 sealed SuirenSDK.RDP.RdpDisplayControlClosed : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpDisplayControlClosed]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -393,6 +415,8 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpSessionInfo get_Info() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] get_Completion() []
   System.Threading.Tasks.ValueTask DisconnectAsync() []
   System.Threading.Tasks.ValueTask DisposeAsync() []
   System.Threading.Tasks.ValueTask OfferClipboardTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
@@ -503,6 +527,7 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   SessionActive = 3
   TcpConnected = 0
   TcpConnecting = 4
+  TcpRetrying = 21
   TlsEstablished = 6
 sealed SuirenSDK.RDP.RdpSystemPointer : SuirenSDK.RDP.RdpPointerUpdate
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -521,6 +546,23 @@ sealed SuirenSDK.RDP.RdpSystemPointer : SuirenSDK.RDP.RdpPointerUpdate
   Void set_Hidden(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpSystemPointer, SuirenSDK.RDP.RdpSystemPointer) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpSystemPointer, SuirenSDK.RDP.RdpSystemPointer) [left, right]
+sealed SuirenSDK.RDP.RdpTermination : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTermination]
+  Boolean Equals(SuirenSDK.RDP.RdpTermination) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDisconnectReason Reason init
+  SuirenSDK.RDP.RdpDisconnectReason get_Reason() []
+  SuirenSDK.RDP.RdpTermination <Clone>$() []
+  System.Nullable`1[System.UInt32] ServerErrorInfo init
+  System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpDisconnectReason, System.Nullable`1[System.UInt32]) [Reason, ServerErrorInfo]
+  Void Deconstruct(SuirenSDK.RDP.RdpDisconnectReason ByRef, System.Nullable`1[System.UInt32] ByRef) [Reason, ServerErrorInfo]
+  Void set_Reason(SuirenSDK.RDP.RdpDisconnectReason) [value]
+  Void set_ServerErrorInfo(System.Nullable`1[System.UInt32]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTermination, SuirenSDK.RDP.RdpTermination) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTermination, SuirenSDK.RDP.RdpTermination) [left, right]
 sealed SuirenSDK.RDP.RdpToggleKeys : System.Enum
   implements System.IComparable
   implements System.IConvertible

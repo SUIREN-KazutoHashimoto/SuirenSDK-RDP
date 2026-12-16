@@ -3,10 +3,10 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--check-tls | --mcs-only | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
-int port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
+int observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
 bool mcsOnly = false, view = false, checkTls = false, debug = false;
 var seen = new HashSet<string>();
@@ -22,6 +22,8 @@ for (int i = 0; i < args.Length; i++)
     if (++i >= args.Length || args[i].StartsWith("--", StringComparison.Ordinal)) return Invalid();
     switch (option)
     {
+        case "--observe-minutes" when int.TryParse(args[i], out observeMinutes) && observeMinutes is >= 1 and <= 4320: break;
+        case "--tcp-retries" when int.TryParse(args[i], out tcpRetries) && tcpRetries is >= 0 and <= 3: break;
         case "--resize":
             if (args[i].Split('x') is not [var x, var y] ||
                 !int.TryParse(x, out resizeWidth) || !int.TryParse(y, out resizeHeight) ||
@@ -38,6 +40,8 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+if (observeMinutes != 0 && (checkTls || mcsOnly || view)) return Invalid();
+if (checkTls && seen.Contains("--tcp-retries")) return Invalid();
 if ((resizeWidth != 0 && !view) || (seen.Contains("--scale") && resizeWidth == 0)) return Invalid();
 if ((mcsOnly && view) || host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
 if (checkTls && (seen.Contains("--require-kerberos-for-delegation") || mcsOnly || view || clientName is not null || seen.Contains("--layout") || seen.Contains("--bpp"))) return Invalid();
@@ -72,6 +76,7 @@ try
     password.MakeReadOnly();
     var options = new RdpClientOptions
     {
+        TcpRetryCount = tcpRetries,
         ClientName = clientName,
         KeyboardLayout = layout,
         RequireKerberosForDelegation = seen.Contains("--require-kerberos-for-delegation"),
@@ -106,14 +111,27 @@ try
     await using (var session = await RdpClient.ConnectAsync(host, credential, options, port, progress, stop.Token))
     {
         Console.WriteLine($"Desktop {session.Info.Width} x {session.Info.Height}, {session.Info.BitsPerPixel} bpp.");
-        if (view)
+        try
         {
-            // Keep the Win32 message pump off the worker that completed the network handshake.
-            await Task.Factory.StartNew(() => new DesktopWindow(session, progress, resizeWidth, resizeHeight, scale).Run(stop.Token),
-                stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            if (view)
+            {
+                // Keep the Win32 message pump off the worker that completed the network handshake.
+                await Task.Factory.StartNew(() => new DesktopWindow(session, progress, resizeWidth, resizeHeight, scale).Run(stop.Token),
+                    stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+            else
+            {
+                result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,
+                    stop.Token, progress);
+                if (result == 0 && observeMinutes > 0)
+                    await SessionProbe.MonitorAsync(session, TimeSpan.FromMinutes(observeMinutes), Console.Out, stop.Token);
+            }
         }
-        else result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,
-            stop.Token, progress);
+        finally
+        {
+            if (session.Completion.IsCompletedSuccessfully)
+                progress.Terminated((await session.Completion).Reason);
+        }
     }
     progress.Mark(result == 0 ? CliStage.Finished : CliStage.ObservationTimeout);
     return result;

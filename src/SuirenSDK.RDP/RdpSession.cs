@@ -120,11 +120,11 @@ public sealed partial class RdpSession : IAsyncDisposable
         }
         catch (Exception error)
         {
-            Abort();
+            Abort(error);
             if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
             throw;
         }
-        finally { readGate.Release(); }
+        finally { readGate.Release(); ReleaseReceivedData(); }
     }
 
     private void DecodeBitmap(PacketReader body)
@@ -259,7 +259,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         catch (InactiveSessionException) { throw; }
         catch (Exception error)
         {
-            Abort();
+            Abort(error);
             if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
             throw;
         }
@@ -271,10 +271,11 @@ public sealed partial class RdpSession : IAsyncDisposable
         if (Volatile.Read(ref closed) != 0) throw new ObjectDisposedException(nameof(RdpSession));
     }
 
-    private void Abort()
+    private void Abort(Exception error)
     {
-        Interlocked.Exchange(ref closed, 1);
+        BeginClose(RdpTermination.From(error));
         clipboard.Clear();
+        ReleaseReceivedData();
         share.Mcs.Stream.Dispose();
     }
 
@@ -285,7 +286,7 @@ public sealed partial class RdpSession : IAsyncDisposable
 
     private async Task CloseAsync()
     {
-        if (Interlocked.Exchange(ref closed, 1) != 0) return;
+        if (!BeginClose(new(RdpDisconnectReason.LocalClose, null))) return;
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         try
         {
@@ -297,6 +298,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         finally
         {
             clipboard.Clear();
+            ReleaseReceivedData();
             await share.Mcs.Stream.DisposeAsync().ConfigureAwait(false);
         }
     }

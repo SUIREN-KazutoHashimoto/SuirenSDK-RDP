@@ -33,7 +33,7 @@ public enum RdpStage
     TcpConnecting, NlaSelected, TlsEstablished, CredSspStarted, ServerBindingVerified,
     McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived,
     FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
-    KerberosSelected, NtlmSelected, OtherSspiPackage
+    KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying
 }
 
 public static partial class RdpClient
@@ -89,9 +89,8 @@ public static partial class RdpClient
             cancellationToken.ThrowIfCancellationRequested();
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
             deadline.CancelAfter(options.ConnectTimeout);
-            progress?.Report(RdpStage.TcpConnecting);
-            socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            await socket.ConnectAsync(host, port, deadline.Token).ConfigureAwait(false);
+            socket = await ConnectTcpAsync(options.TcpRetryCount, progress,
+                (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token).ConfigureAwait(false);
             var address = ((IPEndPoint)socket.LocalEndPoint!).Address;
             transport = new NetworkStream(socket, ownsSocket: true);
             socket = null;
@@ -115,6 +114,36 @@ public static partial class RdpClient
         {
             if (transport is not null) await transport.DisposeAsync().ConfigureAwait(false);
             socket?.Dispose();
+        }
+    }
+
+    // This loop ends before X.224, TLS or SSPI. A failed handshake can never repeat a credential attempt.
+    internal static async Task<Socket> ConnectTcpAsync(int retries, IProgress<RdpStage>? progress,
+        Func<Socket, CancellationToken, ValueTask> connect, CancellationToken token)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            progress?.Report(RdpStage.TcpConnecting);
+            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await connect(socket, token).ConfigureAwait(false);
+                return socket;
+            }
+            catch (SocketException ex) when (attempt < retries && ex.SocketErrorCode is
+                SocketError.TimedOut or SocketError.ConnectionRefused or SocketError.ConnectionReset or
+                SocketError.NetworkUnreachable or SocketError.HostUnreachable or SocketError.NetworkDown)
+            {
+                socket.Dispose();
+                progress?.Report(RdpStage.TcpRetrying);
+                await Task.Delay(250 << attempt, token).ConfigureAwait(false);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
         }
     }
 

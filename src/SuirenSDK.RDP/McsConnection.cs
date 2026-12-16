@@ -183,7 +183,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
     {
         var pdu = new PacketReader(frame);
         int opcode = pdu.Byte();
-        if (opcode == 0x21) throw new EndOfStreamException("MCS provider disconnected.");
+        if (opcode == 0x21) throw new ProviderDisconnectException();
         if (opcode != 0x68) throw new InvalidDataException("Expected MCS Send Data Indication.");
         pdu.Big16(); // server initiator
         id = pdu.Big16();
