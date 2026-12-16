@@ -25,7 +25,8 @@ public sealed class RdpSession : IAsyncDisposable
     private readonly ActiveShare share;
     private readonly ShareReader reader;
     private readonly IProgress<RdpStage>? progress;
-    private bool receivedData, receivedBitmap;
+    private bool receivedData, receivedBitmap, receivedFastPath;
+    private PacketReader? fastUpdates;
     private readonly HashSet<int> pressedKeys = [];
     private readonly Queue<RdpEvent> pending = new();
     private readonly SemaphoreSlim readGate = new(1), writeGate = new(1);
@@ -50,24 +51,38 @@ public sealed class RdpSession : IAsyncDisposable
             ThrowIfClosed();
             while (pending.Count == 0)
             {
-                var (type, body) = share.ReadData(await reader.NextAsync(token).ConfigureAwait(false));
+                // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
+                if (fastUpdates is { Remaining: > 0 })
+                {
+                    if (FastPathOutput.ReadUpdate(fastUpdates) is { } bitmap) DecodeBitmap(bitmap);
+                    continue;
+                }
+                fastUpdates = null;
+                var (fastPath, payload) = await reader.NextOutputAsync(token).ConfigureAwait(false);
                 if (!receivedData)
                 {
                     receivedData = true;
                     progress?.Report(RdpStage.FirstSessionData);
                 }
+                if (fastPath)
+                {
+                    if (!receivedFastPath)
+                    {
+                        receivedFastPath = true;
+                        progress?.Report(RdpStage.FirstFastPathPdu);
+                    }
+                    fastUpdates = new PacketReader(payload);
+                    continue;
+                }
+
+                var (type, body) = share.ReadData(payload);
                 switch (type)
                 {
                     case 2:
                         int update = body.U16();
                         if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
                         if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
-                        if (!receivedBitmap)
-                        {
-                            receivedBitmap = true;
-                            progress?.Report(RdpStage.FirstBitmapPdu);
-                        }
-                        foreach (var bitmap in BitmapUpdate.Decode(body, Info)) pending.Enqueue(bitmap);
+                        DecodeBitmap(body);
                         break;
                     case 38:
                         if (ReadLogon(body)) pending.Enqueue(new RdpLogonNotification());
@@ -88,6 +103,16 @@ public sealed class RdpSession : IAsyncDisposable
             throw;
         }
         finally { readGate.Release(); }
+    }
+
+    private void DecodeBitmap(PacketReader body)
+    {
+        if (!receivedBitmap)
+        {
+            receivedBitmap = true;
+            progress?.Report(RdpStage.FirstBitmapPdu);
+        }
+        foreach (var bitmap in BitmapUpdate.Decode(body, Info)) pending.Enqueue(bitmap);
     }
 
     // Identity fields are validated as bounded UTF-16 strings and immediately discarded.

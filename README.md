@@ -6,9 +6,9 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 
 X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
 
-固定単一画面の slow-path RGB565 ビットマップ（非圧縮／Interleaved RLE）を、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタンです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
+固定単一画面の fast-path／slow-path で受け取った RGB565 ビットマップ（非圧縮／Interleaved RLE）を、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタンです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
 
-追加ライセンス交換が必要な RDS 配置、別の色深度、再アクティブ化、描画命令、fast-path、仮想チャネルは初版の対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
+追加ライセンス交換が必要な RDS 配置、別の色深度、再アクティブ化、描画命令、fast-path 入力、分割更新（Multifragment Update）、バルク圧縮、仮想チャネルは初版の対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
 ## 実機検証用 CLI
 
@@ -49,13 +49,17 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 
 ### ウィンドウを開いても画面が表示されない場合
 
+Windows の RDP 8.0、8.1、10.0～10.5 サーバーは、画面更新に fast-path を必要とします。SDK は Confirm Active で fast-path 出力と長い資格情報への対応を同時に通知します。[Microsoft の実装注記（24、25、36）](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/cbe1ed0a-d320-4ea5-be5a-f2eb6e032853) を参照してください。キーボードとマウスは slow-path で送ります。
+
 `--view --debug` でウィンドウを開くと、サーバーが Refresh Rect をサポートする場合は全画面の再描画を要求します。5 秒以内に最初のビットマップが届かなければ一度だけ再要求します。再接続や再認証は行いません。最初の画像が描画されるまで、タイトルに「画面の受信待ち」と表示します。
 
 | ログ | 確認できた段階 |
 | --- | --- |
+| `FastPathOutputAdvertised` | fast-path 形式の画面更新を受信できることをサーバーへ通知。 |
 | `KeyboardSynchronized` | 初回のロックキー状態の同期を送信。キーの押下は送りません。 |
 | `RefreshRequested` / `RefreshUnsupported` | 再描画を要求したか、非対応のため送信を見送ったか。 |
 | `ReadStarted` / `FirstSessionData` | 受信待ちの開始と、セッション有効化後の最初のデータ受信。 |
+| `FirstFastPathPdu` | 最初の fast-path データを受信。ポインターや同期情報だけの場合もあります。 |
 | `FirstBitmapDelayed` / `RefreshRetried` | 初回画像が 5 秒待っても届かず、対応サーバーに再要求。 |
 | `FirstBitmapPdu` / `FirstBitmap` | ビットマップ更新の受信と最初の矩形の復号完了。 |
 | `FirstPaint` / `PaintSkipped` | Windows の描画処理が走査線を転送できたかどうか。 |
@@ -88,6 +92,6 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false
 ```
 
-Windows ではテストコマンドの末尾に `-- --viewer-smoke` を付けると、合成データだけを使ったウィンドウ試験も実行します。最初の再描画要求に応答せず、再要求で試験画像を返し、Windows の初回描画成功後に自動終了します。
+Windows ではテストコマンドの末尾に `-- --viewer-smoke` を付けると、合成データだけを使ったウィンドウ試験も実行します。最初の再描画要求に応答せず、再要求で fast-path 形式の RLE 圧縮した試験画像を返し、Windows の初回描画成功後に自動終了します。
 
 合成ストリームとループバックを使い、TLS の拒否、CredSSP の順序、MCS/GCC の割り当て、有効化、ログオン通知、RGB565 と RLE の復号、入力 PDU、切断を検証します。Windows SSPI による実認証、表示ウィンドウの動作、接続先での入力結果と WTSClientName の照合は実機試験の対象です。

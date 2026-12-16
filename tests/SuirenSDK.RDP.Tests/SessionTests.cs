@@ -103,16 +103,97 @@ internal static class SessionTests
             "Default CLI probe observes both server events and sends no input");
         McsTests.Check(diagnostics.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
             .Select(s => s.Split(' ')[^1]).SequenceEqual(["ClientInfoSent", "LicenseAccepted", "CapabilitiesReceived",
-                "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
+                "FastPathOutputAdvertised", "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
+        // Same sequence as a Windows desktop: MCS logon notification followed by fast-path graphics.
+        byte[] start = [.. Indication(License), .. Indication(demand), .. Indication([.. sync, .. cooperate, .. grant])];
+        byte[] pixels = [1, 0, 1, 0, .. rectangle];
+        byte[] single = [0, 35, 1, 30, 0, .. pixels];
+        var mixed = new McsConnection(new ScriptedStream([.. start, .. Indication([.. font, .. plainLogon]),
+            .. single, .. Indication(graphics)]), User, Io);
+        var (mixedShare, mixedReader) = await SessionActivation.OpenAsync(mixed, options, IPAddress.Loopback, default);
+        using var trace = new StringWriter();
+        await using (var viewer = new RdpSession(mixedShare, mixedReader, new StageOutput(TextWriter.Null, trace)))
+        {
+            McsTests.Check(await viewer.ReadEventAsync() is RdpLogonNotification &&
+                await viewer.ReadEventAsync() is RdpBitmap fast && fast.Bgra32.Span.SequenceEqual(update.Bgra32.Span) &&
+                await viewer.ReadEventAsync() is RdpBitmap slow && slow.Bgra32.Span.SequenceEqual(update.Bgra32.Span),
+                "Fast-path bitmap between coalesced logon and slow-path repaint");
+            McsTests.Check(trace.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Split(' ')[^1]).SequenceEqual(["FirstSessionData", "FirstFastPathPdu", "FirstBitmapPdu"]),
+                "Fast-path and bitmap milestones are distinct and fire once");
+        }
+
+        // A 15-bit length, several updates, and an early PDU before Font Map.
+        byte[] batch = RdpWire.Build(w =>
+        {
+            w.Write(new byte[] { 3, 0, 0, 8, 4, 0, 1, 0, 2, 0, 6, 0, 0 });
+            for (int i = 0; i < 9; i++)
+            {
+                w.Write(new byte[] { 0x81, 0 }); w.U16(pixels.Length); w.Write(pixels);
+            }
+        });
+        int length = batch.Length + 3;
+        var early = new McsConnection(new ScriptedStream([.. start, 0, (byte)(0x80 | (length >> 8)), (byte)length, .. batch,
+            .. Indication([.. font, .. plainLogon])]), User, Io);
+        var (earlyShare, earlyReader) = await SessionActivation.OpenAsync(early, options, IPAddress.Loopback, default);
+        await using (var viewer = new RdpSession(earlyShare, earlyReader))
+        {
+            for (int i = 0; i < 9; i++)
+                if (await viewer.ReadEventAsync() is not RdpBitmap { X: 3, Y: 4 }) throw new Exception("Lost rectangle.");
+            McsTests.Check(await viewer.ReadEventAsync() is RdpLogonNotification,
+                "Fast-path long frame preserves early batched updates, skips pointer and sync, then drains MCS");
+        }
+        var excess = new McsConnection(new ScriptedStream([.. start, .. Enumerable.Repeat(single, 33).SelectMany(b => b),
+            .. Indication(font)]), User, Io);
+        try { await SessionActivation.OpenAsync(excess, options, IPAddress.Loopback, default); throw new Exception("No early frame limit."); }
+        catch (InvalidDataException) { McsTests.Check(true, "Fast-path frames awaiting Font Map are bounded"); }
+        try { await RdpWire.ReadAsync(new ScriptedStream(single), default); throw new Exception("Early graphics accepted."); }
+        catch (InvalidDataException) { McsTests.Check(true, "No fast-path frame accepted during MCS setup"); }
+        await FastPathTestsAsync(share, single);
         CompressionTests();
+    }
+
+    private static readonly byte[] FastTile = Convert.FromHexString(
+        "008021011B000100010000000000C700C700C800C800100001040500F3409C00F8");
+
+    private static async Task FastPathTestsAsync(ActiveShare share, byte[] single)
+    {
+        var mcs = new McsConnection(new ScriptedStream(FastTile), User, Io);
+        await using (var viewer = new RdpSession(share with { Mcs = mcs }, new(mcs)))
+        {
+            var tile = (RdpBitmap)await viewer.ReadEventAsync();
+            McsTests.Check(tile is { Width: 200, Height: 200 } &&
+                tile.Bgra32.Span[^4..].SequenceEqual(new byte[] { 0, 0, 255, 255 }),
+                "Fast-path RLE with two-byte length encoding of a small frame");
+        }
+
+        async Task Reject(byte[] frame, RdpError expected)
+        {
+            var wire = new McsConnection(new ScriptedStream(frame), User, Io);
+            await using var viewer = new RdpSession(share with { Mcs = wire }, new(wire));
+            try { await viewer.ReadEventAsync(); throw new Exception("Unexpected frame accepted."); }
+            catch (RdpException e) when (e.Error == expected) { }
+        }
+        await Reject([0, 4], RdpError.InvalidMessage);
+        await Reject([0, 0x80, 5], RdpError.InvalidMessage);
+        await Reject([0, 0x80], RdpError.Disconnected);
+        await Reject(single[..^1], RdpError.Disconnected);
+        await Reject([0, 5, 1, 8, 0], RdpError.InvalidMessage);
+        await Reject([0, 7, 1, 2, 0, 3, 0], RdpError.InvalidMessage);
+        await Reject([0x80, 5, 3, 0, 0], RdpError.InvalidMessage);
+        await Reject([0, 5, 0x41, 0, 0], RdpError.InvalidMessage);
+        McsTests.Check(true, "Fast-path invalid lengths, truncation, type and security flags fail closed");
+        await Reject([0, 6, 0x81, 0x20, 0, 0], RdpError.Unsupported);
+        await Reject([0, 5, 0x21, 0, 0], RdpError.Unsupported);
+        await Reject([0, 5, 4, 0, 0], RdpError.Unsupported);
+        McsTests.Check(true, "Fast-path rejects unnegotiated bulk compression, fragmentation and surface commands");
     }
 
     // Optional Windows-only test. No network, real desktop data, or credentials.
     internal static async Task ViewerSmokeAsync()
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        byte[] tile = Convert.FromHexString("00000000C700C700C800C800100001040500F3409C00F8");
-        var stream = new DelayedScreen(Indication(Data(2, [1, 0, 1, 0, .. tile])));
+        var stream = new DelayedScreen(FastTile);
         var mcs = new McsConnection(stream, User, Io);
         var info = new RdpSessionInfo(200, 200, 16) { SupportsRefreshRect = true };
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -128,8 +209,9 @@ internal static class SessionTests
         var log = output.ToString();
         Console.Write(log);
         McsTests.Check(stream.Refreshes == 2 && log.Contains("FirstBitmapDelayed") &&
-            log.Contains("RefreshRetried") && log.Contains("FirstBitmapPdu") && log.Contains("FirstPaint") &&
-            !log.Contains("LogonNotification"), "Windows viewer repaints after one retry without implying logon");
+            log.Contains("RefreshRetried") && log.Contains("FirstFastPathPdu") && log.Contains("FirstBitmapPdu") &&
+            log.Contains("FirstPaint") && !log.Contains("LogonNotification"),
+            "Windows viewer paints a fast-path bitmap after one retry without implying logon");
     }
 
     private sealed class PaintObserver(CancellationTokenSource stop) : StringWriter
@@ -173,7 +255,17 @@ internal static class SessionTests
         p.End();
         int count = caps.U16(); caps.U16();
         var types = new List<int>();
-        for (int i = 0; i < count; i++) { types.Add(caps.U16()); caps.Take(caps.U16() - 4); }
+        for (int i = 0; i < count; i++)
+        {
+            int type = caps.U16();
+            types.Add(type);
+            var cap = new PacketReader(caps.Take(caps.U16() - 4));
+            if (type == 1)
+            {
+                cap.Take(10);
+                McsTests.Check(cap.U16() == 0x0405, "Confirm Active advertises fast-path output and long credentials");
+            }
+        }
         caps.End();
         McsTests.Check(types.SequenceEqual(new[] { 1, 2, 3, 4, 8, 13, 15, 16, 17, 20, 12 }), "Confirm Active capability lengths and count");
     }

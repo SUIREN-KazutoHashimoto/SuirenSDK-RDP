@@ -67,10 +67,33 @@ internal static class RdpWire
         return stream.WriteAsync(frame, token);
     }
 
-    internal static async ValueTask<byte[]> ReadAsync(Stream stream, CancellationToken token)
+    internal static async ValueTask<byte[]> ReadAsync(Stream stream, CancellationToken token) =>
+        (await ReadFrameAsync(stream, token, allowFastPath: false).ConfigureAwait(false)).Payload;
+
+    internal static async ValueTask<(bool FastPath, byte[] Payload)> ReadFrameAsync(
+        Stream stream, CancellationToken token, bool allowFastPath)
     {
         byte[] header = new byte[7];
         await stream.ReadExactlyAsync(header.AsMemory(0, 2), token).ConfigureAwait(false);
+        // MS-RDPBCGR 2.2.9.1.2.1. Fast-path output bypasses X.224 and MCS.
+        // Until Confirm Active, 0x30 can instead start the final CredSSP response.
+        if (allowFastPath && (header[0] & 3) == 0)
+        {
+            if ((header[0] & 0xc0) != 0)
+                throw new InvalidDataException("Unexpected fast-path security flags inside TLS.");
+            int length = header[1], headerSize = 2;
+            if ((length & 0x80) != 0)
+            {
+                await stream.ReadExactlyAsync(header.AsMemory(2, 1), token).ConfigureAwait(false);
+                length = ((length & 0x7f) << 8) | header[2];
+                headerSize++;
+            }
+            // The 15-bit length includes the header and at least one TS_FP_UPDATE.
+            if (length < headerSize + 3) throw new InvalidDataException("Invalid fast-path frame length.");
+            byte[] updates = new byte[length - headerSize];
+            await stream.ReadExactlyAsync(updates, token).ConfigureAwait(false);
+            return (true, updates);
+        }
         if (header[0] == 0x30)
         {
             byte[] frame = await CredSspFrame.ReadBodyAsync(stream, header[..2], token).ConfigureAwait(false);
@@ -87,6 +110,6 @@ internal static class RdpWire
             throw new InvalidDataException("Invalid X.224 data frame.");
         byte[] payload = new byte[size - 7];
         await stream.ReadExactlyAsync(payload, token).ConfigureAwait(false);
-        return payload;
+        return (false, payload);
     }
 }

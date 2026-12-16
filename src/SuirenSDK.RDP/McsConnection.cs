@@ -144,9 +144,12 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             w.Write((byte)0x70); w.PerLength(data.Length); w.Write(data);
         }), token);
 
-    internal async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken token)
+    internal async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken token) =>
+        ParseIndication(await RdpWire.ReadAsync(Stream, token).ConfigureAwait(false));
+
+    internal ReadOnlyMemory<byte> ParseIndication(ReadOnlyMemory<byte> frame)
     {
-        var pdu = new PacketReader(await RdpWire.ReadAsync(Stream, token).ConfigureAwait(false));
+        var pdu = new PacketReader(frame);
         int opcode = pdu.Byte();
         if (opcode == 0x21) throw new EndOfStreamException("MCS provider disconnected.");
         if (opcode != 0x68) throw new InvalidDataException("Expected MCS Send Data Indication.");

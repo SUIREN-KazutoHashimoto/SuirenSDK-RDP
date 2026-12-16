@@ -40,9 +40,42 @@ internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, Rdp
 internal sealed class ShareReader(McsConnection mcs)
 {
     private ReadOnlyMemory<byte> pending;
-    internal async ValueTask<ReadOnlyMemory<byte>> NextAsync(CancellationToken token)
+    private readonly Queue<ReadOnlyMemory<byte>> earlyUpdates = new();
+
+    internal async ValueTask<ReadOnlyMemory<byte>> ReadDemandAsync(CancellationToken token)
     {
-        if (pending.IsEmpty) pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);
+        pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);
+        return TakeShare();
+    }
+
+    internal async ValueTask<ReadOnlyMemory<byte>> NextActivationAsync(CancellationToken token)
+    {
+        // Do not expose graphics until the complete server activation sequence is validated.
+        while (true)
+        {
+            var (fastPath, payload) = await ReadOneAsync(token).ConfigureAwait(false);
+            if (!fastPath) return payload;
+            if (earlyUpdates.Count >= 32) throw new InvalidDataException("Too many updates during activation.");
+            earlyUpdates.Enqueue(payload); // 32 frames of less than 32 KiB each
+        }
+    }
+
+    internal ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload)> NextOutputAsync(CancellationToken token) =>
+        earlyUpdates.TryDequeue(out var early) ? ValueTask.FromResult((true, early)) : ReadOneAsync(token);
+
+    private async ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload)> ReadOneAsync(CancellationToken token)
+    {
+        if (pending.IsEmpty)
+        {
+            var (fastPath, frame) = await RdpWire.ReadFrameAsync(mcs.Stream, token, allowFastPath: true).ConfigureAwait(false);
+            if (fastPath) return (true, frame);
+            pending = mcs.ParseIndication(frame);
+        }
+        return (false, TakeShare());
+    }
+
+    private ReadOnlyMemory<byte> TakeShare()
+    {
         var r = new PacketReader(pending);
         int length = r.U16();
         if (length < 6 || length > pending.Length) throw new InvalidDataException("Invalid share boundary.");
@@ -62,9 +95,10 @@ internal static class SessionActivation
         RequireValidLicense(await mcs.ReceiveAsync(token).ConfigureAwait(false));
         progress?.Report(RdpStage.LicenseAccepted);
         var reader = new ShareReader(mcs);
-        var share = DemandActive(mcs, await reader.NextAsync(token).ConfigureAwait(false));
+        var share = DemandActive(mcs, await reader.ReadDemandAsync(token).ConfigureAwait(false));
         progress?.Report(RdpStage.CapabilitiesReceived);
         await mcs.SendAsync(ConfirmActive(share, options), token).ConfigureAwait(false);
+        progress?.Report(RdpStage.FastPathOutputAdvertised);
         await share.SendDataAsync(31, RdpWire.Build(w => { w.U16(1); w.U16(share.ServerId); }), token).ConfigureAwait(false);
         await share.SendDataAsync(20, [4, 0, 0, 0, 0, 0, 0, 0], token).ConfigureAwait(false); // cooperate
         await share.SendDataAsync(20, [1, 0, 0, 0, 0, 0, 0, 0], token).ConfigureAwait(false); // request control
@@ -72,7 +106,7 @@ internal static class SessionActivation
 
         for (int stage = 0; stage < 4; stage++)
         {
-            var (type, body) = share.ReadData(await reader.NextAsync(token).ConfigureAwait(false));
+            var (type, body) = share.ReadData(await reader.NextActivationAsync(token).ConfigureAwait(false));
             switch (stage)
             {
                 case 0 when type == 31:
@@ -182,9 +216,11 @@ internal static class SessionActivation
         byte[] caps = RdpWire.Build(w =>
         {
             w.U16(11); w.U16(0);
-            w.U16(1); w.U16(24); // General: slow path, no bulk compression or fast-path output.
+            w.U16(1); w.U16(24); // General: no bulk compression.
             w.U16(1); w.U16(3); w.U16(0x200); w.U16(0); w.U16(0);
-            w.U16(0x0404); w.Write(new byte[8]); // long logon notices and headerless bitmap compression
+            // MS-RDPBCGR Appendix A <24>, <25>, <36>: Windows requires both fast-path output
+            // and long credentials. Also accept bitmap compression without a compression header.
+            w.U16(0x0001 | 0x0004 | 0x0400); w.Write(new byte[8]);
             w.U16(2); w.U16(28); w.U16(16); w.U16(1); w.U16(1); w.U16(1);
             w.U16(share.Info.Width); w.U16(share.Info.Height); w.U16(0); w.U16(0);
             w.U16(1); w.U16(0); w.U16(1); w.U16(0);
