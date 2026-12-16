@@ -2,14 +2,15 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 2.0.0 の対応範囲
+## 2.1.0 の対応範囲
 
-1.x の公開 API を維持しています。リリース候補の実機試験で、標準 TLS 検証、NLA での Kerberos 選択、Windows デスクトップ、キーボードとマウス、指定したクライアント名の反映を確認しました。実機での 24 時間接続は未確認です。
+固定サイズのデスクトップで RDP 8 の描画チャネルを選択できるようになりました。既定の表示方式は従来どおりです。新しい方式の実機互換性は未確認です。
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| RDP 8 描画（試験機能） | `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.RemoteFx` または `RdpGraphicsMode.Progressive` を指定します。既定は `Classic` です。サーバーがチャネルを開いた場合は `RdpGraphicsPipelineReady` で合意を通知し、フレーム終端で更新領域を `RdpBitmap` として渡します。サーバーが開かなかった場合も従来の更新を引き続き受信できます。固定サイズ専用で、H.264、NSCodec と描画チャネル単独のリサイズには未対応です。 |
 | GUI での表示 | `PresentAsync` は受信したイベントと更新領域を指定の UI コンテキストへ順番に渡します。コールバックを待つ間は次の受信に進みません。接続を閉じると待ち行列に残る描画は取り消され、実行中の処理が終わってからバッファが解放されます。イベントごとに必要な領域だけを `CopyRegionTo` でアプリのバッファへコピーできます。`RdpViewport` は縦横比を維持して表示するアプリのポインター座標変換に使えます。 |
 | 複数接続 | `RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。 |
 | 音声 | `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。 |
@@ -147,4 +148,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.0.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.1.0)

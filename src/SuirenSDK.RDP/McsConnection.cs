@@ -57,7 +57,9 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             int depth = options.BitsPerPixel;
             w.U16(depth == 16 ? 0xca03 : 0xca04); w.U16(1); w.Write(0u);
             w.U16(Math.Min(depth, 24)); w.U16(depth switch { 16 => 2, 24 => 3, _ => 11 });
-            w.U16((depth == 32 ? 2 : 0) | (options.EnableDisplayControl ? 0x40 : 0)); w.Write(new byte[64]); w.Write((byte)0); w.Write((byte)0); w.Write(2u);
+            w.U16((depth == 32 ? 2 : 0) | (options.EnableDisplayControl ? 0x40 : 0) |
+                (options.EnableGraphicsPipeline ? 0x100 : 0));
+            w.Write(new byte[64]); w.Write((byte)0); w.Write((byte)0); w.Write(2u);
             w.U16(0xc002); w.U16(12); w.Write(0u); w.Write(0u); // External TLS security.
             var names = options.ChannelNames;
             w.U16(0xc003); w.U16(8 + 12 * names.Length); w.Write((uint)names.Length);

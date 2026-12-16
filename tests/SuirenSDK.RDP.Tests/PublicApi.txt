@@ -149,6 +149,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 get_TcpRetryCount() []
   Int32 get_Width() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
+  SuirenSDK.RDP.RdpGraphicsMode GraphicsMode init
+  SuirenSDK.RDP.RdpGraphicsMode get_GraphicsMode() []
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnRevocationUnavailable init
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnRevocationUnavailable() []
   System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnSelfSignedCertificate init
@@ -173,6 +175,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_EnableDisplayControl(Boolean) [value]
   Void set_EnableDrawingOrders(Boolean) [value]
   Void set_EnableMultifragmentUpdates(Boolean) [value]
+  Void set_GraphicsMode(SuirenSDK.RDP.RdpGraphicsMode) [value]
   Void set_Height(Int32) [value]
   Void set_KeyboardLayout(UInt32) [value]
   Void set_OnRevocationUnavailable(System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
@@ -453,6 +456,42 @@ sealed SuirenSDK.RDP.RdpException : System.IO.IOException
   SuirenSDK.RDP.RdpError get_Error() []
   System.Nullable`1[System.UInt32] ServerErrorInfo
   System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+sealed SuirenSDK.RDP.RdpGraphicsMode : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Classic = 0
+  Progressive = 2
+  RemoteFx = 1
+sealed SuirenSDK.RDP.RdpGraphicsPipelineClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsPipelineClosed]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpGraphicsPipelineClosed) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsPipelineClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsPipelineClosed, SuirenSDK.RDP.RdpGraphicsPipelineClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsPipelineClosed, SuirenSDK.RDP.RdpGraphicsPipelineClosed) [left, right]
+sealed SuirenSDK.RDP.RdpGraphicsPipelineReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsPipelineReady]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpGraphicsPipelineReady) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsPipelineReady <Clone>$() []
+  System.String ToString() []
+  UInt32 Version init
+  UInt32 get_Version() []
+  Void .ctor(UInt32) [Version]
+  Void Deconstruct(UInt32 ByRef) [Version]
+  Void set_Version(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsPipelineReady, SuirenSDK.RDP.RdpGraphicsPipelineReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsPipelineReady, SuirenSDK.RDP.RdpGraphicsPipelineReady) [left, right]
 sealed SuirenSDK.RDP.RdpGraphicsStatistics : System.ValueType
   implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsStatistics]
   Boolean Equals(SuirenSDK.RDP.RdpGraphicsStatistics) [other]

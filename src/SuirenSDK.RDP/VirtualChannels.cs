@@ -36,6 +36,7 @@ public sealed partial class RdpSession
 {
     private readonly Dictionary<int, ChannelAssembly> assemblies = new();
     private readonly DisplayControl display;
+    private readonly GraphicsChannel? graphicsChannel;
 
     private async ValueTask HandleChannelAsync(int id, ReadOnlyMemory<byte> fragment, CancellationToken token)
     {
@@ -51,6 +52,12 @@ public sealed partial class RdpSession
             ThrowIfClosed();
             if (share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) && id == dvc)
             {
+                if (graphicsChannel is not null && display.Negotiated &&
+                    graphicsChannel.Route(data, display.Channel, inputAudio?.Channel, Info, pending, EmitRectangles) is { } graphicsReplies)
+                {
+                    foreach (var reply in graphicsReplies) await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
+                    return;
+                }
                 if (inputAudio is not null && display.Negotiated && inputAudio.Route(data, display.Channel, pending) is { } messages)
                 {
                     foreach (var message in messages) await WriteChannelAsync(id, message, token).ConfigureAwait(false);

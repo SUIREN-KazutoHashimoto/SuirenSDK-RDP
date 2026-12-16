@@ -70,6 +70,7 @@ await AudioTests.RunAsync();
 await ManagerTests.RunAsync();
 await PresenterTests.RunAsync();
 await NetworkConditionTests.RunAsync();
+await GraphicsChannelTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
 var duration = args switch

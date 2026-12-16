@@ -47,6 +47,7 @@ public sealed partial class RdpSession : IAsyncDisposable
             options with { OnRevocationUnavailable = null, OnSelfSignedCertificate = null };
         clipboard = new(this.options);
         display = new(this.options.EnableDisplayControl);
+        if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);
         if (this.options.EnableAudioInput) inputAudio = new();
         if (this.options.EnableAudioOutput) outputAudio = new();
         this.host = host;

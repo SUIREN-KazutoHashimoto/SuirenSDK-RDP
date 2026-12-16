@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "previousVersion": "2.0.0-rc.1",
-  "baseCommit": "ab91a0d037fe73c5d9e30df57b7ed2e3ba7cc7120c11ab013e56ddaa5669daf8",
-  "notes": "## SuirenSDK.RDP 2.0.0\n\n.NET 10 の Windows 向け RDP クライアント SDK です。1.x の公開 API を維持し、複数接続の管理、部分描画と座標変換、JIS 入力、画面配置の変更を GUI から利用できます。クリップボードと PCM 音声の転送は明示的に有効にした場合だけ使用します。\n\n### 1.x からの移行\n\n* nuget.org から `dotnet add package SuirenSDK.RDP --version 2.0.0` で取得できます。\n* Windows 配布工程で 1.8.0 の利用例を再コンパイルせずに新しい SDK で実行します。\n* CLI の `--strict-tls` は証明書の例外承認を無効にします。`--observe-minutes` と `--debug` を併用すると、毎分、通信量や管理ヒープの推定値を出力します。\n\n### 確認範囲\n\n2.0.0-rc.1 の実機試験で、FQDN を指定した標準 TLS 検証、NLA の Kerberos 選択、ログオン後のデスクトップ、キーボードとマウス、接続先での ClientName の一致を確認しました。正式版は RC と同じ SDK 実装を使用しています。24 時間接続、複数画面、各種転送機能の実機互換性は未確認です。"
+  "version": "2.1.0",
+  "previousVersion": "2.0.0",
+  "baseCommit": "878c501d729b10e8f828efed8c3a58cb3760546084a31cb38de8209d405792fe",
+  "notes": "## SuirenSDK.RDP 2.1.0\n\n* RDP 8 の描画チャネルを試験機能として追加しました。既定の Classic では従来の画面更新方式を使います。\n* セッションごとに RemoteFX または Progressive を選択できます。面の作成とコピー、キャッシュ、分割受信、圧縮の展開、フレーム終端での更新と確認応答を処理します。アプリには既存の RdpBitmap で届きます。\n* Windows CLI の固定サイズのビューアーで --view --gfx または --view --gfx-progressive と --debug を指定できます。GraphicsPipelineReady はチャネルの合意を示します。実際の表示も併せて確認してください。\n\nこの描画機能は合成データと公開仕様の例で検証しました。実機との互換性は未確認です。H.264、ClearCodec 内の NSCodec、描画チャネル単独の動的なサイズ変更には対応しません。未対応形式を受け取った場合は接続を終了します。再接続には明示的な利用者の操作が必要です。"
 }

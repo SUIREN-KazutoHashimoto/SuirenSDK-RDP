@@ -73,6 +73,7 @@ public sealed partial class RdpSession
             fastUpdates = null;
             pointers = null;
             assemblies.Clear();
+            graphicsChannel?.Clear();
             reader.Clear();
         }
         finally { readGate.Release(); }

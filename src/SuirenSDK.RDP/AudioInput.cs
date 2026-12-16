@@ -10,6 +10,7 @@ public sealed record RdpAudioInputClosed : RdpEvent;
 internal sealed class AudioInput
 {
     private uint? channel;
+    internal uint? Channel => channel;
     private bool negotiated;
     private RdpPcmFormat[]? formats;
     private RdpAudioInputReady? active;

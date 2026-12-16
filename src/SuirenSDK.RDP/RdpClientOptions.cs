@@ -2,6 +2,8 @@ using System.Text;
 
 namespace SuirenSDK.RDP;
 
+public enum RdpGraphicsMode { Classic, RemoteFx, Progressive }
+
 public sealed record RdpClientOptions
 {
     public int Width { get; init; } = 1024;
@@ -21,12 +23,16 @@ public sealed record RdpClientOptions
     /// <summary>Allow application-supplied PCM on AUDIO_INPUT. Never opens a microphone.</summary>
     public bool EnableAudioInput { get; init; }
 
+    /// <summary>Opt in to RDP 8 graphics with a 32 bpp request. The default uses classic updates.</summary>
+    public RdpGraphicsMode GraphicsMode { get; init; }
+    internal bool EnableGraphicsPipeline => GraphicsMode != RdpGraphicsMode.Classic;
+
     internal string[] ChannelNames
     {
         get
         {
             var channels = new List<string>();
-            if (EnableDisplayControl || EnableAudioInput) channels.Add("drdynvc");
+            if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline) channels.Add("drdynvc");
             if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
             if (EnableAudioOutput) channels.Add("rdpsnd");
             return channels.ToArray();
@@ -73,6 +79,9 @@ public sealed record RdpClientOptions
         if (!MonitorLayout.Fits(Width, Height))
             throw new ArgumentOutOfRangeException(nameof(Width), "Unsupported desktop dimensions.");
         if (BitsPerPixel is not (16 or 24 or 32)) throw new ArgumentOutOfRangeException(nameof(BitsPerPixel));
+        if (!Enum.IsDefined(GraphicsMode)) throw new ArgumentOutOfRangeException(nameof(GraphicsMode));
+        if (EnableGraphicsPipeline && BitsPerPixel != 32)
+            throw new ArgumentException("Graphics pipeline requires a 32 bpp request.", nameof(BitsPerPixel));
         if (KeyboardLayout == 0) throw new ArgumentOutOfRangeException(nameof(KeyboardLayout));
         if (TcpRetryCount is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(TcpRetryCount));
         if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5))

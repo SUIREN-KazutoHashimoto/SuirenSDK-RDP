@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 2.0.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.0.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 2.1.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.1.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.0.0 の検証範囲
+## 2.1.0 の検証範囲
 
-1.x の公開 API を維持しています。リリース候補の実機試験で、標準 TLS 検証、NLA での Kerberos 選択、Windows デスクトップ、キーボードとマウス、指定したクライアント名の反映を確認しました。実機での 24 時間接続は未確認です。
+固定サイズのデスクトップで RDP 8 の描画チャネルを選択できるようになりました。既定の表示方式は従来どおりです。新しい方式の実機互換性は未確認です。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,12 +13,13 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.0.0 で実機未検証の項目 | 複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 2.1.0 で実機未検証の項目 | RDP 8 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| RDP 8 描画（試験機能） | `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.RemoteFx` または `RdpGraphicsMode.Progressive` を指定します。既定は `Classic` です。サーバーがチャネルを開いた場合は `RdpGraphicsPipelineReady` で合意を通知し、フレーム終端で更新領域を `RdpBitmap` として渡します。サーバーが開かなかった場合も従来の更新を引き続き受信できます。固定サイズ専用で、H.264、NSCodec と描画チャネル単独のリサイズには未対応です。 |
 | GUI での表示 | `PresentAsync` は受信したイベントと更新領域を指定の UI コンテキストへ順番に渡します。コールバックを待つ間は次の受信に進みません。接続を閉じると待ち行列に残る描画は取り消され、実行中の処理が終わってからバッファが解放されます。イベントごとに必要な領域だけを `CopyRegionTo` でアプリのバッファへコピーできます。`RdpViewport` は縦横比を維持して表示するアプリのポインター座標変換に使えます。 |
 | 複数接続 | `RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。 |
 | 音声 | `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。 |
@@ -35,6 +36,22 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 ## GUI との統合
 
 別リポジトリの GUI では [UI スレッドでの描画例](src/SuirenSDK.RDP/README.md) を参照してください。入力座標の変換には描画と同じ表示領域を使います。
+
+## RDP 8 の描画を試す
+
+Windows x64 の CLI で、下のどちらかを実行してください。接続先は検証を許可された端末の FQDN に置き換えます。2 つのオプションは同時に指定できません。
+
+```powershell
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --view --gfx --debug
+.\SuirenSDK.RDP.Cli.exe --host server.example.com --strict-tls --view --gfx-progressive --debug
+```
+
+`GraphicsPipelineReady` はサーバーが RDP 8 の能力を選択したことを示します。画面の初回表示、更新中のスクロールと文字の読みやすさを確認してください。既存の描画方式に戻すにはウィンドウを閉じ、上記の描画オプションを外して手動で再接続します。
+
+* `RemoteFx` は THINCLIENT を、`Progressive` は SMALL_CACHE を要求します。どちらもセッション内の画像キャッシュは 16 MiB が上限です。描画面は合計 33,177,600 画素、圧縮メッセージと展開結果はそれぞれ 16 MiB、Progressive は 4,096 タイルまでです。大きな画面ではメモリ使用量が数百 MiB になる場合があります。
+* ZGFX、非圧縮、可逆の平面形式、ClearCodec の一部、Alpha、RemoteFX、Progressive の更新を処理します。確認応答はフレーム内容を SDK の出力用にコピーした時点で返します。GUI の描画完了や OS のログオン成功は別に確認してください。
+* チャネルが開かれなければ従来の更新を受けられます。交渉後に未対応形式が届いた場合、古い画面を使い続けないようセッションを閉じます。
+* [MS-RDPEGFX](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpegfx/) と [MS-RDPRFX](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdprfx/) を参照しました。開発時の照合では MS-RDPRFX 第 4.2.4 節の 64 × 64 タイルで RGB 各成分の絶対誤差は最大 1 でした。実機の動画性能や画質を保証する値ではありません。
 
 ## 描画の計測
 
@@ -57,7 +74,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.0.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.1.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -79,7 +96,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.0.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.1.0]" />
 </ItemGroup>
 ```
 
@@ -120,6 +137,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--layout HEX` | キーボードレイアウトの 16 進表記。日本語の `00000411` を指定すると JIS キーボードを通知します。ビューアーでは変換・無変換などをスキャンコードで送り、接続先の IME を使います。 |
 | `--view --local-ime` | Windows のローカル IME が確定した文字列を Unicode 入力で送ります。既定は無効。サーバー未対応の場合は中止します。 |
 | `--view` での Ctrl+Alt+End | 接続先に Ctrl+Alt+Delete を送信します。Alt+F4 はビューアーを閉じます。 |
+| `--gfx` / `--gfx-progressive` | 32 bpp で RDP 8 描画を要求します。固定サイズの `--view` でどちらか一方を使えます。 |
 | `--graphics-extensions` | 分割更新と対応する描画命令を要求します。 |
 | `--tcp-retries N` | 認証前の TCP 接続に対する追加試行数。0〜3、既定 0。 |
 | `--observe-minutes N` | ログオン通知と最初の画像を確認後、1〜4320 分の連続観測を行います。 |
@@ -242,7 +260,7 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 
 管理下の Windows 環境で利用者が検証しました。短いホスト名では名前の不一致で TLS 検証が停止し、FQDN では例外承認なしで成功しました。CLI で厳格な TLS 検証を指定し、Windows SSPI で Kerberos が選択され、サーバー公開鍵の検証が完了しました。ログオン後のデスクトップ表示、キーボードとマウスの操作、接続先で環境変数 CLIENTNAME と指定値の一致を確認しました。WTS API の直接照会と 24 時間の連続接続は未確認です。
 
-正式版ではこの RC と同じ SDK 実装を使用し、CLI の長時間観測用ログと配布物の試験を追加しました。
+2.0.0 正式版ではこの RC と同じ SDK 実装を使用し、CLI の長時間観測用ログと配布物の試験を追加しました。
 
 ### 初期ビルドの実機試験
 

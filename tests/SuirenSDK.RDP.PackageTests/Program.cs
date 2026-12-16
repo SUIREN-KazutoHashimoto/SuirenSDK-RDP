@@ -8,6 +8,9 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+if (new RdpClientOptions().GraphicsMode != RdpGraphicsMode.Classic ||
+    new RdpClientOptions { BitsPerPixel = 32, GraphicsMode = RdpGraphicsMode.Progressive }.GraphicsMode != RdpGraphicsMode.Progressive)
+    throw new Exception("Unexpected graphics default.");
 await using var group = new RdpSessionManager();
 if (group.Snapshot().Count != 0) throw new Exception("Unexpected sessions.");
 Func<RdpSession, Task> presenter = session => session.PresentAsync((frame, _) => ValueTask.FromResult(!frame.DirtyRegion.IsEmpty));
