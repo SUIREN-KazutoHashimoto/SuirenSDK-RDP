@@ -6,8 +6,8 @@ using SuirenSDK.RDP;
 internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
 {
     private const string ClassName = "SuirenSdkRdpVerification";
-    private readonly int width = session.Info.Width, height = session.Info.Height;
-    private readonly byte[] pixels = new byte[session.Info.Width * session.Info.Height * 4];
+    private int width = session.Info.Width, height = session.Info.Height;
+    private byte[] pixels = new byte[session.Info.Width * session.Info.Height * 4];
     private readonly HashSet<(byte Code, bool Extended)> keys = [];
     private readonly HashSet<RdpPointerAction> buttons = [];
     private int pointerX, pointerY;
@@ -78,6 +78,31 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                             first = false;
                         }
                     }
+                    else if (next is RdpSessionDeactivated)
+                    {
+                        first = true; painted = false;
+                        keys.Clear(); buttons.Clear();
+                        if (GetCapture() == window) ReleaseCapture();
+                        ApplyPointer(new RdpSystemPointer(false));
+                        Array.Clear(pixels);
+                        var area = new Rect { Right = width, Bottom = height };
+                        InvalidateRect(window, ref area, false);
+                        SetWindowTextW(window, "SuirenSDK.RDP — セッション再開待ち");
+                    }
+                    else if (next is RdpSessionReactivated resumed)
+                    {
+                        width = resumed.Info.Width;
+                        height = resumed.Info.Height;
+                        pixels = new byte[width * height * 4];
+                        bounds = new Rect { Right = width, Bottom = height };
+                        if (!AdjustWindowRect(ref bounds, style, false) ||
+                            !SetWindowPos(window, 0, 0, 0, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0x16))
+                            throw new InvalidOperationException("Could not resize the window.");
+                        started = Environment.TickCount64;
+                        delayed = false;
+                        SynchronizeKeyboard();
+                        if (resumed.Info.SupportsRefreshRect) Send(session.RequestRefreshAsync);
+                    }
                     else if (next is RdpSystemPointer or RdpPointerShape)
                     {
                         ApplyPointer((RdpPointerUpdate)next);
@@ -89,7 +114,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                     }
                 }
                 else MsgWaitForMultipleObjects(0, 0, false, 16, 0x04ff);
-                if (first && !delayed && Environment.TickCount64 - started >= 5000)
+                if (session.IsActive && first && !delayed && Environment.TickCount64 - started >= 5000)
                 {
                     delayed = true;
                     progress.Mark(CliStage.FirstBitmapDelayed);
@@ -130,7 +155,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
         {
             if (finished) return DefWindowProcW(hwnd, message, key, coordinates);
             // Never forward blind clicks or typing into a session with no visible image.
-            if (!painted && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20a or 0x20e))
+            if ((!painted || !session.IsActive) && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20a or 0x20e))
                 return DefWindowProcW(hwnd, message, key, coordinates);
             switch (message)
             {
@@ -141,6 +166,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                 case 0x0f:
                     Paint(hwnd); return 0;
                 case 0x08: // WM_KILLFOCUS: never leave pressed input behind on a focus change.
+                    if (!session.IsActive) { keys.Clear(); buttons.Clear(); return 0; }
                     foreach (var k in keys) Send(t => session.SendKeyAsync(k.Code, false, k.Extended, t));
                     keys.Clear();
                     foreach (var up in buttons) Send(t => session.SendPointerAsync(pointerX, pointerY, up, t));
@@ -221,7 +247,8 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
-        send(timeout.Token).AsTask().GetAwaiter().GetResult();
+        try { send(timeout.Token).AsTask().GetAwaiter().GetResult(); }
+        catch (InvalidOperationException) when (!session.IsActive) { }
     }
 
     private void ApplyPointer(RdpPointerUpdate update)
@@ -266,6 +293,8 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
 
     [StructLayout(LayoutKind.Sequential)] private struct Point { internal int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct IconInfo { internal int IsIcon, HotX, HotY; internal nint Mask, Color; }
+    [DllImport("user32")] private static extern nint GetCapture();
+    [DllImport("user32")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
     [DllImport("user32")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32")] private static extern nint WindowFromPoint(Point point);
     [DllImport("user32")] private static extern bool ScreenToClient(nint hwnd, ref Point point);

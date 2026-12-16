@@ -28,13 +28,17 @@ internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, Rdp
         var p = new PacketReader(pdu);
         if (p.U16() != pdu.Length) throw new InvalidDataException("Invalid share PDU length.");
         int kind = p.U16();
-        if (kind == 0x16) throw new RdpUnsupportedException("Session reactivation is unsupported.");
         if (kind != 0x17 || p.U16() != ServerId || p.U32() != Id)
             throw new InvalidDataException("Unexpected share or data PDU.");
         p.Take(2); p.U16(); // padding, stream priority, advisory uncompressed length
         int type = p.Byte();
         if (p.Byte() != 0 || p.U16() != 0) throw new RdpUnsupportedException("Bulk compression was not negotiated.");
-        if (type == 47 && p.U32() != 0) throw new EndOfStreamException("Server reported a session error.");
+        if (type == 47)
+        {
+            uint code = p.U32();
+            p.End();
+            if (code != 0) throw new RdpException(code);
+        }
         return (type, p);
     }
 }
@@ -98,7 +102,15 @@ internal static class SessionActivation
         RequireValidLicense(await mcs.ReceiveAsync(token).ConfigureAwait(false));
         progress?.Report(RdpStage.LicenseAccepted);
         var reader = new ShareReader(mcs);
-        var share = DemandActive(mcs, options, await reader.ReadDemandAsync(token).ConfigureAwait(false));
+        var demand = await reader.ReadDemandAsync(token).ConfigureAwait(false);
+        return (await ActivateAsync(mcs, reader, options, demand, token, progress).ConfigureAwait(false), reader);
+    }
+
+    // Both an initial activation and a server-initiated reactivation must reach Font Map.
+    internal static async Task<ActiveShare> ActivateAsync(McsConnection mcs, ShareReader reader,
+        RdpClientOptions options, ReadOnlyMemory<byte> demand, CancellationToken token, IProgress<RdpStage>? progress)
+    {
+        var share = DemandActive(mcs, options, demand);
         progress?.Report(RdpStage.CapabilitiesReceived);
         await mcs.SendAsync(ConfirmActive(share, options), token).ConfigureAwait(false);
         progress?.Report(RdpStage.FastPathOutputAdvertised);
@@ -129,7 +141,7 @@ internal static class SessionActivation
             }
             body.End();
         }
-        return (share, reader);
+        return share;
     }
 
     private static byte[] ClientInfo(RdpClientOptions options, IPAddress address) => RdpWire.Build(w =>

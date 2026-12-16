@@ -10,6 +10,10 @@ public enum RdpError { Configuration, Connection, Timeout, TlsValidation, Authen
 public sealed class RdpException : IOException
 {
     public RdpError Error { get; }
+    /// <summary>Present only for a received Set Error Info PDU. No peer-controlled text is included.</summary>
+    public uint? ServerErrorInfo { get; }
+    internal RdpException(uint code) : this(RdpError.Disconnected, $"Server error info 0x{code:X8}.")
+        => ServerErrorInfo = code;
     internal RdpException(RdpError error, string? detail = null)
         : base(detail is null ? $"RDP operation failed ({error})." : $"RDP operation failed ({error}). {detail}")
         => Error = error;
@@ -116,6 +120,7 @@ public static partial class RdpClient
 
     internal static RdpError? Classify(Exception error) => error switch
     {
+        RdpException => null, // Already classified. Preserve the numeric server status.
         ArgumentException => RdpError.Configuration,
         RdpTlsException => RdpError.TlsValidation,
         AuthenticationException => RdpError.Authentication,

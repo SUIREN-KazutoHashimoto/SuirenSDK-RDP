@@ -30,6 +30,8 @@ static async Task DisplayAsync(string host, NetworkCredential credential,
 - ログオン通知は `RdpLogonNotification` で確認します。キーボードとマウスの入力にはセッションの `SendKeyAsync` と `SendPointerAsync` を使用します。
 - `KeyboardLayout = 0x0411` で JIS を選択します。リモート IME には `SendKeyAsync` を使います。ローカル IME で確定済みの文字列は `session.Info.SupportsUnicodeInput` を確認し `SendTextAsync` で送れます（1 回 1〜64 UTF-16 コード単位）。同じ操作を二重送信しないでください。未確定の変換状態や候補は転送しません。
 - `SendPauseAsync()` は Pause キーの押下と解放をまとめて送ります。`SendWheelAsync(x, y, delta)` の 1 ノッチは 120 で、正数は上方向です。横方向は `SupportsHorizontalWheel` が真のときに `horizontal: true` を指定します（正数は右）。
+- `RdpSessionDeactivated` では入力を止めて画面を消し、読み取りを続けます。`RdpSessionReactivated.Info` のサイズで描画領域を作り直します。古い入力の再送は行いません。
+- `RdpException.ServerErrorInfo` はサーバー通知がある場合だけ切断コードを返します。`IsClosed` の後に `await session.ReconnectAsync(credential, options)` で同じ接続先へ新しい TLS・NLA 接続を開始できます。資格情報や証明書の承認は引き継ぎません。以前の Windows セッションへの復帰は保証されません。
 - 読み取りのキャンセルはセッションを終了します。アプリ側でキャンセルと `RdpException` を処理してください。
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。

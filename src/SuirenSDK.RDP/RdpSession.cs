@@ -11,7 +11,7 @@ public static partial class RdpClient
         {
             var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, progress).ConfigureAwait(false);
             progress?.Report(RdpStage.SessionActive);
-            return new RdpSession(share, reader, progress);
+            return new RdpSession(share, reader, progress, options, host, port);
         }, cancellationToken);
 }
 
@@ -22,12 +22,12 @@ public enum RdpPointerAction { Move, LeftDown, LeftUp, RightDown, RightUp, Middl
 
 public sealed partial class RdpSession : IAsyncDisposable
 {
-    private readonly ActiveShare share;
+    private volatile ActiveShare share;
     private readonly ShareReader reader;
     private readonly IProgress<RdpStage>? progress;
     private bool receivedData, receivedBitmap, receivedFastPath;
     private PacketReader? fastUpdates;
-    private readonly PointerUpdates? pointers;
+    private PointerUpdates? pointers;
     private readonly HashSet<int> pressedKeys = [];
     private readonly Queue<RdpEvent> pending = new();
     private readonly SemaphoreSlim readGate = new(1), writeGate = new(1);
@@ -36,8 +36,15 @@ public sealed partial class RdpSession : IAsyncDisposable
     private int closed;
     public RdpSessionInfo Info => share.Info;
 
-    internal RdpSession(ActiveShare share, ShareReader reader, IProgress<RdpStage>? progress = null)
+    internal RdpSession(ActiveShare share, ShareReader reader, IProgress<RdpStage>? progress = null,
+        RdpClientOptions? options = null, string? host = null, int port = 3389)
     {
+        // Never retain credential or certificate decision callbacks in a live session.
+        this.options = options is null ? new RdpClientOptions { BitsPerPixel = share.Info.BitsPerPixel,
+            ReceivePointerUpdates = share.Info.ReceivePointerUpdates } :
+            options with { OnRevocationUnavailable = null, OnSelfSignedCertificate = null };
+        this.host = host;
+        this.port = port;
         this.share = share;
         if (share.Info.ReceivePointerUpdates) pointers = new();
         this.reader = reader;
@@ -60,6 +67,8 @@ public sealed partial class RdpSession : IAsyncDisposable
                     continue;
                 }
                 fastUpdates = null;
+                if (deactivated)
+                    return await ReactivateAsync(token).ConfigureAwait(false);
                 var (fastPath, payload) = await reader.NextOutputAsync(token).ConfigureAwait(false);
                 if (!receivedData)
                 {
@@ -77,6 +86,8 @@ public sealed partial class RdpSession : IAsyncDisposable
                     continue;
                 }
 
+                if (payload.Span[2] == 0x16 && payload.Span[3] == 0)
+                    return await DeactivateAsync(payload, token).ConfigureAwait(false);
                 var (type, body) = share.ReadData(payload);
                 switch (type)
                 {
@@ -228,12 +239,17 @@ public sealed partial class RdpSession : IAsyncDisposable
 
     private async ValueTask WriteDataAsync(byte type, Func<byte[]> encode, CancellationToken token)
     {
+        var expected = share;
+        if (deactivated) throw new InvalidOperationException("Session is inactive.");
         await writeGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             ThrowIfClosed();
+            if (deactivated || !ReferenceEquals(share, expected))
+                throw new InactiveSessionException();
             await share.SendDataAsync(type, encode(), token).ConfigureAwait(false);
         }
+        catch (InactiveSessionException) { throw; }
         catch (Exception error)
         {
             Abort();

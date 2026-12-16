@@ -7,7 +7,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 0.3.0-alpha.1
+dotnet add package SuirenSDK.RDP --version 0.4.0-alpha.1
 ```
 
 GitHub Packages を使用する場合の参照先は `https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json` です。既存の NuGet.Config の `packageSources` に次の要素を追加します。
@@ -22,7 +22,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[0.3.0-alpha.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.4.0-alpha.1]" />
 </ItemGroup>
 ```
 
@@ -34,7 +34,7 @@ X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI 
 
 固定単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
 
-追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、再アクティブ化、描画命令、fast-path 入力、分割更新（Multifragment Update）、バルク圧縮、仮想チャネルは初版の対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
+追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、描画命令、fast-path 入力、分割更新（Multifragment Update）、バルク圧縮、仮想チャネルは初版の対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
 ビューアーは最大 32 × 32 のカラー・カーソルと既定／非表示の切り替えに対応します。SDK で受信するには `ReceivePointerUpdates = true` を指定します。サーバーの座標通知でローカルのマウス位置を移動することはありません。
 
@@ -70,6 +70,10 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 SDK では接続前に `RdpClientOptions.ClientName` を指定します。RDP の Client Core Data に UTF-16LE で送信します。指定名は終端を除いて UTF-16 で 15 コード単位以内です。空白だけの名前、NUL を含む名前、不正な UTF-16、長すぎる名前は拒否します。`--check-tls` では指定できません。
 
 接続先のセッションで新しく開いた PowerShell の `$env:CLIENTNAME` を指定名と比較できます。Windows のセッション情報を直接照合する場合は [WTSQuerySessionInformationW](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw) の `WTSClientName` を使います。クライアントの自己申告値なので、端末の認証やアクセス制御には使用しないでください。
+
+## セッションの中断と再開
+
+サーバーが同一接続内で再アクティブ化を要求した場合、ビューアーは以前の画面と入力状態を消去し、再開後の最初の描画まで入力を停止します。通信が切れた場合は終了します。サーバーが切断コードを通知すると `Server error info` に数値が表示されます。再接続は明示的に実行してください。
 
 ## 接続の診断
 

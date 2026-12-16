@@ -36,6 +36,43 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        byte[] off = Control(6, [0, 0, 0, 0, 0, 0]);
+        byte[] resumedDemand = (byte[])demand.Clone();
+        resumedDemand[resumedDemand.AsSpan().IndexOf(bitmap) + 12] = 0x40;
+        var resumeStream = new ScriptedStream([.. Indication([.. off, .. resumedDemand, .. sync, .. cooperate,
+            .. grant, .. font, .. graphics, .. Data(47, [3, 0, 0, 0])])]);
+        var resumedWire = new McsConnection(resumeStream, User, Io);
+        await using (var re = new RdpSession(share with { Mcs = resumedWire }, new(resumedWire)))
+        {
+            await re.SendKeyAsync(0x1e, true);
+            McsTests.Check(await re.ReadEventAsync() is RdpSessionDeactivated && !re.IsActive && !re.IsClosed,
+                "Deactivate All pauses the desktop without closing TLS");
+            try { await re.SendKeyAsync(0x1e, true); throw new Exception("Inactive input."); }
+            catch (InvalidOperationException) { McsTests.Check(resumeStream.Sent.Count == 1, "No input while inactive"); }
+            McsTests.Check(await re.ReadEventAsync() is RdpSessionReactivated { Info.Width: 832 } &&
+                re.IsActive && resumeStream.Sent.Count == 6 && await re.ReadEventAsync() is RdpBitmap,
+                "Resume with Confirm Active, no repeat Client Info, and new desktop bounds");
+            await re.SendKeyAsync(0x1e, true);
+            McsTests.Check(resumeStream.Sent[^1].AsSpan()[^6..].SequenceEqual(Convert.FromHexString("00001E000000")),
+                "Pressed key state cleared at reactivation");
+            try { await re.ReadEventAsync(); throw new Exception("Unexpected session continuation."); }
+            catch (RdpException e) when (e.Error == RdpError.Disconnected && e.ServerErrorInfo == 3)
+            { McsTests.Check(re.IsClosed && !re.IsActive, "Disconnect preserves numeric server error"); }
+        }
+        var loss = new McsConnection(new ScriptedStream(Indication(off)), User, Io);
+        await using (var re = new RdpSession(share with { Mcs = loss }, new(loss), host: "example.invalid"))
+        {
+            var cancelled = new CancellationToken(canceled: true);
+            var placeholder = new NetworkCredential("synthetic", "");
+            try { await re.ReconnectAsync(placeholder, options, cancellationToken: cancelled); throw new Exception("Duplicate connection."); }
+            catch (InvalidOperationException) { McsTests.Check(true, "Reconnect rejects an open session"); }
+            await re.ReadEventAsync();
+            try { await re.ReadEventAsync(); throw new Exception("Truncated activation accepted."); }
+            catch (RdpException e) when (e.Error == RdpError.Disconnected)
+            { McsTests.Check(re.IsClosed && e.ServerErrorInfo is null, "Transport loss during activation has no server status"); }
+            try { await re.ReconnectAsync(placeholder, options, cancellationToken: cancelled); throw new Exception("Retry started."); }
+            catch (OperationCanceledException) { McsTests.Check(true, "Cancelled reconnect exits before TCP"); }
+        }
         try { await session.SendWheelAsync(0, 0, 120, true); throw new Exception("Unexpected horizontal wheel."); }
         catch (RdpException e) when (e.Error == RdpError.Unsupported) { }
         try { await session.SendTextAsync("A"); throw new Exception("Unexpected Unicode."); }
