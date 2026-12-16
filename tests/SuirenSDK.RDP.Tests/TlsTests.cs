@@ -9,82 +9,183 @@ using SuirenSDK.RDP;
 internal static class TlsTests
 {
     private static readonly byte[] HybridConfirm = Convert.FromHexString("030000130ED000001234000200080002000000");
+    private enum Scenario { TlsOnly, CheckCertificate, RejectCertificate, Silent }
 
     public static async Task RunAsync()
     {
-        await RunCase("TLS-only rejected before TLS or credentials", 1, runTlsServer: false);
-        await RunCase("Untrusted loopback certificate rejected", 2, runTlsServer: true);
-        await RunCase("Silent loopback peer times out", 2, runTlsServer: false, silent: true);
+        await RunCase(Scenario.TlsOnly);
+        Console.WriteLine("PASS TLS-only rejected before TLS or credentials");
+
+        // Prepare the disposable fixture outside the client's handshake deadline.
+        using var certificate = CreateServerCertificate();
+        await RunCase(Scenario.CheckCertificate, certificate);
+        await RunCase(Scenario.RejectCertificate, certificate);
+        Console.WriteLine("PASS Untrusted loopback certificate rejected");
+
+        await RunCase(Scenario.Silent);
+        Console.WriteLine("PASS Silent loopback peer times out");
     }
 
-    private static async Task RunCase(string name, byte protocol, bool runTlsServer, bool silent = false)
+    private static X509Certificate2 CreateServerCertificate()
     {
-        using var testDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddDnsName("localhost");
+        request.CertificateExtensions.Add(san.Build());
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(
+            X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+            new OidCollection { new("1.3.6.1.5.5.7.3.1") }, false)); // TLS server authentication
+
+        var now = DateTimeOffset.UtcNow;
+        using var generated = request.CreateSelfSigned(now.AddMinutes(-5), now.AddHours(1));
+        // Schannel needs a key container it can reopen. UserKeySet without PersistKeySet
+        // lets .NET remove the temporary key when this certificate is disposed.
+        byte[] pfx = generated.Export(X509ContentType.Pkcs12);
+        try
+        {
+            return X509CertificateLoader.LoadPkcs12(pfx, null, OperatingSystem.IsWindows()
+                ? X509KeyStorageFlags.UserKeySet : X509KeyStorageFlags.EphemeralKeySet);
+        }
+        finally { CryptographicOperations.ZeroMemory(pfx); }
+    }
+
+    private static async Task RunCase(Scenario scenario, X509Certificate2? certificate = null)
+    {
+        using var testDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var token = testDeadline.Token;
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start(1);
-        var pending = listener.AcceptTcpClientAsync(token);
         using var client = new TcpClient(AddressFamily.InterNetwork);
         await client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port, token);
-        using var peer = await pending;
-        var peerTask = Serve(peer.GetStream(), protocol, runTlsServer, silent, token);
+        using var peer = await listener.AcceptTcpClientAsync(token);
 
-        try
+        Task server = Serve(peer, scenario, certificate, token);
+        Task check = CheckClient(client, scenario, certificate, token);
+        try { await Task.WhenAll(server, check); }
+        catch
         {
-            await using var unexpected = await TlsTransport.EstablishAsync(client.GetStream(), "localhost",
-                silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token);
-            throw new Exception("An unauthorized or incomplete handshake succeeded.");
-        }
-        catch (RdpNegotiationException) when (protocol == 1) { }
-        catch (AuthenticationException) when (runTlsServer) { }
-        catch (TimeoutException) when (silent) { }
+            // A remote TLS alert or close is normal only when the client independently
+            // observed the expected rejection. Preserve both stacks on every failure.
+            if (check.IsCompletedSuccessfully && server.Exception?.InnerException is PeerTlsException) return;
+            var failures = new List<Exception>();
+            if (!server.IsCompletedSuccessfully) failures.Add(Failure("server", server));
+            if (!check.IsCompletedSuccessfully) failures.Add(Failure("client", check));
+            throw new AggregateException($"Loopback {scenario} failed.", failures);
 
-        await peerTask;
-        Console.WriteLine("PASS " + name);
+            Exception Failure(string side, Task task) => new InvalidOperationException(
+                $"Loopback {side} ({scenario}).", task.Exception?.InnerException ?? new OperationCanceledException(token));
+        }
     }
 
-    private static async Task Serve(NetworkStream peer, byte protocol, bool runTlsServer, bool silent,
+    private static async Task CheckClient(TcpClient client, Scenario scenario, X509Certificate2? certificate,
         CancellationToken token)
     {
-        byte[] request = new byte[19];
-        await peer.ReadExactlyAsync(request, token);
-        if (!request.SequenceEqual(SecurityNegotiation.CreateRequest()))
-            throw new Exception("Unexpected request on loopback.");
-        if (!silent)
+        using (client)
         {
-            byte[] confirm = HybridConfirm.ToArray();
-            confirm[15] = protocol;
-            await peer.WriteAsync(confirm, token);
+            var stream = client.GetStream();
+            if (scenario == Scenario.CheckCertificate)
+            {
+                // An independent, always-rejecting probe verifies the server actually presents
+                // the intended localhost leaf and the system chain reports an untrusted root.
+                await stream.WriteAsync(SecurityNegotiation.CreateRequest(), token);
+                await SecurityNegotiation.ReadConfirmAsync(stream, token);
+                bool untrustedFixture = false;
+                using var probe = new SslStream(stream, leaveInnerStreamOpen: true, (_, presented, chain, errors) =>
+                {
+                    untrustedFixture = presented is not null && presented.Equals(certificate) &&
+                        errors == SslPolicyErrors.RemoteCertificateChainErrors && chain is not null &&
+                        chain.ChainStatus.Any(s => s.Status.HasFlag(X509ChainStatusFlags.UntrustedRoot));
+                    return false;
+                });
+                try
+                {
+                    await probe.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+                    {
+                        TargetHost = "localhost", AllowTlsResume = false,
+                        EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                        CertificateRevocationCheckMode = X509RevocationMode.Online
+                    }, token);
+                }
+                catch (AuthenticationException) when (untrustedFixture) { return; }
+                throw new InvalidOperationException("Expected rejection of the presented, untrusted localhost certificate.");
+            }
+
+            try
+            {
+                await using var unexpected = await TlsTransport.EstablishAsync(stream, "localhost",
+                    scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token);
+            }
+            catch (RdpNegotiationException) when (scenario == Scenario.TlsOnly) { return; }
+            catch (RdpTlsException) when (scenario == Scenario.RejectCertificate) { return; }
+            catch (TimeoutException) when (scenario == Scenario.Silent) { return; }
+            throw new InvalidOperationException("An unauthorized or incomplete handshake succeeded.");
         }
-        if (!runTlsServer)
+    }
+
+    private sealed class PeerTlsException(Exception cause) : Exception("Loopback TLS peer alert or close.", cause);
+
+    // A Schannel credential or protocol setup error can also be an AuthenticationException.
+    // Only a failure after the server sent TLS data and read the client's response can
+    // represent a peer rejection. Track I/O direction only, never TLS payloads.
+    private sealed class TlsPeerStream(Socket socket) : NetworkStream(socket, ownsSocket: false)
+    {
+        private bool sentReply;
+        internal bool ReadAfterReply { get; private set; }
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken token = default)
         {
-            byte[] probe = new byte[1];
-            if (await peer.ReadAsync(probe, token) != 0)
-                throw new Exception("Unexpected bytes after rejected security negotiation.");
-            return;
+            await base.WriteAsync(buffer, token);
+            if (!buffer.IsEmpty) sentReply = true;
         }
 
-        using var rsa = RSA.Create(2048);
-        var requestCert = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256,
-            RSASignaturePadding.Pkcs1);
-        var san = new SubjectAlternativeNameBuilder();
-        san.AddDnsName("localhost");
-        requestCert.CertificateExtensions.Add(san.Build());
-        using var certificate = requestCert.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5),
-            DateTimeOffset.UtcNow.AddMinutes(5));
-        await using var ssl = new SslStream(peer, leaveInnerStreamOpen: true);
-        try
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
         {
-            await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
-            {
-                ServerCertificate = certificate,
-                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
-            }, token);
-            byte[] probe = new byte[1];
-            if (await ssl.ReadAsync(probe, token) != 0)
-                throw new Exception("Unexpected application data after untrusted certificate.");
+            bool afterReply = sentReply && !buffer.IsEmpty;
+            try { return await base.ReadAsync(buffer, token); }
+            finally { if (afterReply && !token.IsCancellationRequested) ReadAfterReply = true; }
         }
-        catch (AuthenticationException) { /* Peer rejects the certificate. */ }
-        catch (IOException) { /* Peer may close after rejecting the certificate. */ }
+    }
+
+    private static async Task Serve(TcpClient peer, Scenario scenario, X509Certificate2? certificate, CancellationToken token)
+    {
+        // Close the socket as soon as the server exits, including local Schannel errors.
+        using (peer)
+        {
+            var stream = peer.GetStream();
+            byte[] request = new byte[19];
+            await stream.ReadExactlyAsync(request, token);
+            if (!request.SequenceEqual(SecurityNegotiation.CreateRequest()))
+                throw new InvalidOperationException("Unexpected request on loopback.");
+            if (scenario != Scenario.Silent)
+            {
+                byte[] confirm = HybridConfirm.ToArray();
+                if (scenario == Scenario.TlsOnly) confirm[15] = 1;
+                await stream.WriteAsync(confirm, token);
+            }
+            if (certificate is null)
+            {
+                if (await stream.ReadAsync(new byte[1], token) != 0)
+                    throw new InvalidOperationException("Unexpected bytes after rejected security negotiation.");
+                return;
+            }
+
+            using var tlsWire = new TlsPeerStream(peer.Client);
+            using var ssl = new SslStream(tlsWire, leaveInnerStreamOpen: true);
+            try
+            {
+                await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                {
+                    ServerCertificate = certificate, AllowTlsResume = false,
+                    EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+                }, token);
+                if (await ssl.ReadAsync(new byte[1], token) != 0)
+                    throw new InvalidOperationException("Unexpected application data after untrusted certificate.");
+            }
+            catch (Exception e) when (tlsWire.ReadAfterReply && e is (AuthenticationException or IOException))
+            { throw new PeerTlsException(e); }
+        }
     }
 }
