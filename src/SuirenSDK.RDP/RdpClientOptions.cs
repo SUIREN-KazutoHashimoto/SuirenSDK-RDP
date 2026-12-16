@@ -12,6 +12,8 @@ public sealed record RdpClientOptions
     public int BitsPerPixel { get; init; } = 16;
     /// <summary>Request the optional display control channel. A ready event is required before resizing.</summary>
     public bool EnableDisplayControl { get; init; }
+    /// <summary>Allow a TLS-protected reliable UDP side channel for dynamic channels to the same endpoint.</summary>
+    public bool EnableReliableUdp { get; init; }
     /// <summary>Opt in to text offers and requests. This never accesses the OS clipboard.</summary>
     public bool EnableClipboardText { get; init; }
     public bool EnableClipboardImages { get; init; }
@@ -32,7 +34,7 @@ public sealed record RdpClientOptions
         get
         {
             var channels = new List<string>();
-            if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline) channels.Add("drdynvc");
+            if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp) channels.Add("drdynvc");
             if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
             if (EnableAudioOutput) channels.Add("rdpsnd");
             return channels.ToArray();

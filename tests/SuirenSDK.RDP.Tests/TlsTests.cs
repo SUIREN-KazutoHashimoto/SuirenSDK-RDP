@@ -169,7 +169,7 @@ internal static class TlsTests
         }
     }
 
-    private static X509Certificate2 CreateServerCertificate()
+    internal static X509Certificate2 CreateServerCertificate()
     {
         using var rsa = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

@@ -33,7 +33,8 @@ public enum RdpStage
     TcpConnecting, NlaSelected, TlsEstablished, CredSspStarted, ServerBindingVerified,
     McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived,
     FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
-    KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying
+    KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying,
+    ReliableUdpConnecting, ReliableUdpReady, ReliableUdpUnavailable, FirstReliableUdpData
 }
 
 public static partial class RdpClient
@@ -69,6 +70,7 @@ public static partial class RdpClient
     {
         var channels = await OpenAsync(host, credential, options, port, progress, (mcs, _, _) => Task.FromResult(mcs),
             cancellationToken).ConfigureAwait(false);
+        channels.Tunnel?.Dispose();
         await channels.Stream.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -78,6 +80,7 @@ public static partial class RdpClient
     {
         Stream? transport = null;
         Socket? socket = null;
+        ReliableTunnel? tunnel = null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
@@ -92,17 +95,31 @@ public static partial class RdpClient
             socket = await ConnectTcpAsync(options.TcpRetryCount, progress,
                 (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token).ConfigureAwait(false);
             var address = ((IPEndPoint)socket.LocalEndPoint!).Address;
+            var peer = (IPEndPoint)socket.RemoteEndPoint!;
+            byte flags = 0;
             transport = new NetworkStream(socket, ownsSocket: true);
             socket = null;
             progress?.Report(RdpStage.TcpConnected);
-            var secured = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress)
+            var secured = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress, value => flags = value)
                 .ConfigureAwait(false);
             transport = secured.Stream;
             progress?.Report(RdpStage.CredentialsDelegated);
-            var mcs = await McsConnection.OpenAsync(transport, options, deadline.Token, progress).ConfigureAwait(false);
-            mcs = mcs with { Security = secured.Security };
+            // Extended client data blocks require EXTENDED_CLIENT_DATA_SUPPORTED.
+            var offered = options.EnableReliableUdp && (flags & 1) == 0 ? options with { EnableReliableUdp = false } : options;
+            var mcs = await McsConnection.OpenAsync(transport, offered, deadline.Token, progress).ConfigureAwait(false);
+            if (options.EnableReliableUdp)
+            {
+                if (mcs.MessageChannel != 0 && (mcs.Transports & 1) != 0)
+                {
+                    byte[] primary = secured.Stream.RemoteCertificate!.GetRawCertData();
+                    tunnel = ReliableTunnel.ForPeer(peer, host, primary, progress);
+                }
+                else progress?.Report(RdpStage.ReliableUdpUnavailable);
+            }
+            mcs = mcs with { Security = secured.Security, Tunnel = tunnel };
             progress?.Report(RdpStage.ChannelsJoined);
             var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
+            tunnel = null;
             transport = null; // Ownership passes to the successful caller.
             return result;
         }
@@ -112,6 +129,7 @@ public static partial class RdpClient
         { throw new RdpException(category, SafeDetail(error)); }
         finally
         {
+            tunnel?.Dispose();
             if (transport is not null) await transport.DisposeAsync().ConfigureAwait(false);
             socket?.Dispose();
         }

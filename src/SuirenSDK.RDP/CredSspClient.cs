@@ -15,7 +15,7 @@ internal static class CredSspClient
     // Credentials are supplied explicitly by the caller, never read from a cache or logged.
     internal static async ValueTask<(SslStream Stream, RdpConnectionSecurity Security)> OpenAsync(Stream transport, string host,
         NetworkCredential credential, RdpClientOptions options, int port, CancellationToken cancellationToken = default,
-        IProgress<RdpStage>? progress = null)
+        IProgress<RdpStage>? progress = null, Action<byte>? negotiatedFlags = null)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("This CredSSP client requires Windows SSPI.");
@@ -32,7 +32,7 @@ internal static class CredSspClient
         try
         {
             tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token,
-                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate).ConfigureAwait(false);
+                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate, negotiatedFlags).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             if (tls.RemoteCertificate is not X509Certificate certificate || !tls.IsEncrypted || !tls.IsSigned)
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");

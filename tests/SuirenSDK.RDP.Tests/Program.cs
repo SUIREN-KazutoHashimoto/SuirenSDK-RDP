@@ -72,6 +72,7 @@ await PresenterTests.RunAsync();
 await NetworkConditionTests.RunAsync();
 await GraphicsChannelTests.RunAsync();
 AvcTests.Run();
+await ReliableUdpTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
 var duration = args switch

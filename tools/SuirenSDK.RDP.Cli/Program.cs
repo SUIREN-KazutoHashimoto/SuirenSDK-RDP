@@ -3,7 +3,7 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
@@ -15,7 +15,7 @@ for (int i = 0; i < args.Length; i++)
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
     if (option is "--require-kerberos-for-delegation" or "--strict-tls") continue;
-    if (option == "--fit-window") continue;
+    if (option is "--fit-window" or "--reliable-udp") continue;
     if (option == "--check-audio") continue;
     if (option == "--local-ime") continue;
     if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive" or "--gfx-avc420" or "--gfx-avc444") continue;
@@ -48,6 +48,7 @@ for (int i = 0; i < args.Length; i++)
 bool checkAudio = seen.Contains("--check-audio");
 if (checkAudio && (checkTls || mcsOnly || view || observeMinutes > 0)) return Invalid();
 bool fitWindow = seen.Contains("--fit-window");
+if (seen.Contains("--reliable-udp") && !view) return Invalid();
 bool progressive = seen.Contains("--gfx-progressive");
 bool gfx = seen.Contains("--gfx");
 bool avc420 = seen.Contains("--gfx-avc420"), avc444 = seen.Contains("--gfx-avc444");
@@ -105,6 +106,7 @@ try
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
         EnableAudioOutput = checkAudio,
+        EnableReliableUdp = seen.Contains("--reliable-udp"),
         GraphicsMode = avc444 ? RdpGraphicsMode.Avc444 : avc420 ? RdpGraphicsMode.Avc420 :
             progressive ? RdpGraphicsMode.Progressive : gfx ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Classic,
         EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),

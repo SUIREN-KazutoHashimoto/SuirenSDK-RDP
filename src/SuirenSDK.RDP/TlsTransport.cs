@@ -12,7 +12,8 @@ internal static class TlsTransport
         TimeSpan timeout, CancellationToken cancellationToken = default,
         Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? onRevocationUnavailable = null,
         int port = 3389, IProgress<RdpStage>? progress = null,
-        Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? onSelfSignedCertificate = null)
+        Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? onSelfSignedCertificate = null,
+        Action<byte>? negotiatedFlags = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
@@ -32,7 +33,8 @@ internal static class TlsTransport
             deadline.Token.ThrowIfCancellationRequested();
             await transport.WriteAsync(SecurityNegotiation.CreateRequest(), deadline.Token).ConfigureAwait(false);
             await transport.FlushAsync(deadline.Token).ConfigureAwait(false);
-            await SecurityNegotiation.ReadConfirmAsync(transport, deadline.Token).ConfigureAwait(false);
+            var selection = await SecurityNegotiation.ReadConfirmAsync(transport, deadline.Token).ConfigureAwait(false);
+            negotiatedFlags?.Invoke(selection.ServerFlags);
 
             progress?.Report(RdpStage.NlaSelected);
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions

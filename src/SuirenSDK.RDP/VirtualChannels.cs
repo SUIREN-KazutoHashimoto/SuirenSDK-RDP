@@ -40,18 +40,42 @@ public sealed partial class RdpSession
 
     private async ValueTask HandleChannelAsync(int id, ReadOnlyMemory<byte> fragment, CancellationToken token)
     {
-        if (!assemblies.TryGetValue(id, out var assembly))
+        bool side = id == -1;
+        byte[] data;
+        if (side)
         {
-            bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
-            assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : 65536);
+            if (share.Mcs.Tunnel is not { Ready: true } || !share.Mcs.Channels.TryGetValue("drdynvc", out id))
+                throw new InvalidDataException("Unexpected side channel data.");
+            data = fragment.ToArray();
         }
-        if (assembly.Append(fragment) is not { } data) return;
+        else if (id == share.Mcs.MessageChannel)
+        {
+            // Late initiation cannot switch existing channels. Decline before
+            // sending a cookie or opening another transport.
+            var tunnel = share.Mcs.Tunnel ?? throw new InvalidDataException("Unexpected transport request.");
+            var reply = await tunnel.InitiateAsync(fragment, false, false, token).ConfigureAwait(false);
+            await writeGate.WaitAsync(token).ConfigureAwait(false);
+            try { ThrowIfClosed(); await share.Mcs.SendChannelAsync(id, reply!, token).ConfigureAwait(false); }
+            finally { writeGate.Release(); }
+            return;
+        }
+        else
+        {
+            if (!assemblies.TryGetValue(id, out var assembly))
+            {
+                bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
+                assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : 65536);
+            }
+            if (assembly.Append(fragment) is not { } complete) return;
+            data = complete;
+        }
         await writeGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             ThrowIfClosed();
             if (share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) && id == dvc)
             {
+                if (share.Mcs.Tunnel is { Ready: true } tunnel) tunnel.Arrived(data, side);
                 if (graphicsChannel is not null && display.Negotiated &&
                     graphicsChannel.Route(data, display.Channel, inputAudio?.Channel, Info, pending, EmitRectangles) is { } graphicsReplies)
                 {
@@ -87,6 +111,12 @@ public sealed partial class RdpSession
     // Called only under writeGate. Fragment writes cannot interleave with disconnect or input.
     private async ValueTask WriteChannelAsync(int id, byte[] message, CancellationToken token)
     {
+        if (share.Mcs.Tunnel is { Ready: true } tunnel && share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) &&
+            dvc == id && await tunnel.TrySendAsync(message, token).ConfigureAwait(false))
+        {
+            share.Mcs.Traffic.Send(message.Length);
+            return;
+        }
         for (int i = 0; i < message.Length; i += 1600)
         {
             int count = Math.Min(1600, message.Length - i);

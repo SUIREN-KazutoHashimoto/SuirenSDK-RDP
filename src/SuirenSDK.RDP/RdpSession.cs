@@ -318,6 +318,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         BeginClose(RdpTermination.From(error));
         clipboard.Clear();
         ReleaseReceivedData();
+        share.Mcs.Tunnel?.Dispose();
         share.Mcs.Stream.Dispose();
     }
 
@@ -341,6 +342,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         {
             clipboard.Clear();
             ReleaseReceivedData();
+            share.Mcs.Tunnel?.Dispose();
             await share.Mcs.Stream.DisposeAsync().ConfigureAwait(false);
         }
     }

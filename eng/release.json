@@ -1,6 +1,6 @@
 {
-  "version": "2.2.0",
-  "previousVersion": "2.1.0",
-  "baseCommit": "e09fe3f273c4409232f47b564bfe39d98d519cdc6df694ee2116271f48f77cfd",
-  "notes": "## SuirenSDK.RDP 2.2.0\n\n* 固定サイズの 32 bpp ビューアーに試験機能の AVC420 と AVC444 v1 を追加しました。CLI は --view --gfx-avc420 または --view --gfx-avc444、SDK は RdpGraphicsMode で指定できます。既定の Classic は変わりません。\n* Windows 標準の Media Foundation で H.264 を復号します。Direct3D 11 デバイスの初期化または最初の復号で利用できなかった場合はソフトウェアで試します。デコーダーを初期化できない場合は AVC を提示しません。\n* RdpGraphicsPipelineReady.Mode でサーバーが選んだモードを確認できます。実際のコーデック使用や GPU での実行を示すものではありません。\n\n実機での動画表示と GPU 動作は未確認です。AVC444 v2、形状の異なる映像、途中のデバイス障害からの復旧には未対応です。"
+  "version": "2.3.0",
+  "previousVersion": "2.2.0",
+  "baseCommit": "1356cf3a62e587a2eeafececd4791b64a52480b5afbe1f250e89e71180e3e257",
+  "notes": "## SuirenSDK.RDP 2.3.0\n\n* 動的仮想チャネルに、TLS で保護した信頼性付き UDP 経路を試験機能として追加しました。既定は TCP のみです。SDK では EnableReliableUdp、CLI では --view --reliable-udp を指定します。\n* TCP 接続先と同一の IP アドレスとポートを使います。別の TLS ハンドシェイクで名前、証明書チェーン、失効と TCP 側の証明書との一致を確認します。UDP 側には証明書警告の例外を引き継ぎません。\n* サーバーが指定した経路をチャネル単位で維持します。追加経路を確立できなければ元の TCP 接続を維持します。確立後の経路変更には対応しません。\n\n初期接続時の RDP-UDP v1 の信頼性付きモードに限定しています。実機との相互運用と速度の改善は未確認です。"
 }

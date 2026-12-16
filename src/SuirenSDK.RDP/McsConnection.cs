@@ -7,6 +7,9 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 {
     internal RdpConnectionSecurity? Security { get; init; }
     internal IReadOnlyDictionary<string, int> Channels { get; init; } = new Dictionary<string, int>();
+    internal int MessageChannel { get; init; }
+    internal uint Transports { get; init; }
+    internal ReliableTunnel? Tunnel { get; init; }
     internal TrafficCounter Traffic { get; } = new();
     private const int UserBase = 1001;
     private enum ConnectResult { Successful = 0 }
@@ -17,7 +20,8 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         await RdpWire.WriteAsync(stream, ConnectInitial(options), token).ConfigureAwait(false);
         var names = options.ChannelNames;
         var ids = new int[names.Length];
-        int io = ParseResponse(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false), ids);
+        int io = ParseResponse(await RdpWire.ReadAsync(stream, token).ConfigureAwait(false), ids, out int messageId, out uint transports);
+        if (!options.EnableReliableUdp) { messageId = 0; transports = 0; }
         progress?.Report(RdpStage.McsConnectConfirmed);
         await RdpWire.WriteAsync(stream, [0x04, 1, 0, 1, 0], token).ConfigureAwait(false);
         await RdpWire.WriteAsync(stream, [0x28], token).ConfigureAwait(false);
@@ -26,9 +30,9 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         int encodedUser = attach.Big16();
         attach.End();
         int user = UserBase + encodedUser;
-        if (user > ushort.MaxValue || user == io || ids.Contains(user)) throw new InvalidDataException("Invalid MCS user ID.");
+        if (user > ushort.MaxValue || user == io || user == messageId || ids.Contains(user)) throw new InvalidDataException("Invalid MCS user ID.");
         progress?.Report(RdpStage.McsUserAttached);
-        foreach (int channel in new[] { user, io }.Concat(ids))
+        foreach (int channel in new[] { user, io, messageId }.Where(c => c != 0).Concat(ids))
         {
             byte[] join = RdpWire.Build(w => { w.Write((byte)0x38); w.Big16(encodedUser); w.Big16(channel); });
             await RdpWire.WriteAsync(stream, join, token).ConfigureAwait(false);
@@ -38,7 +42,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                 throw new InvalidDataException("MCS channel join did not match the requested channel.");
             confirm.End();
         }
-        return new(stream, user, io) { Channels = names.Zip(ids).ToDictionary(x => x.First, x => x.Second) };
+        return new(stream, user, io) { MessageChannel = messageId, Transports = transports, Channels = names.Zip(ids).ToDictionary(x => x.First, x => x.Second) };
     }
 
     internal static byte[] ConnectInitial(RdpClientOptions options)
@@ -67,6 +71,11 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             {
                 w.Write(Encoding.ASCII.GetBytes(channelName.PadRight(8, '\0')));
                 w.Write(channelName == "cliprdr" ? 0x80200000u : 0x80000000u); // Show protocol for cliprdr.
+            }
+            if (options.EnableReliableUdp)
+            {
+                w.U16(0xc006); w.U16(8); w.Write(0u);
+                w.U16(0xc00a); w.U16(8); w.Write(1u); // UDPFECR only
             }
         });
         byte[] conference = RdpWire.Build(w =>
@@ -98,10 +107,13 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         }
     }
 
-    internal static int ParseResponse(byte[] message) => ParseResponse(message, []);
+    internal static int ParseResponse(byte[] message) => ParseResponse(message, [], out _, out _);
 
-    private static int ParseResponse(byte[] message, int[] ids)
+    private static int ParseResponse(byte[] message, int[] ids, out int messageId, out uint transports)
     {
+        messageId = 0;
+        transports = 0;
+        bool messageSeen = false, transportsSeen = false;
         try
         {
             var reader = new AsnReader(message, AsnEncodingRules.BER);
@@ -130,6 +142,18 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                 var block = new PacketReader(blocks.Take(blocks.U16() - 4));
                 switch (type)
                 {
+                    case 0x0c04:
+                        if (messageSeen) throw new InvalidDataException("Duplicate message channel.");
+                        messageSeen = true;
+                        messageId = block.U16();
+                        block.End();
+                        break;
+                    case 0x0c08:
+                        if (transportsSeen) throw new InvalidDataException("Duplicate transport block.");
+                        transportsSeen = true;
+                        transports = block.U32();
+                        block.End();
+                        break;
                     case 0x0c01:
                         if (core || block.Remaining is not (8 or 12) || block.U32() < 0x80004 ||
                             block.U32() != 3)
@@ -157,6 +181,8 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                         break;
                 }
             }
+            if (messageId != 0 && (messageId < UserBase || channel == messageId || ids.Contains(messageId)))
+                throw new InvalidDataException("Invalid MCS message channel.");
             if (!core || !security || channel == 0) throw new InvalidDataException("Incomplete GCC server settings.");
             return channel;
         }
@@ -175,8 +201,19 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         Traffic.Send(data.Length);
     }
 
-    internal async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken token) =>
-        ParseIndication(await RdpWire.ReadAsync(Stream, token).ConfigureAwait(false));
+    internal async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken token)
+    {
+        for (int attempts = 0; attempts <= 2; attempts++)
+        {
+            var body = ParseIndication(await RdpWire.ReadAsync(Stream, token).ConfigureAwait(false), out int id);
+            if (id == IoChannel) return body;
+            if (id != MessageChannel || Tunnel is null) throw new InvalidDataException("Expected global channel.");
+            var reply = await Tunnel.InitiateAsync(body, (Transports & 1) != 0, (Transports & 0x200) != 0, token)
+                .ConfigureAwait(false);
+            if (reply is not null) await SendChannelAsync(id, reply, token).ConfigureAwait(false);
+        }
+        throw new InvalidDataException("Unexpected number of multitransport requests.");
+    }
 
     internal ReadOnlyMemory<byte> ParseIndication(ReadOnlyMemory<byte> frame)
     {
@@ -193,7 +230,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
         if (opcode != 0x68) throw new InvalidDataException("Expected MCS Send Data Indication.");
         pdu.Big16(); // server initiator
         id = pdu.Big16();
-        if ((id != IoChannel && !Channels.Values.Contains(id)) || (pdu.Byte() & 0x30) != 0x30)
+        if ((id != IoChannel && (MessageChannel == 0 || id != MessageChannel) && !Channels.Values.Contains(id)) || (pdu.Byte() & 0x30) != 0x30)
             throw new RdpUnsupportedException("Unsupported channel or segmented MCS message.");
         var data = pdu.Take(pdu.PerLength());
         pdu.End();
