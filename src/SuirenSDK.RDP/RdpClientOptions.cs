@@ -17,6 +17,13 @@ public sealed record RdpClientOptions
     /// </summary>
     public Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? OnRevocationUnavailable { get; init; }
 
+    /// <summary>
+    /// Optional, per-handshake user decision for an otherwise valid self-signed server certificate.
+    /// Display any name mismatch explicitly and verify the SHA-256 fingerprint independently.
+    /// No approval is retained. Leaving this unset rejects the error before CredSSP.
+    /// </summary>
+    public Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? OnSelfSignedCertificate { get; init; }
+
     internal string Validate()
     {
         if (Width is < 200 or > 4096 || Height is < 200 or > 2160)

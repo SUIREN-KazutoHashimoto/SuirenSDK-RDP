@@ -10,8 +10,13 @@ public enum RdpCertificateDecision { Cancel, ContinueOnce }
 public sealed record RdpRevocationWarning(string Host, int Port, string Issuer,
     DateTimeOffset ExpiresAt, string Sha256Fingerprint);
 
-internal sealed class RevocationPrompt(string host, int port,
-    Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? decide, CancellationToken token)
+/// <summary>Identity claimed by an untrusted self-signed server, for a single interactive decision.</summary>
+public sealed record RdpSelfSignedWarning(string Host, int Port, string CertificateName, bool NameMismatch,
+    DateTimeOffset ExpiresAt, string Sha256Fingerprint);
+
+internal sealed class CertificateValidation(string host, int port,
+    Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? decide, CancellationToken token,
+    Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? selfSigned = null)
 {
     internal bool Declined { get; private set; }
     internal SslPolicyErrors PolicyErrors { get; private set; }
@@ -24,10 +29,24 @@ internal sealed class RevocationPrompt(string host, int port,
         ChainErrors = chain is null ? X509ChainStatusFlags.NoError : Flags(chain.ChainStatus);
         if (token.IsCancellationRequested || certificate is null) return false;
         if (errors == SslPolicyErrors.None) return ChainErrors == X509ChainStatusFlags.NoError;
-        if (decide is null || chain is null || chain.ChainElements.Count < 2) return false;
+        if (chain is null || chain.ChainElements.Count == 0) return false;
 
         var leaf = chain.ChainElements[0];
-        if (!leaf.Certificate.Equals(certificate)) return false;
+        if (!leaf.Certificate.RawDataMemory.Span.SequenceEqual(certificate.GetRawCertData())) return false;
+        if (chain.ChainElements.Count == 1)
+        {
+            if (selfSigned is null || !CanPromptSelfSigned(errors, ChainErrors, Flags(leaf.ChainElementStatus)) ||
+                !SelfSignedCertificate.Verify(leaf.Certificate)) return false;
+
+            var server = new RdpSelfSignedWarning(host, port,
+                leaf.Certificate.GetNameInfo(X509NameType.DnsName, false),
+                errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch),
+                leaf.Certificate.NotAfter.ToUniversalTime(),
+                leaf.Certificate.GetCertHashString(HashAlgorithmName.SHA256));
+            return Confirm(server, selfSigned);
+        }
+
+        if (decide is null) return false;
         var issuerErrors = X509ChainStatusFlags.NoError;
         for (int i = 1; i < chain.ChainElements.Count; i++)
             issuerErrors |= Flags(chain.ChainElements[i].ChainElementStatus);
@@ -42,12 +61,14 @@ internal sealed class RevocationPrompt(string host, int port,
         return Confirm(warning);
     }
 
-    internal bool Confirm(RdpRevocationWarning warning)
+    internal bool Confirm(RdpRevocationWarning warning) => Confirm(warning, decide);
+
+    private bool Confirm<T>(T warning, Func<T, CancellationToken, RdpCertificateDecision>? callback)
     {
-        if (decide is null || token.IsCancellationRequested) return false;
+        if (callback is null || token.IsCancellationRequested) return false;
         try
         {
-            Declined = decide(warning, token) != RdpCertificateDecision.ContinueOnce;
+            Declined = callback(warning, token) != RdpCertificateDecision.ContinueOnce;
             return !Declined && !token.IsCancellationRequested;
         }
         catch (Exception)
@@ -63,6 +84,11 @@ internal sealed class RevocationPrompt(string host, int port,
         foreach (var status in statuses) result |= status.Status;
         return result;
     }
+
+    internal static bool CanPromptSelfSigned(SslPolicyErrors errors, X509ChainStatusFlags chain,
+        X509ChainStatusFlags leaf) =>
+        (errors & ~SslPolicyErrors.RemoteCertificateNameMismatch) == SslPolicyErrors.RemoteCertificateChainErrors &&
+        chain == X509ChainStatusFlags.UntrustedRoot && leaf == X509ChainStatusFlags.UntrustedRoot;
 
     internal static bool CanPrompt(SslPolicyErrors errors, X509ChainStatusFlags chain,
         X509ChainStatusFlags leaf, X509ChainStatusFlags issuers)

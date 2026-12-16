@@ -3,7 +3,7 @@ using SuirenSDK.RDP;
 
 internal enum CliStage
 {
-    TlsCheck, ChannelCheck, SessionCheck, Viewer, RevocationWarning, ContinueOnce,
+    TlsCheck, ChannelCheck, SessionCheck, Viewer, RevocationWarning, SelfSignedWarning, NameMismatch, ContinueOnce,
     WindowOpened, FirstBitmap, LogonNotification, ObservationTimeout, Cancelled, Failed, Finished
 }
 

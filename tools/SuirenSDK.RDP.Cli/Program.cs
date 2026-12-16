@@ -64,6 +64,14 @@ try
     {
         ClientName = clientName,
         KeyboardLayout = layout,
+        OnSelfSignedCertificate = (warning, token) =>
+        {
+            progress.Mark(CliStage.SelfSignedWarning);
+            if (warning.NameMismatch) progress.Mark(CliStage.NameMismatch);
+            var choice = CertificatePrompt.Ask(warning, token);
+            if (choice == RdpCertificateDecision.ContinueOnce) progress.Mark(CliStage.ContinueOnce);
+            return choice;
+        },
         OnRevocationUnavailable = (warning, token) =>
         {
             progress.Mark(CliStage.RevocationWarning);

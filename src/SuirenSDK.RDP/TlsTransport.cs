@@ -11,7 +11,8 @@ internal static class TlsTransport
     internal static async ValueTask<SslStream> EstablishAsync(Stream transport, string targetHost,
         TimeSpan timeout, CancellationToken cancellationToken = default,
         Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? onRevocationUnavailable = null,
-        int port = 3389, IProgress<RdpStage>? progress = null)
+        int port = 3389, IProgress<RdpStage>? progress = null,
+        Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? onSelfSignedCertificate = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
@@ -22,7 +23,8 @@ internal static class TlsTransport
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
-        var prompt = new RevocationPrompt(targetHost, port, onRevocationUnavailable, deadline.Token);
+        var prompt = new CertificateValidation(targetHost, port, onRevocationUnavailable, deadline.Token,
+            onSelfSignedCertificate);
         var tls = new SslStream(transport, leaveInnerStreamOpen: false);
         try
         {

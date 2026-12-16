@@ -9,7 +9,7 @@ using SuirenSDK.RDP;
 internal static class TlsTests
 {
     private static readonly byte[] HybridConfirm = Convert.FromHexString("030000130ED000001234000200080002000000");
-    private enum Scenario { TlsOnly, CheckCertificate, RejectCertificate, Silent }
+    private enum Scenario { TlsOnly, CheckCertificate, RejectCertificate, ApproveCertificate, CancelCertificate, Silent }
 
     public static async Task RunAsync()
     {
@@ -29,7 +29,9 @@ internal static class TlsTests
             return RdpCertificateDecision.ContinueOnce;
         });
         if (prompted) throw new Exception("Untrusted certificate offered for approval.");
-        Console.WriteLine("PASS Untrusted loopback certificate rejected even with prompt enabled");
+        Console.WriteLine("PASS Self-signed certificate cannot use the revocation exception");
+        SelfSignedTests.Run(certificate);
+        await CheckSelfSignedChoices(certificate);
         CertificateWarningTests.Run();
         await CheckTlsProbe(certificate);
         Console.WriteLine("PASS TLS probe reports chain and name failures, never begins CredSSP");
@@ -51,6 +53,31 @@ internal static class TlsTests
 
         await RunCase(Scenario.Silent);
         Console.WriteLine("PASS Silent loopback peer times out");
+    }
+
+    private static async Task CheckSelfSignedChoices(X509Certificate2 certificate)
+    {
+        foreach (string target in new[] { "localhost", "127.0.0.1" })
+        {
+            int calls = 0;
+            char key = 'Y';
+            RdpCertificateDecision Decide(RdpSelfSignedWarning warning, CancellationToken token)
+            {
+                if (warning.Host != target || warning.CertificateName != "localhost" || warning.Port != 3391 ||
+                    warning.NameMismatch != (target != "localhost") || token.IsCancellationRequested ||
+                    warning.Sha256Fingerprint != certificate.GetCertHashString(HashAlgorithmName.SHA256))
+                    throw new Exception("Unexpected self-signed warning.");
+                calls++;
+                return CertificatePrompt.Choice(key);
+            }
+            await RunCase(Scenario.ApproveCertificate, certificate, selfSigned: Decide, target: target);
+            key = '\r';
+            await RunCase(Scenario.CancelCertificate, certificate, selfSigned: Decide, target: target);
+            if (calls != 2) throw new Exception("Certificate decision reused or missing.");
+            Console.WriteLine($"PASS One-time TLS approval, then cancel on a new handshake (mismatch={target != "localhost"})");
+        }
+        await RunCase(Scenario.RejectCertificate, certificate, selfSigned: (_, _) => throw new Exception("UI failure"));
+        Console.WriteLine("PASS Failed self-signed prompt rejects before CredSSP");
     }
 
     private static async Task CheckTlsProbe(X509Certificate2 certificate)
@@ -111,7 +138,9 @@ internal static class TlsTests
     }
 
     private static async Task RunCase(Scenario scenario, X509Certificate2? certificate = null,
-        Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? prompt = null)
+        Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? prompt = null,
+        Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? selfSigned = null,
+        string target = "localhost")
     {
         using var testDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var token = testDeadline.Token;
@@ -122,13 +151,14 @@ internal static class TlsTests
         using var peer = await listener.AcceptTcpClientAsync(token);
 
         Task server = Serve(peer, scenario, certificate, token);
-        Task check = CheckClient(client, scenario, certificate, token, prompt);
+        Task check = CheckClient(client, scenario, certificate, token, prompt, selfSigned, target);
         try { await Task.WhenAll(server, check); }
         catch
         {
             // A remote TLS alert or close is normal only when the client independently
             // observed the expected rejection. Preserve both stacks on every failure.
-            if (check.IsCompletedSuccessfully && server.Exception?.InnerException is PeerTlsException) return;
+            if (scenario != Scenario.ApproveCertificate && check.IsCompletedSuccessfully &&
+                server.Exception?.InnerException is PeerTlsException) return;
             var failures = new List<Exception>();
             if (!server.IsCompletedSuccessfully) failures.Add(Failure("server", server));
             if (!check.IsCompletedSuccessfully) failures.Add(Failure("client", check));
@@ -140,7 +170,8 @@ internal static class TlsTests
     }
 
     private static async Task CheckClient(TcpClient client, Scenario scenario, X509Certificate2? certificate,
-        CancellationToken token, Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? prompt)
+        CancellationToken token, Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? prompt,
+        Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? selfSigned, string target)
     {
         using (client)
         {
@@ -174,9 +205,18 @@ internal static class TlsTests
 
             try
             {
-                await using var unexpected = await TlsTransport.EstablishAsync(stream, "localhost",
-                    scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token, prompt);
+                await using var tls = await TlsTransport.EstablishAsync(stream, target,
+                    scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token,
+                    prompt, port: 3391, onSelfSignedCertificate: selfSigned);
+                if (scenario == Scenario.ApproveCertificate && tls.IsEncrypted && tls.IsSigned &&
+                    tls.RemoteCertificate?.Equals(certificate) == true)
+                {
+                    await tls.ShutdownAsync();
+                    return;
+                }
             }
+            catch (OperationCanceledException) when (scenario == Scenario.CancelCertificate && !token.IsCancellationRequested)
+            { return; }
             catch (RdpNegotiationException) when (scenario == Scenario.TlsOnly) { return; }
             catch (RdpTlsException e) when (scenario == Scenario.RejectCertificate &&
                 e.Message.Contains("UntrustedRoot") && !e.Message.Contains("RemoteCertificateNameMismatch")) { return; }
