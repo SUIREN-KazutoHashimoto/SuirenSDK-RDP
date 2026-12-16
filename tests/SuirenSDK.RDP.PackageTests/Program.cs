@@ -6,6 +6,8 @@ Func<string, NetworkCredential, RdpClientOptions, int, IProgress<RdpStage>?, Can
     Task<RdpSession>> connect = RdpClient.ConnectAsync;
 Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session.RequestClipboardFileChunkAsync(file, 0);
 _ = range;
+Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
+_ = audio;
 Func<RdpSession, ValueTask> convert = session => session.SendKeyChordAsync([RdpJapaneseKeys.Convert]);
 _ = convert;
 Func<RdpSession, Task<RdpTermination>> closed = session => session.Completion;

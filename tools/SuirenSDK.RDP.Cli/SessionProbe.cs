@@ -36,18 +36,22 @@ internal static class SessionProbe
     }
 
     internal static async Task<int> ObserveAsync(RdpSession session, TimeSpan timeout, TextWriter output, TextWriter error,
-        CancellationToken token, StageOutput? progress = null)
+        CancellationToken token, StageOutput? progress = null, bool checkAudio = false)
     {
         // The default probe sends no input and saves no pixels.
-        bool logon = false, bitmap = false;
+        bool logon = false, bitmap = false, audio = false;
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
         wait.CancelAfter(timeout);
         try
         {
-            while (!logon || !bitmap)
+            while (!logon || !bitmap || (checkAudio && !audio))
             {
                 switch (await session.ReadEventAsync(wait.Token))
                 {
+                    case RdpAudioBlock block when checkAudio:
+                        await session.ConfirmAudioAsync(block, wait.Token);
+                        if (!audio) output.WriteLine($"PCM received {block.Format.SampleRate} Hz, {block.Format.Channels} channels.");
+                        audio = true; break;
                     case RdpLogonNotification when !logon:
                         progress?.Mark(CliStage.LogonNotification);
                         logon = true; output.WriteLine("Server logon notification received."); break;
@@ -59,7 +63,8 @@ internal static class SessionProbe
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            error.WriteLine("Observation timed out before both server events were received.");
+            error.WriteLine(checkAudio && !audio ? "Observation timed out before PCM arrived." :
+                "Observation timed out before both server events were received.");
             return 3;
         }
         return 0;

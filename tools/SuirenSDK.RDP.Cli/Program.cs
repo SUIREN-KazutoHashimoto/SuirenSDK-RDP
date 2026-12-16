@@ -3,7 +3,7 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
@@ -16,6 +16,7 @@ for (int i = 0; i < args.Length; i++)
     if (!seen.Add(option)) return Invalid();
     if (option == "--require-kerberos-for-delegation") continue;
     if (option == "--fit-window") continue;
+    if (option == "--check-audio") continue;
     if (option == "--local-ime") continue;
     if (option == "--graphics-extensions") continue;
     if (option == "--debug") { debug = true; continue; }
@@ -44,6 +45,8 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+bool checkAudio = seen.Contains("--check-audio");
+if (checkAudio && (checkTls || mcsOnly || view || observeMinutes > 0)) return Invalid();
 bool fitWindow = seen.Contains("--fit-window");
 if (fitWindow && (!view || resizeWidth != 0)) return Invalid();
 if ((seen.Contains("--monitors") && resizeWidth == 0) || monitorCount * resizeWidth > 8192 ||
@@ -92,6 +95,7 @@ try
         RequireKerberosForDelegation = seen.Contains("--require-kerberos-for-delegation"),
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
+        EnableAudioOutput = checkAudio,
         EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),
         EnableDrawingOrders = seen.Contains("--graphics-extensions"),
         EnableDisplayControl = resizeWidth != 0 || fitWindow,
@@ -139,7 +143,7 @@ try
             else
             {
                 result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,
-                    stop.Token, progress);
+                    stop.Token, progress, checkAudio);
                 if (result == 0 && observeMinutes > 0)
                     await SessionProbe.MonitorAsync(session, TimeSpan.FromMinutes(observeMinutes), Console.Out, stop.Token);
             }

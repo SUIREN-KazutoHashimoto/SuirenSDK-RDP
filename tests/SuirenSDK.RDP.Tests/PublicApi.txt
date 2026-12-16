@@ -1,3 +1,79 @@
+sealed SuirenSDK.RDP.RdpAudioBlock : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioBlock]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioBlock) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioBlock <Clone>$() []
+  SuirenSDK.RDP.RdpPcmFormat Format
+  SuirenSDK.RDP.RdpPcmFormat get_Format() []
+  System.ReadOnlyMemory`1[System.Byte] Pcm
+  System.ReadOnlyMemory`1[System.Byte] get_Pcm() []
+  System.String ToString() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioBlock, SuirenSDK.RDP.RdpAudioBlock) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioBlock, SuirenSDK.RDP.RdpAudioBlock) [left, right]
+sealed SuirenSDK.RDP.RdpAudioInputClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioInputClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioInputClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioInputClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioInputClosed, SuirenSDK.RDP.RdpAudioInputClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioInputClosed, SuirenSDK.RDP.RdpAudioInputClosed) [left, right]
+sealed SuirenSDK.RDP.RdpAudioInputReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioInputReady]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioInputReady) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 FramesPerPacket init
+  Int32 GetHashCode() []
+  Int32 PacketBytes
+  Int32 get_FramesPerPacket() []
+  Int32 get_PacketBytes() []
+  SuirenSDK.RDP.RdpAudioInputReady <Clone>$() []
+  SuirenSDK.RDP.RdpPcmFormat Format init
+  SuirenSDK.RDP.RdpPcmFormat get_Format() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpPcmFormat, Int32) [Format, FramesPerPacket]
+  Void Deconstruct(SuirenSDK.RDP.RdpPcmFormat ByRef, Int32 ByRef) [Format, FramesPerPacket]
+  Void set_Format(SuirenSDK.RDP.RdpPcmFormat) [value]
+  Void set_FramesPerPacket(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioInputReady, SuirenSDK.RDP.RdpAudioInputReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioInputReady, SuirenSDK.RDP.RdpAudioInputReady) [left, right]
+sealed SuirenSDK.RDP.RdpAudioOutputClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioOutputClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioOutputClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioOutputClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioOutputClosed, SuirenSDK.RDP.RdpAudioOutputClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioOutputClosed, SuirenSDK.RDP.RdpAudioOutputClosed) [left, right]
+sealed SuirenSDK.RDP.RdpAudioOutputReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioOutputReady]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioOutputReady) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioOutputReady <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat] Formats init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat] get_Formats() []
+  System.String ToString() []
+  Void .ctor(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat]) [Formats]
+  Void Deconstruct(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat] ByRef) [Formats]
+  Void set_Formats(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioOutputReady, SuirenSDK.RDP.RdpAudioOutputReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioOutputReady, SuirenSDK.RDP.RdpAudioOutputReady) [left, right]
 sealed SuirenSDK.RDP.RdpBitmap : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpBitmap]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -39,6 +115,8 @@ abstract sealed SuirenSDK.RDP.RdpClient : System.Object
   static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectAsync(System.String, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, credential, options, port=3389, progress=default, cancellationToken=default]
 sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClientOptions]
+  Boolean EnableAudioInput init
+  Boolean EnableAudioOutput init
   Boolean EnableClipboardFiles init
   Boolean EnableClipboardImages init
   Boolean EnableClipboardRichText init
@@ -50,6 +128,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePointerUpdates init
   Boolean RequireKerberosForDelegation init
+  Boolean get_EnableAudioInput() []
+  Boolean get_EnableAudioOutput() []
   Boolean get_EnableClipboardFiles() []
   Boolean get_EnableClipboardImages() []
   Boolean get_EnableClipboardRichText() []
@@ -84,6 +164,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_BitsPerPixel(Int32) [value]
   Void set_ClientName(System.String) [value]
   Void set_ConnectTimeout(System.TimeSpan) [value]
+  Void set_EnableAudioInput(Boolean) [value]
+  Void set_EnableAudioOutput(Boolean) [value]
   Void set_EnableClipboardFiles(Boolean) [value]
   Void set_EnableClipboardImages(Boolean) [value]
   Void set_EnableClipboardRichText(Boolean) [value]
@@ -498,6 +580,25 @@ sealed SuirenSDK.RDP.RdpNegotiationException : System.IO.IOException
   implements System.Runtime.Serialization.ISerializable
   System.Nullable`1[System.UInt32] ServerFailureCode
   System.Nullable`1[System.UInt32] get_ServerFailureCode() []
+sealed SuirenSDK.RDP.RdpPcmFormat : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPcmFormat]
+  Boolean Equals(SuirenSDK.RDP.RdpPcmFormat) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 BytesPerFrame
+  Int32 Channels init
+  Int32 GetHashCode() []
+  Int32 SampleRate init
+  Int32 get_BytesPerFrame() []
+  Int32 get_Channels() []
+  Int32 get_SampleRate() []
+  SuirenSDK.RDP.RdpPcmFormat <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32) [SampleRate, Channels]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef) [SampleRate, Channels]
+  Void set_Channels(Int32) [value]
+  Void set_SampleRate(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
 sealed SuirenSDK.RDP.RdpPointerAction : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -666,6 +767,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] get_Completion() []
   System.Threading.Tasks.ValueTask CancelClipboardFileRequestAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask ClearClipboardOfferAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask ConfirmAudioAsync(SuirenSDK.RDP.RdpAudioBlock, System.Threading.CancellationToken) [block, token=default]
   System.Threading.Tasks.ValueTask DisconnectAsync() []
   System.Threading.Tasks.ValueTask DisposeAsync() []
   System.Threading.Tasks.ValueTask OfferClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [format, data, token=default]
@@ -679,6 +781,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask RequestDesktopResizeAsync(Int32, Int32, Int32, System.Threading.CancellationToken) [width, height, desktopScalePercent=100, token=default]
   System.Threading.Tasks.ValueTask RequestMonitorLayoutAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor], System.Threading.CancellationToken) [monitors, token=default]
   System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask SendAudioAsync(SuirenSDK.RDP.RdpAudioInputReady, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, pcm, token=default]
   System.Threading.Tasks.ValueTask SendCommittedTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask SendKeyAsync(Byte, Boolean, Boolean, System.Threading.CancellationToken) [scanCode, pressed, extended=False, token=default]
   System.Threading.Tasks.ValueTask SendKeyChordAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpScanKey], System.Threading.CancellationToken) [keys, token=default]

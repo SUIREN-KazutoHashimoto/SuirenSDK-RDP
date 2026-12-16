@@ -35,7 +35,7 @@ internal sealed class ChannelAssembly(int maxBytes = 65536)
 public sealed partial class RdpSession
 {
     private readonly Dictionary<int, ChannelAssembly> assemblies = new();
-    private readonly DisplayControl display = new();
+    private readonly DisplayControl display;
 
     private async ValueTask HandleChannelAsync(int id, ReadOnlyMemory<byte> fragment, CancellationToken token)
     {
@@ -51,8 +51,19 @@ public sealed partial class RdpSession
             ThrowIfClosed();
             if (share.Mcs.Channels.TryGetValue("drdynvc", out int dvc) && id == dvc)
             {
+                if (inputAudio is not null && display.Negotiated && inputAudio.Route(data, display.Channel, pending) is { } messages)
+                {
+                    foreach (var message in messages) await WriteChannelAsync(id, message, token).ConfigureAwait(false);
+                    return;
+                }
                 if (display.Process(data, pending) is { } response)
                     await WriteChannelAsync(id, response, token).ConfigureAwait(false);
+                return;
+            }
+            if (outputAudio is not null && share.Mcs.Channels.TryGetValue("rdpsnd", out int sound) && id == sound)
+            {
+                foreach (var reply in outputAudio.Process(data, pending))
+                    await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
                 return;
             }
             if (share.Mcs.Channels.TryGetValue("cliprdr", out int clip) && id == clip)
@@ -83,7 +94,10 @@ public sealed partial class RdpSession
         }
     }
 
-    private async ValueTask SendChannelMessageAsync(string name, Func<byte[]> encode, CancellationToken token)
+    private ValueTask SendChannelMessageAsync(string name, Func<byte[]> encode, CancellationToken token) =>
+        SendChannelMessagesAsync(name, () => [encode()], token);
+
+    private async ValueTask SendChannelMessagesAsync(string name, Func<byte[][]> encode, CancellationToken token)
     {
         var expected = share;
         await writeGate.WaitAsync(token).ConfigureAwait(false);
@@ -93,8 +107,11 @@ public sealed partial class RdpSession
             if (deactivated || !ReferenceEquals(expected, share)) throw new InactiveSessionException();
             if (!share.Mcs.Channels.TryGetValue(name, out int id)) throw new RdpException(RdpError.Unsupported);
             token.ThrowIfCancellationRequested();
-            var message = encode(); // Local validation must not close the session.
-            try { await WriteChannelAsync(id, message, token).ConfigureAwait(false); }
+            var messages = encode(); // Local validation must not close the session.
+            try
+            {
+                foreach (var message in messages) await WriteChannelAsync(id, message, token).ConfigureAwait(false);
+            }
             catch (Exception error)
             {
                 Abort(error);
@@ -104,7 +121,7 @@ public sealed partial class RdpSession
         }
         finally
         {
-            if (IsClosed) clipboard.Clear();
+            if (IsClosed) { clipboard.Clear(); outputAudio?.Clear(); }
             writeGate.Release();
         }
     }

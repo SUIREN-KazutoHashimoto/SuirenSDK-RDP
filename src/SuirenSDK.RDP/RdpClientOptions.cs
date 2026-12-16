@@ -16,13 +16,22 @@ public sealed record RdpClientOptions
     public bool EnableClipboardRichText { get; init; }
     public bool EnableClipboardFiles { get; init; }
     internal bool ComplexClipboard => EnableClipboardImages || EnableClipboardRichText || EnableClipboardFiles;
-    internal string[] ChannelNames => (EnableDisplayControl, EnableClipboardText || ComplexClipboard) switch
+    /// <summary>Expose received PCM via events. No device access. Confirm each played or discarded block.</summary>
+    public bool EnableAudioOutput { get; init; }
+    /// <summary>Allow application-supplied PCM on AUDIO_INPUT. Never opens a microphone.</summary>
+    public bool EnableAudioInput { get; init; }
+
+    internal string[] ChannelNames
     {
-        (true, true) => ["drdynvc", "cliprdr"],
-        (true, false) => ["drdynvc"],
-        (false, true) => ["cliprdr"],
-        _ => []
-    };
+        get
+        {
+            var channels = new List<string>();
+            if (EnableDisplayControl || EnableAudioInput) channels.Add("drdynvc");
+            if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
+            if (EnableAudioOutput) channels.Add("rdpsnd");
+            return channels.ToArray();
+        }
+    }
 
     /// <summary>Enable bounded multifragment fast-path output where offered by the server.</summary>
     public bool EnableMultifragmentUpdates { get; init; }

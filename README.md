@@ -1,8 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.5.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.5.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.6.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.6.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 1.5.0 の検証範囲
+## 1.6.0 の検証範囲
+
+`EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。
 
 `EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。
 
@@ -21,7 +23,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 1.5.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 1.6.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
 
 ### 描画の計測
 
@@ -44,7 +46,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 1.5.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 1.6.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -66,7 +68,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[1.5.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[1.6.0]" />
 </ItemGroup>
 ```
 
@@ -95,6 +97,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | オプション | 確認できること |
 | --- | --- |
 | 既定 | サーバーのログオン通知と最初のビットマップの両方を受信して終了。入力は送信しません。 |
+| `--check-audio` | ログオン通知と最初の画像に加え、PCM の受信と応答を確認して切断。再生・保存はしません。接続先で音声が発生しないと時間切れになります。 |
 | `--check-tls` | 資格情報の入力なしで NLA の選択と TLS の検証まで行い、CredSSP を開始せずに切断。証明書の例外は許可しません。 |
 | `--debug` | 全モードで接続段階と経過ミリ秒を標準エラーに出力。 |
 | `--mcs-only` | 両チャネルの参加確認まで進んで終了。ログオンの確認は既定モードで行います。 |
@@ -122,6 +125,10 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 SDK では接続前に `RdpClientOptions.ClientName` を指定します。RDP の Client Core Data に UTF-16LE で送信します。指定名は終端を除いて UTF-16 で 15 コード単位以内です。空白だけの名前、NUL を含む名前、不正な UTF-16、長すぎる名前は拒否します。`--check-tls` では指定できません。
 
 接続先のセッションで新しく開いた PowerShell の `$env:CLIENTNAME` を指定名と比較できます。Windows のセッション情報を直接照合する場合は [WTSQuerySessionInformationW](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw) の `WTSClientName` を使います。クライアントの自己申告値なので、端末の認証やアクセス制御には使用しないでください。
+
+## 音声の送受信
+
+[音声イベントの処理方法](src/SuirenSDK.RDP/README.md) を参照してください。確認用の CLI で音声出力を要求するのは `--check-audio` 指定時だけです。CLI は音声入力を要求しません。
 
 ## クリップボードとファイル転送
 

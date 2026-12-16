@@ -253,6 +253,21 @@ internal static class SessionTests
         {
             McsTests.Check(!report.ToString().Contains("Observation ended"), "CLI observation rejects premature disconnect");
         }
+        byte[] sndFormats = [7, 0, 38, 0, .. new byte[14], 1, 0, 0, 8, 0, 0,
+            .. Convert.FromHexString("0100020080BB000000EE0200040010000000")];
+        var audioWire = new ScriptedStream([.. Indication(plainLogon), .. Indication(graphics),
+            .. ChannelTests.Indication(1008, sndFormats),
+            .. ChannelTests.Indication(1008, [13, 0, 16, 0, 0, 0, 0, 0, 5, 0, 0, 0, .. new byte[8]])]);
+        var audioMcs = new McsConnection(audioWire, User, Io) { Channels = new Dictionary<string, int> { ["rdpsnd"] = 1008 } };
+        await using (var audioSession = new RdpSession(share with { Mcs = audioMcs }, new(audioMcs),
+            options: options with { EnableAudioOutput = true }))
+        {
+            using var audioReport = new StringWriter();
+            int code = await SessionProbe.ObserveAsync(audioSession, TimeSpan.FromSeconds(3), audioReport, TextWriter.Null,
+                default, checkAudio: true);
+            McsTests.Check(code == 0 && audioReport.ToString().Contains("PCM received 48000 Hz") &&
+                audioWire.Sent.Count == 3 && audioWire.Sent[^1][^2] == 5, "CLI audio check requires PCM and emits wave confirmation");
+        }
         // Same sequence as a Windows desktop: MCS logon notification followed by fast-path graphics.
         byte[] start = [.. Indication(License), .. Indication(demand), .. Indication([.. sync, .. cooperate, .. grant])];
         byte[] pixels = [1, 0, 1, 0, .. rectangle];

@@ -46,6 +46,9 @@ public sealed partial class RdpSession : IAsyncDisposable
             ReceivePointerUpdates = share.Info.ReceivePointerUpdates } :
             options with { OnRevocationUnavailable = null, OnSelfSignedCertificate = null };
         clipboard = new(this.options);
+        display = new(this.options.EnableDisplayControl);
+        if (this.options.EnableAudioInput) inputAudio = new();
+        if (this.options.EnableAudioOutput) outputAudio = new();
         this.host = host;
         this.port = port;
         this.share = share;

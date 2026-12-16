@@ -165,7 +165,7 @@ internal static class SessionActivation
     private static byte[] ClientInfo(RdpClientOptions options, IPAddress address) => RdpWire.Build(w =>
     {
         w.Write(0x40u); // Basic security header: SEC_INFO_PKT inside TLS.
-        w.Write(options.KeyboardLayout & 0xffff); w.Write(0x00000151u); // mouse, Unicode, logon notify, Windows key
+        w.Write(options.KeyboardLayout & 0xffff); w.Write(0x00000151u | (options.EnableAudioInput ? 0x00200000u : 0u)); // mouse, Unicode, logon notify, Windows key
         w.Write(new byte[20]); // Five empty string lengths and five UTF-16 terminators. NLA delegated credentials.
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         bool ipv6 = address.AddressFamily == AddressFamily.InterNetworkV6;

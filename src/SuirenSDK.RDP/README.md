@@ -2,7 +2,9 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 1.5.0 の対応範囲
+## 1.6.0 の対応範囲
+
+`EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。
 
 `EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。
 
@@ -71,7 +73,13 @@ static async Task ReceiveAsync(RdpSession session,
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。
 - 単一画面で `EnableDisplayControl = true` を指定した場合、`RdpDisplayControlReady` の後に `await session.RequestDesktopResizeAsync(1280, 720, 125)` で画面サイズと表示スケールを要求できます。幅は 200〜8192 の偶数、高さは 200〜8192、全体で 16,588,800 画素まで、デバイス倍率は 100・140・180 %、スケールは 100〜500 % です。サーバーが通知した画素数の上限も適用します。確定した寸法は `RdpSessionReactivated.Info` を参照してください。
-- RD Gateway、ドライブのリダイレクト、音声は対象外です。
+- RD Gateway、ドライブのリダイレクトは対象外です。
+
+## 音声イベントの処理
+
+- 出力を有効にした場合、`RdpAudioOutputReady.Formats` に交渉した形式が届きます。対応形式がなければ空です。`RdpAudioBlock.Format` に従い `Pcm` を再生または破棄して、到着順に一度だけ `await session.ConfirmAudioAsync(block)` を呼びます。未確認の上限は 64 ブロックです。再生を別スレッドに渡す場合は `RdpAudioOutputClosed` で保留中の処理を止めます。
+- 入力を有効にした場合は、最新の `RdpAudioInputReady` イベントを保持します。利用者が送信を許可した音声だけを、その形式と `PacketBytes` に合わせて `await session.SendAudioAsync(ready, pcm)` で送ります。形式が変わったら以前のイベントを使わず、`RdpAudioInputClosed` で停止します。音声の記録や自動再送は行いません。
+- 音声は TCP の仮想チャネルを使います。圧縮コーデック、UDP、デバイス制御には対応していません。
 
 ## テキストのコピーと貼り付け
 
@@ -92,4 +100,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.5.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.6.0)

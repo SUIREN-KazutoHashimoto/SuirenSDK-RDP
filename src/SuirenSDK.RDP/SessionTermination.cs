@@ -64,6 +64,11 @@ public sealed partial class RdpSession
         try
         {
             pending.Clear();
+            if (writeGate.Wait(0))
+            {
+                try { outputAudio?.Clear(); }
+                finally { writeGate.Release(); }
+            }
             ResetGraphics(null);
             fastUpdates = null;
             pointers = null;

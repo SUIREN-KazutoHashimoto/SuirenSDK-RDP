@@ -15,9 +15,11 @@ public sealed partial class RdpSession
 }
 
 // MS-RDPEDYC version 1 and MS-RDPEDISP. Only the display control endpoint is accepted.
-internal sealed class DisplayControl
+internal sealed class DisplayControl(bool enabled = true)
 {
     private bool negotiated;
+    internal bool Negotiated => negotiated;
+    internal uint? Channel => channel;
     private uint? channel;
     private ulong maxPixels;
     private int maxMonitors;
@@ -45,7 +47,7 @@ internal sealed class DisplayControl
         switch (header >> 4)
         {
             case 1: // CREATE
-                bool accepted = channel is null &&
+                bool accepted = enabled && channel is null &&
                     p.Take(p.Remaining).Span.SequenceEqual("Microsoft::Windows::RDS::DisplayControl\0"u8);
                 if (accepted) channel = id;
                 return RdpWire.Build(w => { Prefix(w, 1, id); w.Write(accepted ? 0u : 0xc0000001u); });
@@ -97,10 +99,10 @@ internal sealed class DisplayControl
         });
     }
 
-    private static void Prefix(BinaryWriter w, int cmd, uint id)
+    internal static void Prefix(BinaryWriter w, int cmd, uint id, int extra = 0)
     {
-        if (id <= byte.MaxValue) { w.Write((byte)(cmd << 4)); w.Write((byte)id); }
-        else if (id <= ushort.MaxValue) { w.Write((byte)((cmd << 4) | 1)); w.Write((ushort)id); }
-        else { w.Write((byte)((cmd << 4) | 2)); w.Write(id); }
+        if (id <= byte.MaxValue) { w.Write((byte)((cmd << 4) | extra)); w.Write((byte)id); }
+        else if (id <= ushort.MaxValue) { w.Write((byte)(((cmd << 4) | extra) | 1)); w.Write((ushort)id); }
+        else { w.Write((byte)(((cmd << 4) | extra) | 2)); w.Write(id); }
     }
 }
