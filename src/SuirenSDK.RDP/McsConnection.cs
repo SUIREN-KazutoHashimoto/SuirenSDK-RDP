@@ -72,6 +72,12 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
                 w.Write(Encoding.ASCII.GetBytes(channelName.PadRight(8, '\0')));
                 w.Write(channelName == "cliprdr" ? 0x80200000u : 0x80000000u); // Show protocol for cliprdr.
             }
+            if (options.CollectionName is not null || options.BrokerSessionId.HasValue)
+            {
+                w.U16(0xc004); w.U16(12);
+                w.Write(options.BrokerSessionId.HasValue ? 0x17u : 0x15u);
+                w.Write(options.BrokerSessionId.GetValueOrDefault());
+            }
             if (options.EnableReliableUdp)
             {
                 w.U16(0xc006); w.U16(8); w.Write(0u);

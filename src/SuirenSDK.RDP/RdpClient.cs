@@ -182,6 +182,7 @@ public static partial class RdpClient
 
     internal static RdpError? Classify(Exception error) => error switch
     {
+        RdpBrokerReferralException => null,
         RdpException => null, // Already classified. Preserve the numeric server status.
         ArgumentException => RdpError.Configuration,
         RdpTlsException => RdpError.TlsValidation,

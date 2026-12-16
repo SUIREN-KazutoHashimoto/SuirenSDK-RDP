@@ -32,7 +32,7 @@ internal static class CredSspClient
         try
         {
             tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token,
-                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate, negotiatedFlags).ConfigureAwait(false);
+                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate, negotiatedFlags, options.CollectionName).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             if (tls.RemoteCertificate is not X509Certificate certificate || !tls.IsEncrypted || !tls.IsSigned)
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");

@@ -9,7 +9,7 @@ public static partial class RdpClient
         int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
         OpenAsync(host, credential, options, port, progress, async (mcs, address, token) =>
         {
-            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, progress).ConfigureAwait(false);
+            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, progress, credential.UserName).ConfigureAwait(false);
             progress?.Report(RdpStage.SessionActive);
             return new RdpSession(share, reader, progress, options, host, port);
         }, cancellationToken);
@@ -45,6 +45,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         this.options = options is null ? new RdpClientOptions { BitsPerPixel = share.Info.BitsPerPixel,
             ReceivePointerUpdates = share.Info.ReceivePointerUpdates } :
             options.ForSession();
+        if (this.options.RemoteAppAlias is { } alias) remoteProgram = new(alias);
         clipboard = new(this.options);
         display = new(this.options.EnableDisplayControl);
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);
@@ -100,6 +101,11 @@ public sealed partial class RdpSession : IAsyncDisposable
                     continue;
                 }
 
+                if (ConnectionBroker.IsReferral(payload))
+                {
+                    ConnectionBroker.Parse(payload);
+                    continue;
+                }
                 if (payload.Span[2] == 0x16 && payload.Span[3] == 0)
                     return await DeactivateAsync(payload, token).ConfigureAwait(false);
                 var (type, body) = share.ReadData(payload);

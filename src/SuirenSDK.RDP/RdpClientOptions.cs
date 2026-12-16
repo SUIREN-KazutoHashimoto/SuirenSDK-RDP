@@ -8,6 +8,14 @@ public sealed record RdpClientOptions
 {
     /// <summary>Optional RD Gateway over WSS. No automatic fallback to direct TCP.</summary>
     public RdpGatewayOptions? Gateway { get; init; }
+    /// <summary>RDS collection alias, sent in the clear in the X.224 routing token. Never supply a secret.</summary>
+    public string? CollectionName { get; init; }
+    /// <summary>One published RemoteApp alias without the leading double bar. No executable paths or parameters.</summary>
+    public string? RemoteAppAlias { get; init; }
+    /// <summary>Opt-in RDS per-device licensing exchange, only when requested by the server.</summary>
+    public RdpLicenseOptions? Licensing { get; init; }
+    /// <summary>For a new, explicitly authorized connection to a verified broker target.</summary>
+    public uint? BrokerSessionId { get; init; }
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 768;
     /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>
@@ -39,6 +47,7 @@ public sealed record RdpClientOptions
             if (EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp) channels.Add("drdynvc");
             if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
             if (EnableAudioOutput) channels.Add("rdpsnd");
+            if (RemoteAppAlias is not null) channels.Add("rail");
             return channels.ToArray();
         }
     }
@@ -80,11 +89,22 @@ public sealed record RdpClientOptions
 
     internal RdpClientOptions ForSession() => this with
     {
-        Gateway = null, OnRevocationUnavailable = null, OnSelfSignedCertificate = null
+        Gateway = null, Licensing = null, OnRevocationUnavailable = null, OnSelfSignedCertificate = null
     };
 
     internal string Validate()
     {
+        Licensing?.Validate();
+        if (Licensing is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
+            throw new ArgumentException("Licensing requires strict TLS.");
+        if (RemoteAppAlias is not null && (!ConnectionBroker.ValidName(RemoteAppAlias, 128) ||
+            EnableGraphicsPipeline || EnableDisplayControl || OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
+            throw new ArgumentException("RemoteApp requires a published alias, strict TLS and fixed-size classic graphics.");
+        if (CollectionName is not null && (!ConnectionBroker.ValidName(CollectionName, 64) || BrokerSessionId.HasValue))
+            throw new ArgumentException("Use either an RDS collection or a broker session ID.");
+        if ((CollectionName is not null || BrokerSessionId.HasValue) &&
+            (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
+            throw new ArgumentException("Broker connections require strict TLS.");
         if (Gateway is not null)
         {
             Gateway.Validate();

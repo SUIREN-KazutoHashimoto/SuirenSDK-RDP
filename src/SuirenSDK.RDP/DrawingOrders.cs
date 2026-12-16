@@ -2,7 +2,7 @@ namespace SuirenSDK.RDP;
 
 // MS-RDPEGDI primary OpaqueRect, MemBlt and secondary revision 1 bitmap cache.
 // Each activation owns the order history, desktop and cache. No persistent storage.
-internal sealed class DrawingOrders(RdpSessionInfo info)
+internal sealed class DrawingOrders(RdpSessionInfo info, Queue<RdpEvent>? windows = null)
 {
     internal const int Slots = 128;
     internal static int CellSize(int bank, int bpp) => (256 << (2 * bank)) * (bpp / 8);
@@ -21,6 +21,12 @@ internal sealed class DrawingOrders(RdpSessionInfo info)
         for (int n = 0; n < count; n++)
         {
             int flags = p.Byte();
+            if (flags == 0x2e && windows is not null)
+            {
+                RemoteProgram.Window(p, windows);
+                continue;
+            }
+            if (!info.DrawingOrdersEnabled && windows is not null) throw new RdpUnsupportedException("Drawing orders disabled.");
             if ((flags & 1) == 0) throw new RdpUnsupportedException("Alternate secondary order.");
             if ((flags & 2) != 0)
             {

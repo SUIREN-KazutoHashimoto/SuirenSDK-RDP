@@ -22,7 +22,7 @@ internal static class PublicApi
         foreach (var t in typeof(RdpClient).Assembly.GetExportedTypes().OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
             text.Append(t.IsAbstract ? "abstract " : "").Append(t.IsSealed ? "sealed " : "")
-                .Append(t.FullName).Append(" : ").Append(t.BaseType).Append('\n');
+                .Append(t.FullName).Append(t.BaseType is null ? "" : " : ").Append(t.BaseType).Append('\n');
             foreach (var contract in t.GetInterfaces().Select(i => i.ToString()).Order(StringComparer.Ordinal))
                 text.Append("  implements ").Append(contract).Append('\n');
             var members = new List<string>();

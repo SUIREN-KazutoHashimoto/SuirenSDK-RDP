@@ -61,8 +61,14 @@ internal sealed class ShareReader(McsConnection mcs)
 
     internal async ValueTask<ReadOnlyMemory<byte>> ReadDemandAsync(CancellationToken token)
     {
-        pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);
-        return TakeShare();
+        for (int n = 0; n < 4; n++)
+        {
+            if (pending.IsEmpty) pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);
+            var data = TakeShare();
+            if (!ConnectionBroker.IsReferral(data)) return data;
+            ConnectionBroker.Parse(data);
+        }
+        throw new InvalidDataException("Excess broker notices.");
     }
 
     internal async ValueTask<ReadOnlyMemory<byte>> NextActivationAsync(CancellationToken token)
@@ -114,11 +120,19 @@ internal sealed class ShareReader(McsConnection mcs)
 internal static class SessionActivation
 {
     internal static async Task<(ActiveShare Share, ShareReader Reader)> OpenAsync(McsConnection mcs,
-        RdpClientOptions options, IPAddress address, CancellationToken token, IProgress<RdpStage>? progress = null)
+        RdpClientOptions options, IPAddress address, CancellationToken token, IProgress<RdpStage>? progress = null, string licenseUser = "")
     {
         await mcs.SendAsync(ClientInfo(options, address), token).ConfigureAwait(false);
         progress?.Report(RdpStage.ClientInfoSent);
-        RequireValidLicense(await mcs.ReceiveAsync(token).ConfigureAwait(false));
+        var license = await mcs.ReceiveAsync(token).ConfigureAwait(false);
+        if (ConnectionBroker.IsReferral(license))
+        {
+            ConnectionBroker.Parse(license);
+            license = await mcs.ReceiveAsync(token).ConfigureAwait(false);
+        }
+        if (options.Licensing is not null && license.Length >= 8 && license.Span[4] == 1)
+            await RdsLicensing.ExchangeAsync(mcs, license, options, licenseUser, token).ConfigureAwait(false);
+        else RequireValidLicense(license);
         progress?.Report(RdpStage.LicenseAccepted);
         var reader = new ShareReader(mcs);
         var demand = await reader.ReadDemandAsync(token).ConfigureAwait(false);
@@ -172,7 +186,7 @@ internal static class SessionActivation
     private static byte[] ClientInfo(RdpClientOptions options, IPAddress address) => RdpWire.Build(w =>
     {
         w.Write(0x40u); // Basic security header: SEC_INFO_PKT inside TLS.
-        w.Write(options.KeyboardLayout & 0xffff); w.Write(0x00000151u | (options.EnableAudioInput ? 0x00200000u : 0u)); // mouse, Unicode, logon notify, Windows key
+        w.Write(options.KeyboardLayout & 0xffff); w.Write(0x00000151u | (options.RemoteAppAlias is null ? 0u : 0x8000u) | (options.EnableAudioInput ? 0x00200000u : 0u)); // mouse, Unicode, logon notify, Windows key
         w.Write(new byte[20]); // Five empty string lengths and five UTF-16 terminators. NLA delegated credentials.
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         bool ipv6 = address.AddressFamily == AddressFamily.InterNetworkV6;
@@ -188,7 +202,7 @@ internal static class SessionActivation
         w.U16(bytes.Length); w.Write(bytes);
     }
 
-    private static void RequireValidLicense(ReadOnlyMemory<byte> data)
+    internal static void RequireValidLicense(ReadOnlyMemory<byte> data)
     {
         var p = new PacketReader(data);
         if ((p.U16() & ~0x0200) != 0x80) throw new InvalidDataException("Expected licensing security header.");
@@ -214,13 +228,19 @@ internal static class SessionActivation
         RdpSessionInfo? info = null;
         bool general = false, refreshRect = false;
         int inputFlags = -1, maxUpdate = 0;
-        bool orderCapability = false;
+        bool orderCapability = false, rail = false, windows = false;
         for (int i = 0; i < count; i++)
         {
             int type = caps.U16();
             var cap = new PacketReader(caps.Take(caps.U16() - 4));
             switch (type)
             {
+                case 23:
+                    if (options.RemoteAppAlias is not null) rail = cap.Remaining == 4 && (cap.U32() & 1) != 0;
+                    break;
+                case 24:
+                    if (options.RemoteAppAlias is not null) windows = cap.Remaining == 7 && cap.U32() is 1 or 2;
+                    break;
                 case 1:
                     if (general || cap.Remaining != 20) throw new InvalidDataException("Invalid General capability.");
                     cap.Take(4); general = cap.U16() == 0x200;
@@ -254,6 +274,8 @@ internal static class SessionActivation
             }
         }
         caps.End();
+        if (options.RemoteAppAlias is not null && (!rail || !windows))
+            throw new RdpUnsupportedException("RemoteApp capabilities not available.");
         if (!general || inputFlags < 0 || (inputFlags & 1) == 0 || info is null) throw new RdpUnsupportedException("Required server capabilities missing.");
         return new(mcs, id, source, info with
         {
@@ -275,7 +297,7 @@ internal static class SessionActivation
     {
         byte[] caps = RdpWire.Build(w =>
         {
-            w.U16(share.Info.MaxFastPathUpdateBytes > 0 ? 12 : 11); w.U16(0);
+            w.U16((share.Info.MaxFastPathUpdateBytes > 0 ? 12 : 11) + (options.RemoteAppAlias is null ? 0 : 2)); w.U16(0);
             w.U16(1); w.U16(24); // General: no bulk compression.
             w.U16(1); w.U16(3); w.U16(0x200); w.U16(0); w.U16(0);
             // MS-RDPBCGR Appendix A <24>, <25>, <36>: Windows requires both fast-path output
@@ -311,6 +333,11 @@ internal static class SessionActivation
             w.U16(17); w.U16(12); w.Write(0UL); // offscreen bitmap cache
             w.U16(20); w.U16(8); w.Write(0u); // virtual channel compression
             w.U16(12); w.U16(8); w.Write(0u); // sound
+            if (options.RemoteAppAlias is not null)
+            {
+                w.U16(23); w.U16(8); w.Write(1u);
+                w.U16(24); w.U16(11); w.Write(1u); w.Write((byte)0); w.U16(0);
+            }
             if (share.Info.MaxFastPathUpdateBytes > 0)
             {
                 w.U16(26); w.U16(8); w.Write((uint)share.Info.MaxFastPathUpdateBytes);

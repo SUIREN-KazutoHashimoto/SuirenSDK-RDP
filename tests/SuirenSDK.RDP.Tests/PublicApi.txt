@@ -1,3 +1,6 @@
+abstract SuirenSDK.RDP.IRdpLicenseStore
+  Byte[] Read(SuirenSDK.RDP.RdpLicenseKey) [key]
+  Void Write(SuirenSDK.RDP.RdpLicenseKey, System.ReadOnlyMemory`1[System.Byte]) [key, license]
 sealed SuirenSDK.RDP.RdpAudioBlock : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioBlock]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -102,6 +105,12 @@ sealed SuirenSDK.RDP.RdpBitmap : SuirenSDK.RDP.RdpEvent
   Void set_Y(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpBitmap, SuirenSDK.RDP.RdpBitmap) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpBitmap, SuirenSDK.RDP.RdpBitmap) [left, right]
+sealed SuirenSDK.RDP.RdpBrokerReferralException : System.IO.IOException
+  implements System.Runtime.Serialization.ISerializable
+  System.String TargetFqdn
+  System.String get_TargetFqdn() []
+  UInt32 SessionId
+  UInt32 get_SessionId() []
 sealed SuirenSDK.RDP.RdpCertificateDecision : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -155,20 +164,30 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   SuirenSDK.RDP.RdpGatewayOptions get_Gateway() []
   SuirenSDK.RDP.RdpGraphicsMode GraphicsMode init
   SuirenSDK.RDP.RdpGraphicsMode get_GraphicsMode() []
+  SuirenSDK.RDP.RdpLicenseOptions Licensing init
+  SuirenSDK.RDP.RdpLicenseOptions get_Licensing() []
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnRevocationUnavailable init
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnRevocationUnavailable() []
   System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnSelfSignedCertificate init
   System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnSelfSignedCertificate() []
+  System.Nullable`1[System.UInt32] BrokerSessionId init
+  System.Nullable`1[System.UInt32] get_BrokerSessionId() []
   System.String ClientName init
+  System.String CollectionName init
+  System.String RemoteAppAlias init
   System.String ToString() []
   System.String get_ClientName() []
+  System.String get_CollectionName() []
+  System.String get_RemoteAppAlias() []
   System.TimeSpan ConnectTimeout init
   System.TimeSpan get_ConnectTimeout() []
   UInt32 KeyboardLayout init
   UInt32 get_KeyboardLayout() []
   Void .ctor() []
   Void set_BitsPerPixel(Int32) [value]
+  Void set_BrokerSessionId(System.Nullable`1[System.UInt32]) [value]
   Void set_ClientName(System.String) [value]
+  Void set_CollectionName(System.String) [value]
   Void set_ConnectTimeout(System.TimeSpan) [value]
   Void set_EnableAudioInput(Boolean) [value]
   Void set_EnableAudioOutput(Boolean) [value]
@@ -184,9 +203,11 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_GraphicsMode(SuirenSDK.RDP.RdpGraphicsMode) [value]
   Void set_Height(Int32) [value]
   Void set_KeyboardLayout(UInt32) [value]
+  Void set_Licensing(SuirenSDK.RDP.RdpLicenseOptions) [value]
   Void set_OnRevocationUnavailable(System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
   Void set_OnSelfSignedCertificate(System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
   Void set_ReceivePointerUpdates(Boolean) [value]
+  Void set_RemoteAppAlias(System.String) [value]
   Void set_RequireKerberosForDelegation(Boolean) [value]
   Void set_TcpRetryCount(Int32) [value]
   Void set_Width(Int32) [value]
@@ -564,6 +585,52 @@ abstract sealed SuirenSDK.RDP.RdpJapaneseKeys : System.Object
   static SuirenSDK.RDP.RdpScanKey get_Hiragana() []
   static SuirenSDK.RDP.RdpScanKey get_NonConvert() []
   static SuirenSDK.RDP.RdpScanKey get_Yen() []
+sealed SuirenSDK.RDP.RdpLicenseKey : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLicenseKey]
+  Boolean Equals(SuirenSDK.RDP.RdpLicenseKey) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpLicenseKey <Clone>$() []
+  System.String Company init
+  System.String Product init
+  System.String Scope init
+  System.String ToString() []
+  System.String get_Company() []
+  System.String get_Product() []
+  System.String get_Scope() []
+  UInt32 Version init
+  UInt32 get_Version() []
+  Void .ctor(UInt32, System.String, System.String, System.String) [Version, Scope, Company, Product]
+  Void Deconstruct(UInt32 ByRef, System.String ByRef, System.String ByRef, System.String ByRef) [Version, Scope, Company, Product]
+  Void set_Company(System.String) [value]
+  Void set_Product(System.String) [value]
+  Void set_Scope(System.String) [value]
+  Void set_Version(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLicenseKey, SuirenSDK.RDP.RdpLicenseKey) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLicenseKey, SuirenSDK.RDP.RdpLicenseKey) [left, right]
+sealed SuirenSDK.RDP.RdpLicenseOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLicenseOptions]
+  Boolean Equals(SuirenSDK.RDP.RdpLicenseOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean RequestNewLicense init
+  Boolean get_RequestNewLicense() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.IRdpLicenseStore Store init
+  SuirenSDK.RDP.IRdpLicenseStore get_Store() []
+  SuirenSDK.RDP.RdpLicenseOptions <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] DeviceId init
+  System.ReadOnlyMemory`1[System.Byte] get_DeviceId() []
+  System.String CertificateSha256 init
+  System.String ToString() []
+  System.String get_CertificateSha256() []
+  Void .ctor(SuirenSDK.RDP.IRdpLicenseStore, System.String, System.ReadOnlyMemory`1[System.Byte]) [Store, CertificateSha256, DeviceId]
+  Void Deconstruct(SuirenSDK.RDP.IRdpLicenseStore ByRef, System.String ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Store, CertificateSha256, DeviceId]
+  Void set_CertificateSha256(System.String) [value]
+  Void set_DeviceId(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_RequestNewLicense(Boolean) [value]
+  Void set_Store(SuirenSDK.RDP.IRdpLicenseStore) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLicenseOptions, SuirenSDK.RDP.RdpLicenseOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLicenseOptions, SuirenSDK.RDP.RdpLicenseOptions) [left, right]
 sealed SuirenSDK.RDP.RdpLogonNotification : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpLogonNotification]
@@ -799,6 +866,67 @@ sealed SuirenSDK.RDP.RdpRegion : System.ValueType
   Void set_Y(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpRegion, SuirenSDK.RDP.RdpRegion) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpRegion, SuirenSDK.RDP.RdpRegion) [left, right]
+sealed SuirenSDK.RDP.RdpRemoteAppResult : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRemoteAppResult]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpRemoteAppResult) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Launched
+  Boolean get_Launched() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpRemoteAppResult <Clone>$() []
+  System.String ToString() []
+  UInt16 Result init
+  UInt16 get_Result() []
+  UInt32 SystemCode init
+  UInt32 get_SystemCode() []
+  Void .ctor(UInt16, UInt32) [Result, SystemCode]
+  Void Deconstruct(UInt16 ByRef, UInt32 ByRef) [Result, SystemCode]
+  Void set_Result(UInt16) [value]
+  Void set_SystemCode(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRemoteAppResult, SuirenSDK.RDP.RdpRemoteAppResult) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRemoteAppResult, SuirenSDK.RDP.RdpRemoteAppResult) [left, right]
+sealed SuirenSDK.RDP.RdpRemoteWindow : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRemoteWindow]
+  Boolean Created init
+  Boolean Deleted init
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpRemoteWindow) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean get_Created() []
+  Boolean get_Deleted() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpRemoteWindow <Clone>$() []
+  System.Nullable`1[System.Byte] ShowState init
+  System.Nullable`1[System.Byte] get_ShowState() []
+  System.Nullable`1[System.Int32] Height init
+  System.Nullable`1[System.Int32] Width init
+  System.Nullable`1[System.Int32] X init
+  System.Nullable`1[System.Int32] Y init
+  System.Nullable`1[System.Int32] get_Height() []
+  System.Nullable`1[System.Int32] get_Width() []
+  System.Nullable`1[System.Int32] get_X() []
+  System.Nullable`1[System.Int32] get_Y() []
+  System.String Title init
+  System.String ToString() []
+  System.String get_Title() []
+  UInt32 Id init
+  UInt32 get_Id() []
+  Void .ctor(UInt32, Boolean, Boolean) [Id, Created, Deleted]
+  Void Deconstruct(UInt32 ByRef, Boolean ByRef, Boolean ByRef) [Id, Created, Deleted]
+  Void set_Created(Boolean) [value]
+  Void set_Deleted(Boolean) [value]
+  Void set_Height(System.Nullable`1[System.Int32]) [value]
+  Void set_Id(UInt32) [value]
+  Void set_ShowState(System.Nullable`1[System.Byte]) [value]
+  Void set_Title(System.String) [value]
+  Void set_Width(System.Nullable`1[System.Int32]) [value]
+  Void set_X(System.Nullable`1[System.Int32]) [value]
+  Void set_Y(System.Nullable`1[System.Int32]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRemoteWindow, SuirenSDK.RDP.RdpRemoteWindow) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRemoteWindow, SuirenSDK.RDP.RdpRemoteWindow) [left, right]
 sealed SuirenSDK.RDP.RdpRevocationWarning : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpRevocationWarning]
   Boolean Equals(SuirenSDK.RDP.RdpRevocationWarning) [other]

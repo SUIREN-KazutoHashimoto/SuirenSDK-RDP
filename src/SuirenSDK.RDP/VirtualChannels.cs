@@ -36,6 +36,7 @@ public sealed partial class RdpSession
 {
     private readonly Dictionary<int, ChannelAssembly> assemblies = new();
     private readonly DisplayControl display;
+    private readonly RemoteProgram? remoteProgram;
     private readonly GraphicsChannel? graphicsChannel;
 
     private async ValueTask HandleChannelAsync(int id, ReadOnlyMemory<byte> fragment, CancellationToken token)
@@ -89,6 +90,12 @@ public sealed partial class RdpSession
                 }
                 if (display.Process(data, pending) is { } response)
                     await WriteChannelAsync(id, response, token).ConfigureAwait(false);
+                return;
+            }
+            if (remoteProgram is not null && share.Mcs.Channels.TryGetValue("rail", out int rail) && id == rail)
+            {
+                foreach (var reply in remoteProgram.Process(data, Info, pending))
+                    await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
                 return;
             }
             if (outputAudio is not null && share.Mcs.Channels.TryGetValue("rdpsnd", out int sound) && id == sound)

@@ -13,7 +13,7 @@ internal static class TlsTransport
         Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? onRevocationUnavailable = null,
         int port = 3389, IProgress<RdpStage>? progress = null,
         Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? onSelfSignedCertificate = null,
-        Action<byte>? negotiatedFlags = null)
+        Action<byte>? negotiatedFlags = null, string? collection = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
@@ -31,7 +31,7 @@ internal static class TlsTransport
         {
             // Write/read using the plain stream only for X.224 security negotiation.
             deadline.Token.ThrowIfCancellationRequested();
-            await transport.WriteAsync(SecurityNegotiation.CreateRequest(), deadline.Token).ConfigureAwait(false);
+            await transport.WriteAsync(ConnectionBroker.ConnectionRequest(collection), deadline.Token).ConfigureAwait(false);
             await transport.FlushAsync(deadline.Token).ConfigureAwait(false);
             var selection = await SecurityNegotiation.ReadConfirmAsync(transport, deadline.Token).ConfigureAwait(false);
             negotiatedFlags?.Invoke(selection.ServerFlags);

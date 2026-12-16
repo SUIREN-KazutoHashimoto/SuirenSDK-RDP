@@ -3,9 +3,9 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
-string? host = null, clientName = null, gateway = null;
+string? host = null, clientName = null, gateway = null, collection = null, remoteApp = null;
 int gatewayPort = 443;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
@@ -38,6 +38,8 @@ for (int i = 0; i < args.Length; i++)
             break;
         case "--scale" when int.TryParse(args[i], out scale) && scale is >= 100 and <= 500: break;
         case "--host": host = args[i]; break;
+        case "--collection": collection = args[i]; break;
+        case "--remote-app": remoteApp = args[i]; break;
         case "--gateway-windows" when Uri.CheckHostName(args[i]) == UriHostNameType.Dns: gateway = args[i]; break;
         case "--gateway-port" when int.TryParse(args[i], out gatewayPort) && gatewayPort is > 0 and <= 65535: break;
         case "--port" when int.TryParse(args[i], out port) && port is > 0 and <= 65535: break;
@@ -51,6 +53,13 @@ for (int i = 0; i < args.Length; i++)
 if (gateway is null && seen.Contains("--gateway-port")) return Invalid();
 if (gateway is not null && (!seen.Contains("--strict-tls") || checkTls || seen.Contains("--reliable-udp") ||
     seen.Contains("--tcp-retries") || gateway.Length > 253)) return Invalid();
+if ((collection is not null || remoteApp is not null) && (!seen.Contains("--strict-tls") || !view)) return Invalid();
+if (remoteApp is not null && (resizeWidth != 0 || seen.Contains("--fit-window") ||
+    seen.Any(arg => arg.StartsWith("--gfx", StringComparison.Ordinal)))) return Invalid();
+static bool ValidAlias(string s, int max) => s.Length > 0 && s.Length <= max &&
+    s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') &&
+    char.IsAsciiLetterOrDigit(s[0]) && char.IsAsciiLetterOrDigit(s[^1]);
+if ((remoteApp is not null && !ValidAlias(remoteApp,128)) || (collection is not null && !ValidAlias(collection,64))) return Invalid();
 bool checkAudio = seen.Contains("--check-audio");
 if (checkAudio && (checkTls || mcsOnly || view || observeMinutes > 0)) return Invalid();
 bool fitWindow = seen.Contains("--fit-window");
@@ -109,6 +118,8 @@ try
         {
             UseWindowsAuthentication = true, Port = gatewayPort
         },
+        CollectionName = collection,
+        RemoteAppAlias = remoteApp,
         TcpRetryCount = tcpRetries,
         ClientName = clientName,
         KeyboardLayout = layout,
@@ -174,6 +185,12 @@ try
     return result;
 }
 catch (OperationCanceledException) { progress.Mark(CliStage.Cancelled); Console.Error.WriteLine("Cancelled."); return 130; }
+catch (RdpBrokerReferralException)
+{
+    progress.Mark(CliStage.Failed);
+    Console.Error.WriteLine("Broker referral received. No automatic redirection. Verify the destination separately.");
+    return 1;
+}
 catch (RdpException error) { progress.Mark(CliStage.Failed); Console.Error.WriteLine(error.Message); return 1; }
 catch (Exception) { progress.Mark(CliStage.Failed); Console.Error.WriteLine("Local CLI operation failed."); return 1; }
 

@@ -23,7 +23,8 @@ public sealed partial class RdpSession
     private void ResetGraphics(RdpSessionInfo? info)
     {
         fragments = info?.MaxFastPathUpdateBytes > 0 ? new() : null;
-        orders = info?.DrawingOrdersEnabled == true ? new(info) : null;
+        orders = info is not null && (info.DrawingOrdersEnabled || remoteProgram is not null)
+            ? new(info, remoteProgram is null ? null : pending) : null;
     }
 
     private void ReadOrders(PacketReader body, int count)

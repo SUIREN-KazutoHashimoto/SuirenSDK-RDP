@@ -97,6 +97,15 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                             first = false;
                         }
                     }
+                    else if (next is RdpRemoteAppResult program)
+                    {
+                        if (!program.Launched)
+                        {
+                            Console.Error.WriteLine($"RemoteApp launch failed (result {program.Result}).");
+                            throw new InvalidOperationException("RemoteApp launch was rejected.");
+                        }
+                        Console.WriteLine("RemoteApp launch confirmed by the server.");
+                    }
                     else if (next is RdpGraphicsPipelineReady pipeline)
                     {
                         progress.Mark(CliStage.GraphicsPipelineReady);

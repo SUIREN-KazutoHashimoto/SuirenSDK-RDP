@@ -8,6 +8,9 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+if (new RdpClientOptions().Licensing is not null || new RdpRemoteAppResult(3,0).Launched ||
+    new RdpClientOptions { CollectionName = "Collection01", RemoteAppAlias = "editor" }.RemoteAppAlias != "editor")
+    throw new Exception("Unexpected RDS options.");
 if (new RdpClientOptions().Gateway is not null ||
     new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }.Port != 443)
     throw new Exception("Unexpected RD Gateway default.");

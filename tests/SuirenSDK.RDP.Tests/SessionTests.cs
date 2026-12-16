@@ -36,6 +36,24 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        var remoteOptions = options with { RemoteAppAlias = "editor" };
+        byte[] railCaps = [5,0,0,0,..general,..bitmap,..input,23,0,8,0,1,0,0,0,24,0,11,0,1,0,0,0,0,0,0];
+        byte[] railDemand = Control(1, RdpWire.Build(w =>
+        {
+            w.Write(ShareId); w.U16(0); w.U16(railCaps.Length); w.Write(railCaps); w.Write(0u);
+        }));
+        var railStream = new ScriptedStream([..Indication(License),..Indication(railDemand),
+            ..Indication([..sync,..cooperate,..grant,..font])]);
+        await SessionActivation.OpenAsync(new(railStream,User,Io), remoteOptions, IPAddress.Loopback,default);
+        McsTests.Check(railStream.Sent[0].AsSpan().IndexOf(Convert.FromHexString("51810000")) >= 0 &&
+            railStream.Sent[1].AsSpan().EndsWith(railCaps.AsSpan()[^19..]),
+            "RemoteApp requests INFO_RAIL and confirms RAIL and window capabilities");
+        try
+        {
+            await SessionActivation.OpenAsync(new(new ScriptedStream(sequence),User,Io),remoteOptions,IPAddress.Loopback,default);
+            throw new Exception("RemoteApp activated without capabilities.");
+        }
+        catch (RdpUnsupportedException) { McsTests.Check(true,"RemoteApp cannot silently activate a desktop session"); }
         byte[] richBitmap = (byte[])bitmap.Clone();
         richBitmap[4] = 24;
         byte[] richCaps = [5, 0, 0, 0, .. general, .. richBitmap, .. input,

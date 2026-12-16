@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.4.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.4.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.5.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.5.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.4.0 の検証範囲
+## 2.5.0 の検証範囲
 
-WebSocket に対応した RD Gateway を選択できます。既定は直接接続です。ゲートウェイ経由の接続は試験機能で、実環境での相互運用は未確認です。
+RDS コレクション、RemoteApp、端末単位のライセンス交換を試験機能として追加しました。実際の RDS 環境での相互運用は未確認です。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,12 +13,14 @@ WebSocket に対応した RD Gateway を選択できます。既定は直接接�
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.4.0 で実機未検証の項目 | RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 2.5.0 で実機未検証の項目 | RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| RDS（試験機能） | `CollectionName` は初回のコレクション名、`RemoteAppAlias` は公開済みの別名です。`RdpBrokerReferralException` は未確認の転送先を示します。自動で接続し直しません。ウィンドウ情報は `RdpRemoteWindow`、起動結果は `RdpRemoteAppResult` で通知します。 |
+| RDS CAL（試験機能） | 端末単位のライセンス交換は `Licensing` で明示的に有効化します。独立に照合したライセンス用証明書の SHA-256、実際の端末に固有の安定した 16 バイトの識別子、保護された `IRdpLicenseStore` が必要です。新規ライセンスの要求は既定で無効です。 |
 | RD Gateway（試験機能） | `Gateway = new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }` で、現在の Windows アカウントによる Negotiate を使います。アプリで認証する場合は代わりに `AcquirePaaCookieAsync` を設定します。プロキシは `Proxy` で指定できます。ゲートウェイと接続先の双方で標準 TLS 検証が必要です。 |
 | 動的仮想チャネルの UDP 経路（試験機能） | `EnableReliableUdp = true` で RDP-UDP v1 の信頼性付き経路を許可します。既定は無効です。追加の TLS 検証は例外を許可しません。`ReliableUdpReady` はトンネル確立、`FirstReliableUdpData` は最初のデータ受信を示します。 |
 | RDP 8 描画（試験機能） | `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.RemoteFx` または `RdpGraphicsMode.Progressive` を指定します。既定は `Classic` です。サーバーがチャネルを開いた場合は `RdpGraphicsPipelineReady` で合意を通知し、フレーム終端で更新領域を `RdpBitmap` として渡します。サーバーが開かなかった場合も従来の更新を引き続き受信できます。固定サイズ専用で、NSCodec と描画チャネル単独のリサイズには未対応です。 |
@@ -91,6 +93,18 @@ WebSocket に対応した RD Gateway でのみ使用できます。次の例は�
 * PAA 対応のゲートウェイでは、アプリが必要な本人確認や多要素認証を行い、`AcquirePaaCookieAsync` で発行元のバイナリ Cookie を返せます。呼び出しごとに新しいバイト配列を渡し、キャンセルに対応してください。SDK は送信後にその配列を消去します。認証方式は 1 つだけ指定します。手動認証が必要なら `ConnectTimeout` を最長 5 分まで設定できます。
 * [MS-TSGU](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-tsgu/) の WebSocket 経由の方式が対象です。2 本の HTTP 接続、RPC over HTTP、再認証、同意文面の表示、アイドル時間の強制、検疫には対応しません。未対応のポリシーが必要な場合や要求した転送が禁止されている場合は接続を終了します。
 
+## RDS と RemoteApp
+
+```powershell
+.\SuirenSDK.RDP.Cli.exe --host broker.example.org --strict-tls --view --collection Collection01 --remote-app editor --debug
+```
+
+* コレクション名は TLS 開始前にルーティング情報として送られます。機密情報を指定しないでください。ブローカーの通知を受けた場合は元の接続を終了します。`RdpBrokerReferralException.TargetFqdn` は未確認の値です。アプリ側で許可リストと照合し、利用者が接続を認めた場合だけ `CollectionName` を外し、`BrokerSessionId` を指定して新しく認証してください。サーバーが送った資格情報、アドレス、証明書を流用しません。
+* 公開済みの RemoteApp の別名を 1 つ指定します。先頭の縦棒 2 本、実行ファイルのパス、引数は指定しません。固定サイズの Classic 描画を使います。起動応答は OS ログオンの確認とは別です。GUI は `RdpRemoteWindow` の通知を表示に利用できます。タイトルは未検証の文字列で、ログへの記録は避けてください。ローカルウィンドウへの統合、拡張 RAIL、アイコン表示は未対応です。
+* 端末ライセンスの交換は SDK 専用です。アプリは正規にライセンスされた端末に紐づく保護ストアを提供します。`Read` は該当する CAL のコピーを返し、`Write` は戻る前に内容を保護して保存します。パス、ログ、端末名の変更で識別子が変わらないようにしてください。別端末のライセンスは使用しないでください。
+* `RdpLicenseOptions.RequestNewLicense` は既定で無効です。発行を許可された環境でのみ有効にしてください。標準 TLS 検証に加え、ライセンス交換用 X.509 証明書の固定 SHA-256 と期限、RSA 2048～4096 ビットが必要です。ライセンス用証明書を省略する方式は対象外です。新規要求時のユーザー名と端末名は ASCII のみ、CAL は 12,000 バイト以下です。規格上の旧式の暗号処理は TLS 内部のライセンス交換に限定しています。
+* 参照仕様は [MS-RDPBCGR](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/)、[MS-RDPERP](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdperp/)、[MS-RDPELE](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpele/) です。
+
 ## 描画の計測
 
 CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描画拡張を要求し、終了時に集計値を出力します。描画命令を有効にした場合は、合成用にデスクトップ 1 面と 3 種類各 128 件のキャッシュを追加で使用します。終了時や再有効化時に破棄します。
@@ -112,7 +126,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.4.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.5.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -134,7 +148,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.4.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.5.0]" />
 </ItemGroup>
 ```
 
@@ -144,11 +158,11 @@ Windows では `tests/SuirenSDK.RDP.PackageTests/WinForms.cs` が SDK のみを�
 
 ## 対応する経路
 
-X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
+X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → ライセンス確認 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
 
 共通デスクトップの fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、対応サーバーでの X1/X2、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。各辺 200–8192、全体で 16,588,800 画素まで を指定でき、接続後の寸法は `session.Info` で取得できます。
 
-追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、上記以外の描画命令、fast-path 入力、バルク圧縮は対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
+後述の条件を満たさない RDS ライセンス交換、YCoCg 圧縮、上記以外の描画命令、fast-path 入力、バルク圧縮は対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
 ビューアーは最大 32 × 32 のカラー・カーソルと既定／非表示の切り替えに対応します。SDK で受信するには `ReceivePointerUpdates = true` を指定します。サーバーの座標通知でローカルのマウス位置を移動することはありません。
 
@@ -177,6 +191,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--view` での Ctrl+Alt+End | 接続先に Ctrl+Alt+Delete を送信します。Alt+F4 はビューアーを閉じます。 |
 | `--gfx` / `--gfx-progressive` | 32 bpp で RDP 8 描画を要求します。固定サイズの `--view` でどちらか一方を使えます。 |
 | `--gfx-avc420` / `--gfx-avc444` | 固定サイズの `--view` で Windows 標準の H.264 デコーダーを使う描画モードを要求します。 |
+| `--collection` / `--remote-app` | コレクション名または公開アプリの別名を指定します。`--strict-tls --view` が必要です。 |
 | `--gateway-windows` / `--gateway-port` | ゲートウェイの DNS 名と任意のポート（既定 443）を指定します。現在の Windows アカウントを使います。`--strict-tls` が必要です。 |
 | `--reliable-udp` | `--view` で動的仮想チャネルに信頼性付き UDP の使用を許可します。 |
 | `--graphics-extensions` | 分割更新と対応する描画命令を要求します。 |
@@ -237,7 +252,7 @@ SDK で `EnableDisplayControl = true` を指定すると、ディスプレイ制
 3. `--view --debug --require-kerberos-for-delegation` で方式、公開鍵の確認、ログオン通知、初回描画の順に確認します。キーボード、マウス、クライアント名は接続先でも確認してください。
 4. 検証結果には OS バージョン、SDK 版、確認できた段階だけを記録します。アカウント、ホスト名、証明書情報、画面内容は記録しません。
 
-実機では短いホスト名で証明書の名前不一致が発生し、証明書の対象となる FQDN を指定して標準の TLS 検証が通りました。名前不一致の場合は接続先と証明書の DNS 名を照合してください。追加ライセンス交換の必要な RDS 構成には対応していません。
+実機では短いホスト名で証明書の名前不一致が発生し、証明書の対象となる FQDN を指定して標準の TLS 検証が通りました。名前不一致の場合は接続先と証明書の DNS 名を照合してください。CLI は端末ライセンスの発行要求を行いません。
 
 ## 接続の診断
 
