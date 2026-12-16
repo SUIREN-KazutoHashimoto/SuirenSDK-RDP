@@ -1,6 +1,6 @@
 {
-  "version": "1.7.0",
-  "previousVersion": "1.6.0",
-  "baseCommit": "4ee3352d6709f0e1581946c63102c84ff427175cf460c2fbdf12164d57f59adc",
-  "notes": "## 1.7.0 — 複数セッションの管理\n\n* RdpSessionManager に接続を登録し、ローカル ID ごとに状態、通信量、描画統計を取得できます。\n* 通信断とタイムアウト後の明示的な再接続で、管理 ID を維持します。再接続の重複を防ぎ、削除と行き違った新しい接続は閉じます。\n* CLI の --debug にデータ量の集計を追加しました。通信内容、キー、接続先の識別情報は統計に含めません。\n\n通信断と複数セッションの試験は合成ストリームです。実環境で同一の Windows ログオンセッションへの復帰は未確認です。"
+  "version": "1.8.0",
+  "previousVersion": "1.7.0",
+  "baseCommit": "e513fb791ae53240816666bd920f41f766f1d65131502a78f8dcd32b5262fb60",
+  "notes": "## 1.8.0 — GUI での表示とポインター変換\n\n* RdpSession.PresentAsync はアプリ指定の SynchronizationContext で一度に 1 件の画面・セッションイベントを処理します。\n* 更新領域だけを CopyRegionTo でコピーできます。RdpViewport は縦横比を維持した表示に合わせて入力座標を変換し、余白へのクリックを除外します。\n* NuGet を参照する独立した WinForms 描画試験を更新しました。\n\nSDK はウィンドウや UI フレームワークに依存しません。実接続による GUI の長時間利用は未確認です。"
 }

@@ -2,23 +2,20 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 1.7.0 の対応範囲
-
-`RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。
-
-`EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。
-
-`EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。
-
-クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。
-
-`RdpJapaneseKeys` に変換・無変換・かな・円記号などのスキャンコードを用意しました。`SendKeyChordAsync` は 1〜16 キーをまとめて送り、すでに押されていたキーを維持します。フォーカスを失ったら `ReleasePressedKeysAsync` で解放できます。`SendCommittedTextAsync` は最大 4096 UTF-16 コード単位の確定文字列を検証してからサロゲートペアを維持して分割送信します。送信途中のキャンセルでは一部が届いている場合があります。`SupportsExtendedMouse` が有効なときは X1/X2 を送れます。`SendScrollAsync` は Windows の符号付き 16 ビットのホイール量を扱います。
-
-`EnableMultifragmentUpdates` はサーバーが対応する場合に 4 MiB までの fast-path 分割更新を受信します。`EnableDrawingOrders` は 24/32 bpp で Order 能力を交換した場合に OpaqueRect、MemBlt、Rev.1 の一時キャッシュを有効にします。どちらも既定は無効です。有効時も描画結果は `RdpBitmap` で届きます。`session.GraphicsStatistics` は累積の矩形数・画素数・画像や描画命令の本体バイト数・デコード時間です。ネットワーク待ちや GUI 描画時間は含みません。
-
-`RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 250・500・1000 ミリ秒の間隔で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。
+## 1.8.0 の対応範囲
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
+
+| 機能 | SDK の使い方 |
+| --- | --- |
+| GUI での表示 | `PresentAsync` は受信したイベントと更新領域を指定の UI コンテキストへ順番に渡します。コールバックを待つ間は次の受信に進みません。イベントごとに必要な領域だけを `CopyRegionTo` でアプリのバッファへコピーできます。`RdpViewport` は縦横比を維持して表示するアプリのポインター座標変換に使えます。 |
+| 複数接続 | `RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。 |
+| 音声 | `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。 |
+| モニター | `EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。 |
+| クリップボード | クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。 |
+| 日本語入力とマウス | `RdpJapaneseKeys` に変換・無変換・かな・円記号などのスキャンコードを用意しました。`SendKeyChordAsync` は 1〜16 キーをまとめて送り、すでに押されていたキーを維持します。フォーカスを失ったら `ReleasePressedKeysAsync` で解放できます。`SendCommittedTextAsync` は最大 4096 UTF-16 コード単位の確定文字列を検証してからサロゲートペアを維持して分割送信します。送信途中のキャンセルでは一部が届いている場合があります。`SupportsExtendedMouse` が有効なときは X1/X2 を送れます。`SendScrollAsync` は Windows の符号付き 16 ビットのホイール量を扱います。 |
+| 画像の展開 | `EnableMultifragmentUpdates` はサーバーが対応する場合に 4 MiB までの fast-path 分割更新を受信します。`EnableDrawingOrders` は 24/32 bpp で Order 能力を交換した場合に OpaqueRect、MemBlt、Rev.1 の一時キャッシュを有効にします。どちらも既定は無効です。有効時も描画結果は `RdpBitmap` で届きます。`session.GraphicsStatistics` は累積の矩形数・画素数・画像や描画命令の本体バイト数・デコード時間です。ネットワーク待ちや GUI 描画時間は含みません。 |
+| 切断と再接続 | `RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 250・500・1000 ミリ秒の間隔で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。 |
 
 ## 複数接続を扱う場合
 
@@ -37,7 +34,36 @@ if (status.Termination?.Reason is RdpDisconnectReason.TransportLost or RdpDiscon
 
 管理 ID はプロセス内の識別子です。再接続後は新しいセッションのイベント受信を開始します。以前のキー入力、クリップボードや音声は再送しません。サーバーからのログオフ、利用者による終了や認証エラーは管理 API の再接続対象にしません。`TrafficStatistics` は MCS のユーザーデータと fast-path 本体の合計で、TCP・TLS のヘッダーは含みません。アイドル画面では長時間データが来ない場合があります。
 
-## GUI からの利用例
+## UI スレッドで変更領域を描く
+
+ウィンドウを作成した後、UI スレッドの `SynchronizationContext.Current` を取得してください。次の例ではコールバックが BGRA32 の所有コピーを受け取ります。画面部分の処理だけを示しています。入力、音声、ログオン通知、クリップボード等も同じイベントループで処理します。
+
+```csharp
+using SuirenSDK.RDP;
+
+static Task RenderAsync(RdpSession session, SynchronizationContext ui,
+    Action<RdpRegion, byte[], int> update, CancellationToken token)
+{
+    return session.PresentAsync((frame, ct) =>
+    {
+        var region = frame.DirtyRegion;
+        if (!region.IsEmpty)
+        {
+            int stride = region.Width * 4;
+            var copy = new byte[stride * region.Height];
+            frame.Desktop.CopyRegionTo(region, copy, stride);
+            update(region, copy, stride);
+        }
+        return ValueTask.FromResult(true);
+    }, ui, token);
+}
+```
+
+`frame.Desktop` はコールバックの間だけ有効です。受信を中断してセッションを開いたままにするには false を返します。同じセッションで別の受信ループを開始しないでください。読み取り中にキャンセルすると接続は終了します。UI スレッドから同期的に待たず、常に await します。
+
+画面の表示サイズやリモートの解像度が変わるたびに `new RdpViewport(session.Info, clientWidth, clientHeight)` を作り直し、`Bounds` に画面を描画します。`TryMapPointer(clientX, clientY, out int x, out int y)` が true の場合だけリモートへ入力します。
+
+## イベントを直接読み取る場合
 
 接続先、資格情報、キャンセルトークンはアプリから渡します。表示処理はアプリの UI スレッドに切り替えてください。
 
@@ -119,4 +145,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.7.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.8.0)

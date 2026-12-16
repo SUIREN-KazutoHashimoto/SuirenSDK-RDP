@@ -17,7 +17,8 @@ internal static class GuiConsumer
         try
         {
             if (locked.Stride != desktop.Stride) throw new Exception("Unexpected test bitmap stride.");
-            var snapshot = desktop.Bgra32.ToArray();
+            var snapshot = new byte[locked.Stride * desktop.Height];
+            desktop.CopyRegionTo(new RdpRegion(0, 0, desktop.Width, desktop.Height), snapshot, locked.Stride);
             Marshal.Copy(snapshot, 0, locked.Scan0, snapshot.Length);
         }
         finally { image.UnlockBits(locked); }

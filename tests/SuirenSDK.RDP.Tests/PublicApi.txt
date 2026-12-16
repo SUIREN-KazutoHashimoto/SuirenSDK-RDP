@@ -372,6 +372,7 @@ sealed SuirenSDK.RDP.RdpDesktopBuffer : System.Object
   System.ReadOnlyMemory`1[System.Byte] Bgra32
   System.ReadOnlyMemory`1[System.Byte] get_Bgra32() []
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo) [info]
+  Void CopyRegionTo(SuirenSDK.RDP.RdpRegion, System.Span`1[System.Byte], Int32) [region, destination, stride]
   Void Dispose() []
 sealed SuirenSDK.RDP.RdpDisconnectReason : System.Enum
   implements System.IComparable
@@ -678,6 +679,50 @@ abstract SuirenSDK.RDP.RdpPointerUpdate : SuirenSDK.RDP.RdpEvent
   System.String ToString() []
   static Boolean op_Equality(SuirenSDK.RDP.RdpPointerUpdate, SuirenSDK.RDP.RdpPointerUpdate) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpPointerUpdate, SuirenSDK.RDP.RdpPointerUpdate) [left, right]
+sealed SuirenSDK.RDP.RdpPresentation : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPresentation]
+  Boolean Equals(SuirenSDK.RDP.RdpPresentation) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDesktopBuffer Desktop init
+  SuirenSDK.RDP.RdpDesktopBuffer get_Desktop() []
+  SuirenSDK.RDP.RdpEvent Update init
+  SuirenSDK.RDP.RdpEvent get_Update() []
+  SuirenSDK.RDP.RdpPresentation <Clone>$() []
+  SuirenSDK.RDP.RdpRegion DirtyRegion init
+  SuirenSDK.RDP.RdpRegion get_DirtyRegion() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpEvent, SuirenSDK.RDP.RdpDesktopBuffer, SuirenSDK.RDP.RdpRegion) [Update, Desktop, DirtyRegion]
+  Void Deconstruct(SuirenSDK.RDP.RdpEvent ByRef, SuirenSDK.RDP.RdpDesktopBuffer ByRef, SuirenSDK.RDP.RdpRegion ByRef) [Update, Desktop, DirtyRegion]
+  Void set_Desktop(SuirenSDK.RDP.RdpDesktopBuffer) [value]
+  Void set_DirtyRegion(SuirenSDK.RDP.RdpRegion) [value]
+  Void set_Update(SuirenSDK.RDP.RdpEvent) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPresentation, SuirenSDK.RDP.RdpPresentation) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPresentation, SuirenSDK.RDP.RdpPresentation) [left, right]
+sealed SuirenSDK.RDP.RdpRegion : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRegion]
+  Boolean Equals(SuirenSDK.RDP.RdpRegion) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsEmpty
+  Boolean get_IsEmpty() []
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 Width init
+  Int32 X init
+  Int32 Y init
+  Int32 get_Height() []
+  Int32 get_Width() []
+  Int32 get_X() []
+  Int32 get_Y() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32, Int32, Int32) [X, Y, Width, Height]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef) [X, Y, Width, Height]
+  Void set_Height(Int32) [value]
+  Void set_Width(Int32) [value]
+  Void set_X(Int32) [value]
+  Void set_Y(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRegion, SuirenSDK.RDP.RdpRegion) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRegion, SuirenSDK.RDP.RdpRegion) [left, right]
 sealed SuirenSDK.RDP.RdpRevocationWarning : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpRevocationWarning]
   Boolean Equals(SuirenSDK.RDP.RdpRevocationWarning) [other]
@@ -764,6 +809,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpTrafficStatistics TrafficStatistics
   SuirenSDK.RDP.RdpTrafficStatistics get_TrafficStatistics() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
+  System.Threading.Tasks.Task PresentAsync(System.Func`3[SuirenSDK.RDP.RdpPresentation,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Boolean]], System.Threading.SynchronizationContext, System.Threading.CancellationToken) [present, context=default, token=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] get_Completion() []
@@ -1015,6 +1061,11 @@ sealed SuirenSDK.RDP.RdpTrafficStatistics : System.ValueType
   Void set_SinceLastSend(System.Nullable`1[System.TimeSpan]) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpTrafficStatistics) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpTrafficStatistics) [left, right]
+sealed SuirenSDK.RDP.RdpViewport : System.Object
+  Boolean TryMapPointer(Int32, Int32, Int32 ByRef, Int32 ByRef) [clientX, clientY, desktopX, desktopY]
+  SuirenSDK.RDP.RdpRegion Bounds
+  SuirenSDK.RDP.RdpRegion get_Bounds() []
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32) [desktop, clientWidth, clientHeight]
 abstract sealed SuirenSDK.RDP.SecurityNegotiation : System.Object
   static Byte[] CreateRequest() []
   static SuirenSDK.RDP.SecuritySelection ParseConfirm(System.ReadOnlySpan`1[System.Byte]) [data]

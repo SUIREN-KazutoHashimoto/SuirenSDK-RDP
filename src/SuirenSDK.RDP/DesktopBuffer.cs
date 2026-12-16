@@ -83,6 +83,21 @@ public sealed class RdpDesktopBuffer : IDisposable
         }
     }
 
+    /// <summary>Copy a top-down region into caller-owned storage. Leave destination row padding untouched.</summary>
+    public void CopyRegionTo(RdpRegion region, Span<byte> destination, int stride)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (region.X < 0 || region.Y < 0 || region.Width <= 0 || region.Height <= 0 ||
+            region.Width > Width - region.X || region.Height > Height - region.Y)
+            throw new ArgumentOutOfRangeException(nameof(region));
+        int bytes = region.Width * 4;
+        if (stride < bytes || (long)(region.Height - 1) * stride + bytes > destination.Length)
+            throw new ArgumentException("Destination does not contain the requested rows.", nameof(destination));
+        if (pixels.AsSpan().Overlaps(destination)) throw new ArgumentException("Overlapping desktop memory.", nameof(destination));
+        for (int y = 0; y < region.Height; y++)
+            pixels.AsSpan((region.Y + y) * Stride + region.X * 4, bytes).CopyTo(destination[(stride * y)..]);
+    }
+
     private static byte[] Allocate(RdpSessionInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
@@ -95,6 +110,7 @@ public sealed class RdpDesktopBuffer : IDisposable
     {
         if (disposed) return;
         Array.Clear(pixels);
+        pixels = [];
         HasImage = false;
         disposed = true;
     }

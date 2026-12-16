@@ -10,6 +10,8 @@ Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.C
 _ = audio;
 await using var group = new RdpSessionManager();
 if (group.Snapshot().Count != 0) throw new Exception("Unexpected sessions.");
+Func<RdpSession, Task> presenter = session => session.PresentAsync((frame, _) => ValueTask.FromResult(!frame.DirtyRegion.IsEmpty));
+_ = presenter;
 Func<RdpSession, ValueTask> convert = session => session.SendKeyChordAsync([RdpJapaneseKeys.Convert]);
 _ = convert;
 Func<RdpSession, Task<RdpTermination>> closed = session => session.Completion;
