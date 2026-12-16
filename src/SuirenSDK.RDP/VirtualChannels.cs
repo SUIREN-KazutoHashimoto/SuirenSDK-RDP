@@ -51,6 +51,12 @@ public sealed partial class RdpSession
                     await WriteChannelAsync(id, response, token).ConfigureAwait(false);
                 return;
             }
+            if (share.Mcs.Channels.TryGetValue("cliprdr", out int clip) && id == clip)
+            {
+                foreach (var reply in clipboard.Process(data, pending))
+                    await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
+                return;
+            }
             throw new InvalidDataException("Unknown virtual channel.");
         }
         finally { writeGate.Release(); }
@@ -63,6 +69,8 @@ public sealed partial class RdpSession
         {
             int count = Math.Min(1600, message.Length - i);
             uint flags = (i == 0 ? 1u : 0) | (i + count == message.Length ? 2u : 0);
+            if (share.Mcs.Channels.TryGetValue("cliprdr", out int clip) && id == clip)
+                flags |= 0x10; // CHANNEL_FLAG_SHOW_PROTOCOL
             var data = RdpWire.Build(w =>
             {
                 w.Write((uint)message.Length); w.Write(flags); w.Write(message, i, count);

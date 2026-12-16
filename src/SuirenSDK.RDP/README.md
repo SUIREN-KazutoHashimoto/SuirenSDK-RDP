@@ -36,6 +36,16 @@ static async Task DisplayAsync(string host, NetworkCredential credential,
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。
 - 単一画面で `EnableDisplayControl = true` を指定した場合、`RdpDisplayControlReady` の後に `await session.RequestDesktopResizeAsync(1280, 720, 125)` で画面サイズと表示スケールを要求できます。幅は 200〜4096 の偶数、高さは 200〜2160、スケールは 100〜500 % です。サーバーが通知した画素数の上限も適用します。確定した寸法は `RdpSessionReactivated.Info` を参照してください。
-- RD Gateway、クリップボード、音声は対象外です。
+- RD Gateway、ファイル転送、音声は対象外です。
+
+## テキストのコピーと貼り付け
+
+`EnableClipboardText` は既定で無効です。有効にするときは、信頼できる接続先に限定してください。SDK は OS のクリップボードに触れません。アプリで次の手順に沿って利用者の操作を処理します。
+
+1. `RdpClipboardReady` を待ちます。`RdpClipboardFormatsChanged.HasUnicodeText` でリモートのテキスト提供状況を追跡します。
+2. 利用者が貼り付けを選んだときに `await session.RequestClipboardTextAsync()` を呼び、受信ループで `RdpClipboardText.Text` を受け取ります。要求中に内容が変わった場合や拒否された場合は null です。
+3. 送信時は利用者が選んだ文字列だけを `await session.OfferClipboardTextAsync(text)` に渡します。形式の応答は `RdpClipboardOfferResult` です。承認後は、相手が要求すると文字列を送信します。提供を取り下げるには null を渡します。
+
+NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操作は一つずつ完了を待ちます。テキスト本体やイベントのシリアライズ結果をログに記録しないでください。
 
 [ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/impl/rdp-v0.1-alpha)

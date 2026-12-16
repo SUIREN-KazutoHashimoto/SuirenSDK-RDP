@@ -10,7 +10,15 @@ public sealed record RdpClientOptions
     public int BitsPerPixel { get; init; } = 16;
     /// <summary>Request the optional display control channel. A ready event is required before resizing.</summary>
     public bool EnableDisplayControl { get; init; }
-    internal string[] ChannelNames => EnableDisplayControl ? ["drdynvc"] : [];
+    /// <summary>Opt in to text offers and requests. This never accesses the OS clipboard.</summary>
+    public bool EnableClipboardText { get; init; }
+    internal string[] ChannelNames => (EnableDisplayControl, EnableClipboardText) switch
+    {
+        (true, true) => ["drdynvc", "cliprdr"],
+        (true, false) => ["drdynvc"],
+        (false, true) => ["cliprdr"],
+        _ => []
+    };
 
     public bool ReceivePointerUpdates { get; init; }
     // Japanese 106/109 (type 7, subtype 2) for Japanese HKLs, enhanced 101/102 elsewhere.

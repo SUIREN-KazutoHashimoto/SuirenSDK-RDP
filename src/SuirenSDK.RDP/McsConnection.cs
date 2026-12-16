@@ -62,7 +62,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             foreach (var channelName in names)
             {
                 w.Write(Encoding.ASCII.GetBytes(channelName.PadRight(8, '\0')));
-                w.Write(0x80000000u); // Initialized. No bulk compression.
+                w.Write(channelName == "cliprdr" ? 0x80200000u : 0x80000000u); // Show protocol for cliprdr.
             }
         });
         byte[] conference = RdpWire.Build(w =>

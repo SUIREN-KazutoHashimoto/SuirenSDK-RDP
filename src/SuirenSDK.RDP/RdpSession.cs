@@ -272,6 +272,7 @@ public sealed partial class RdpSession : IAsyncDisposable
     private void Abort()
     {
         Interlocked.Exchange(ref closed, 1);
+        clipboard.Clear();
         share.Mcs.Stream.Dispose();
     }
 
@@ -291,7 +292,11 @@ public sealed partial class RdpSession : IAsyncDisposable
             finally { writeGate.Release(); }
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException) { }
-        finally { await share.Mcs.Stream.DisposeAsync().ConfigureAwait(false); }
+        finally
+        {
+            clipboard.Clear();
+            await share.Mcs.Stream.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     public ValueTask DisposeAsync() => DisconnectAsync();

@@ -52,6 +52,7 @@ await McsTests.RunAsync();
 await SessionTests.RunAsync();
 await DisplayTests.RunAsync();
 await ChannelTests.RunAsync();
+await ClipboardTests.RunAsync();
 if (args is ["--viewer-smoke"]) await SessionTests.ViewerSmokeAsync();
 
 sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)
