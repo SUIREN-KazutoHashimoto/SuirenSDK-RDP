@@ -20,7 +20,7 @@ public enum RdpToggleKeys { None = 0, ScrollLock = 1, NumLock = 2, CapsLock = 4,
 
 public enum RdpPointerAction { Move, LeftDown, LeftUp, RightDown, RightUp, MiddleDown, MiddleUp }
 
-public sealed class RdpSession : IAsyncDisposable
+public sealed partial class RdpSession : IAsyncDisposable
 {
     private readonly ActiveShare share;
     private readonly ShareReader reader;

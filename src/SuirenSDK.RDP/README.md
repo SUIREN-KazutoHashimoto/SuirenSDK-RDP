@@ -28,6 +28,8 @@ static async Task DisplayAsync(string host, NetworkCredential credential,
 
 - `RdpBitmap.Bgra32` は左上原点、行優先の BGRA32 矩形です。描画位置は `X` と `Y`、サイズは `Width` と `Height` です。
 - ログオン通知は `RdpLogonNotification` で確認します。キーボードとマウスの入力にはセッションの `SendKeyAsync` と `SendPointerAsync` を使用します。
+- `KeyboardLayout = 0x0411` で JIS を選択します。リモート IME には `SendKeyAsync` を使います。ローカル IME で確定済みの文字列は `session.Info.SupportsUnicodeInput` を確認し `SendTextAsync` で送れます（1 回 1〜64 UTF-16 コード単位）。同じ操作を二重送信しないでください。未確定の変換状態や候補は転送しません。
+- `SendPauseAsync()` は Pause キーの押下と解放をまとめて送ります。`SendWheelAsync(x, y, delta)` の 1 ノッチは 120 で、正数は上方向です。横方向は `SupportsHorizontalWheel` が真のときに `horizontal: true` を指定します（正数は右）。
 - 読み取りのキャンセルはセッションを終了します。アプリ側でキャンセルと `RdpException` を処理してください。
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。

@@ -7,6 +7,8 @@ namespace SuirenSDK.RDP;
 public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
 {
     public string SecurityProtocol => "TLS + CredSSP (HYBRID)";
+    public bool SupportsUnicodeInput { get; init; }
+    public bool SupportsHorizontalWheel { get; init; }
     public bool SupportsScanCodes => true;
     public bool ReceivePointerUpdates { get; init; }
     public bool SupportsRefreshRect { get; init; }
@@ -173,7 +175,8 @@ internal static class SessionActivation
         p.U32(); p.End(); // sessionId
         int count = caps.U16(); caps.U16();
         RdpSessionInfo? info = null;
-        bool input = false, general = false, refreshRect = false;
+        bool general = false, refreshRect = false;
+        int inputFlags = -1;
         for (int i = 0; i < count; i++)
         {
             int type = caps.U16();
@@ -198,14 +201,19 @@ internal static class SessionActivation
                     info = new(width, height, bpp) { ReceivePointerUpdates = options.ReceivePointerUpdates };
                     break;
                 case 13:
-                    if (input || cap.Remaining != 84) throw new InvalidDataException("Invalid Input capability.");
-                    input = (cap.U16() & 1) != 0;
+                    if (inputFlags >= 0 || cap.Remaining != 84) throw new InvalidDataException("Invalid Input capability.");
+                    inputFlags = cap.U16();
                     break;
             }
         }
         caps.End();
-        if (!general || !input || info is null) throw new RdpUnsupportedException("Required server capabilities missing.");
-        return new(mcs, id, source, info with { SupportsRefreshRect = refreshRect });
+        if (!general || inputFlags < 0 || (inputFlags & 1) == 0 || info is null) throw new RdpUnsupportedException("Required server capabilities missing.");
+        return new(mcs, id, source, info with
+        {
+            SupportsRefreshRect = refreshRect,
+            SupportsUnicodeInput = (inputFlags & 0x10) != 0,
+            SupportsHorizontalWheel = (inputFlags & 0x100) != 0
+        });
     }
 
     internal static byte[] ControlHeader(int type, int source, byte[] body) => RdpWire.Build(w =>
@@ -235,8 +243,10 @@ internal static class SessionActivation
             w.U16(8); w.U16(8);
             w.U16(options.ReceivePointerUpdates ? 1 : 0);
             w.U16(options.ReceivePointerUpdates ? PointerUpdates.Slots : 0);
-            w.U16(13); w.U16(88); w.U16(1); w.U16(0); w.Write(options.KeyboardLayout);
-            w.Write(4u); w.Write(0u); w.Write(12u); w.Write(new byte[64]);
+            w.U16(13); w.U16(88);
+            w.U16(1 | (share.Info.SupportsUnicodeInput ? 0x10 : 0) | (share.Info.SupportsHorizontalWheel ? 0x100 : 0));
+            w.U16(0); w.Write(options.KeyboardLayout);
+            options.WriteKeyboard(w);
             // Remaining MS-RDPBCGR 2.2.7.1 capability sets explicitly disable their optional features.
             w.U16(15); w.U16(8); w.Write(0u); // brush cache
             w.U16(16); w.U16(52); w.Write(new byte[48]); // glyph caches

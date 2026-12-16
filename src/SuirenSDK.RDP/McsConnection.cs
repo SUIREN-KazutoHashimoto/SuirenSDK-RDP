@@ -47,7 +47,7 @@ internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
             var clientName = new byte[32];
             Encoding.Unicode.GetBytes(name, clientName);
             w.Write(clientName);
-            w.Write(4u); w.Write(0u); w.Write(12u); w.Write(new byte[64]);
+            options.WriteKeyboard(w);
             // 32 bpp is requested via WANT_32BPP_SESSION with a 24-bit fallback.
             int depth = options.BitsPerPixel;
             w.U16(depth == 16 ? 0xca03 : 0xca04); w.U16(1); w.Write(0u);

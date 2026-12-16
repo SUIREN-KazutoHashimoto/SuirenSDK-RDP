@@ -36,6 +36,56 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        try { await session.SendWheelAsync(0, 0, 120, true); throw new Exception("Unexpected horizontal wheel."); }
+        catch (RdpException e) when (e.Error == RdpError.Unsupported) { }
+        try { await session.SendTextAsync("A"); throw new Exception("Unexpected Unicode."); }
+        catch (RdpException e) when (e.Error == RdpError.Unsupported)
+        { McsTests.Check(stream.Sent.Count == 6, "Unsupported input stays local"); }
+        var withInput = (byte[])demand.Clone();
+        int inputOffset = withInput.AsSpan().IndexOf(input);
+        withInput[inputOffset + 4] = 0x11;
+        withInput[inputOffset + 5] = 1;
+        var keys = new ScriptedStream([.. Indication(License), .. Indication(withInput),
+            .. Indication([.. sync, .. cooperate, .. grant, .. font])]);
+        var (keyboard, keyReader) = await SessionActivation.OpenAsync(new(keys, User, Io),
+            options with { KeyboardLayout = 0x0411 }, IPAddress.Loopback, default);
+        await using (var target = new RdpSession(keyboard, keyReader))
+        {
+            McsTests.Check(target.Info is { SupportsUnicodeInput: true, SupportsHorizontalWheel: true } &&
+                keys.Sent[1].AsSpan().IndexOf(Convert.FromHexString("0D00580011010000110400000700000002000000")) >= 0,
+                "Confirm Active uses JIS type and supported input flags");
+            foreach (string invalid in new[] { "", "\ud800", "a\0", "\udc00", new string('x', 65) })
+            {
+                try { await target.SendTextAsync(invalid); throw new Exception("Unexpected invalid text."); }
+                catch (ArgumentException) { }
+            }
+            foreach (int delta in new[] { -257, 0, 256 })
+            {
+                try { await target.SendWheelAsync(1, 1, delta); throw new Exception("Invalid wheel delta."); }
+                catch (ArgumentOutOfRangeException) { }
+            }
+            McsTests.Check(keys.Sent.Count == 6, "Reject invalid text and wheel deltas before sending");
+            await target.SendWheelAsync(3, 5, -120);
+            await target.SendWheelAsync(6, 7, 120, true);
+            McsTests.Check(keys.Sent[6].AsSpan()[^8..].SequenceEqual(Convert.FromHexString("0180880303000500")) &&
+                keys.Sent[7].AsSpan()[^8..].SequenceEqual(Convert.FromHexString("0180780406000700")),
+                "Signed vertical and horizontal wheel deltas and coordinates");
+            await target.SendTextAsync("あ😀");
+            var text = new PacketReader(keys.Sent[8].AsMemory(32));
+            text.Expect([6, 0, 0, 0]);
+            foreach (char c in "あ😀")
+            {
+                foreach (var flags in new[] { 0, 0x8000 })
+                    if (text.U32() != 0 || text.U16() != 5 || text.U16() != flags || text.U16() != c || text.U16() != 0)
+                        throw new Exception("Incorrect Unicode input sequence.");
+            }
+            text.End();
+            McsTests.Check(true, "Committed Japanese text and surrogate pair transitions in one PDU");
+            await target.SendPauseAsync();
+            McsTests.Check(keys.Sent[9].AsSpan(32).SequenceEqual(Convert.FromHexString(
+                "0400000000000000040000021D000000000000000400000045000000" +
+                "00000000040000C21D00000000000000040000C045000000")), "Pause uses extended E1 sequence");
+        }
         foreach (var (requested, selected) in new[] { (24, 24), (32, 32), (32, 16) })
         {
             var offer = (byte[])demand.Clone();

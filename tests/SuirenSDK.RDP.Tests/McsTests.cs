@@ -27,6 +27,8 @@ internal static class McsTests
             BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(core + 16)) == 0x411 &&
             BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(core + 212)) == 2 &&
             Encoding.ASCII.GetString(request).Contains("Duca"), "GCC core layout, name, selected protocol");
+        Check(request.AsSpan(core + 56, 12).SequenceEqual(Convert.FromHexString("07000000020000000C000000")),
+            "Japanese HKL advertises JIS keyboard type and subtype");
         Check(McsConnection.ParseResponse(Response) == 1007, "BER/PER GCC server channel assignment");
         byte[] differentProtocols = Response;
         int coreBlock = Array.IndexOf(differentProtocols, (byte)0x0c, differentProtocols.Length - 32) - 1;

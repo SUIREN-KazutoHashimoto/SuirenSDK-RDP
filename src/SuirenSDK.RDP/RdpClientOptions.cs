@@ -9,6 +9,14 @@ public sealed record RdpClientOptions
     /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>
     public int BitsPerPixel { get; init; } = 16;
     public bool ReceivePointerUpdates { get; init; }
+    // Japanese 106/109 (type 7, subtype 2) for Japanese HKLs, enhanced 101/102 elsewhere.
+    internal bool IsJapanese => (KeyboardLayout & 0xffff) == 0x0411;
+    internal void WriteKeyboard(BinaryWriter w)
+    {
+        w.Write(IsJapanese ? 7u : 4u); w.Write(IsJapanese ? 2u : 0u);
+        w.Write(12u); w.Write(new byte[64]);
+    }
+
     public uint KeyboardLayout { get; init; } = 0x0409;
     public string? ClientName { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);

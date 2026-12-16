@@ -7,7 +7,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 0.2.0-alpha.1
+dotnet add package SuirenSDK.RDP --version 0.3.0-alpha.1
 ```
 
 GitHub Packages を使用する場合の参照先は `https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json` です。既存の NuGet.Config の `packageSources` に次の要素を追加します。
@@ -22,7 +22,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[0.2.0-alpha.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.3.0-alpha.1]" />
 </ItemGroup>
 ```
 
@@ -32,7 +32,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
 
-固定単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタンです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
+固定単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
 
 追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、再アクティブ化、描画命令、fast-path 入力、分割更新（Multifragment Update）、バルク圧縮、仮想チャネルは初版の対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
@@ -55,7 +55,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--view` | ウィンドウを開いてキーボードのロック状態を同期します。最初の画像を描画してから、ウィンドウ内で操作したキーとマウスを送信します。閉じると切断します。 |
 | `--client-name NAME` | 接続元として通知する名前。省略時は実行端末のマシン名。 |
 | `--bpp 16` / `24` / `32` | 要求する色深度。既定は 16。接続後の Desktop 行でサーバーが選択した値を確認できます。 |
-| `--layout HEX` | キーボードレイアウトの 16 進表記。例は日本語の `00000411`。 |
+| `--layout HEX` | キーボードレイアウトの 16 進表記。日本語の `00000411` を指定すると JIS キーボードを通知します。ビューアーでは変換・無変換などをスキャンコードで送り、接続先の IME を使います。 |
 | `--port` | TCP ポート。既定は 3389。 |
 | `--help` | 接続を開始せず使用法を表示。 |
 

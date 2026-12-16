@@ -130,7 +130,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
         {
             if (finished) return DefWindowProcW(hwnd, message, key, coordinates);
             // Never forward blind clicks or typing into a session with no visible image.
-            if (!painted && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x208))
+            if (!painted && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20a or 0x20e))
                 return DefWindowProcW(hwnd, message, key, coordinates);
             switch (message)
             {
@@ -148,12 +148,31 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                     return 0;
                 case 0x100: case 0x101: case 0x104: case 0x105:
                     if (message == 0x104 && key == 0x73) { finished = true; return 0; } // Alt+F4
+                    if (key == 0x13) // VK_PAUSE is not NumLock, despite the shared scan code.
+                    {
+                        if (message is 0x100 or 0x104 && (coordinates.ToInt64() & 0x40000000) == 0)
+                            Send(session.SendPauseAsync);
+                        return 0;
+                    }
                     byte code = (byte)((coordinates.ToInt64() >> 16) & 0xff);
                     if (code is 0 or > 0x7f) return 0;
                     bool extended = (coordinates.ToInt64() & 0x01000000) != 0;
                     bool down = message is 0x100 or 0x104;
                     if (down) keys.Add((code, extended)); else keys.Remove((code, extended));
                     Send(t => session.SendKeyAsync(code, down, extended, t));
+                    return 0;
+                case 0x20a: case 0x20e: // WM_MOUSEWHEEL / WM_MOUSEHWHEEL include screen coordinates.
+                    var pt = new Point { X = (short)coordinates.ToInt64(), Y = (short)(coordinates.ToInt64() >> 16) };
+                    bool horizontal = message == 0x20e;
+                    if (!ScreenToClient(hwnd, ref pt) || (uint)pt.X >= width || (uint)pt.Y >= height ||
+                        (horizontal && !session.Info.SupportsHorizontalWheel)) return 0;
+                    int delta = (short)(key >> 16);
+                    while (delta != 0)
+                    {
+                        int step = Math.Clamp(delta, -240, 240);
+                        Send(t => session.SendWheelAsync(pt.X, pt.Y, step, horizontal, t));
+                        delta -= step;
+                    }
                     return 0;
                 case >= 0x200 and <= 0x208:
                     Pointer(hwnd, message, coordinates);
