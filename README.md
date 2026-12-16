@@ -1,8 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.4.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.4.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.5.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.5.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 1.4.0 の検証範囲
+## 1.5.0 の検証範囲
+
+`EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。
 
 クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。
 
@@ -19,7 +21,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 1.4.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 1.5.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
 
 ### 描画の計測
 
@@ -42,7 +44,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 1.4.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 1.5.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -64,7 +66,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[1.4.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[1.5.0]" />
 </ItemGroup>
 ```
 
@@ -76,7 +78,7 @@ Windows では `tests/SuirenSDK.RDP.PackageTests/WinForms.cs` が SDK のみを�
 
 X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
 
-単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、対応サーバーでの X1/X2、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
+共通デスクトップの fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、対応サーバーでの X1/X2、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。各辺 200–8192、全体で 16,588,800 画素まで を指定でき、接続後の寸法は `session.Info` で取得できます。
 
 追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、上記以外の描画命令、fast-path 入力、バルク圧縮は対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
@@ -127,7 +129,16 @@ SDK で `EnableClipboardText = true` を指定した接続に限り、Unicode �
 
 画像・HTML・RTF の上限は各 4 MiB です。データは Windows の形式に従うバイト列として扱います。受信データは信頼せず、妥当性を検証してからアプリ側で使用してください。ファイルの送信は 1 回に 1 件、最大 16 MiB のバッファです。受信は一覧から選んだファイルを最大 1 MiB ごとに要求します。CLI はこれらの機能を有効にしません。
 
-## 単一画面のサイズ変更
+## 複数画面とサイズ変更
+
+```csharp
+await session.RequestMonitorLayoutAsync([
+    new RdpMonitor(0, 0, 1920, 1080, Primary: true, DesktopScalePercent: 125),
+    new RdpMonitor(-1920, 0, 1920, 1080)
+]);
+```
+
+CLI の `--view --resize 1920x1080 --monitors 2` では主画面の右側に同じサイズの画面を追加します。`--view --fit-window` はウィンドウのサイズと DPI の変更が 300 ミリ秒落ち着いてから単一画面の変更を要求します。サーバー応答を待つ間やサイズ変更を利用できない場合は現在の画像を拡縮し、ポインターを変換します。2 つの指定は併用できません。
 
 SDK で `EnableDisplayControl = true` を指定すると、ディスプレイ制御用の動的チャネルを要求します。`RdpDisplayControlReady` を受け取ってから `await session.RequestDesktopResizeAsync(1280, 720, 125)` のように指定します。第 3 引数は表示スケール（パーセント）です。サーバーから再アクティブ化を受けた時点で実際の画面サイズを確認します。要求の送信だけでは変更は確定しません。
 

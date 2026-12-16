@@ -60,6 +60,7 @@ await DisplayTests.RunAsync();
 await InputTests.RunAsync();
 await GraphicsTests.RunAsync(args is ["--benchmark"]);
 await ChannelTests.RunAsync();
+await MonitorTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
 var duration = args switch

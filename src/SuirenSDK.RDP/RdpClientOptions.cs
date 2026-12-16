@@ -61,7 +61,7 @@ public sealed record RdpClientOptions
 
     internal string Validate()
     {
-        if (Width is < 200 or > 4096 || Height is < 200 or > 2160)
+        if (!MonitorLayout.Fits(Width, Height))
             throw new ArgumentOutOfRangeException(nameof(Width), "Unsupported desktop dimensions.");
         if (BitsPerPixel is not (16 or 24 or 32)) throw new ArgumentOutOfRangeException(nameof(BitsPerPixel));
         if (KeyboardLayout == 0) throw new ArgumentOutOfRangeException(nameof(KeyboardLayout));

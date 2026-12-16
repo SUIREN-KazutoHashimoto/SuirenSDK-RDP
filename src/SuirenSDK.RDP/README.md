@@ -2,7 +2,9 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 1.4.0 の対応範囲
+## 1.5.0 の対応範囲
+
+`EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。
 
 クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。
 
@@ -12,7 +14,7 @@ Windows から Windows へ直接接続する .NET 10 用クライアント SDK �
 
 `RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 250・500・1000 ミリ秒の間隔で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。
 
-Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
+Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
 ## GUI からの利用例
 
@@ -68,7 +70,7 @@ static async Task ReceiveAsync(RdpSession session,
 - 読み取りのキャンセルはセッションを終了します。アプリ側でキャンセルと `RdpException` を処理してください。
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。
-- 単一画面で `EnableDisplayControl = true` を指定した場合、`RdpDisplayControlReady` の後に `await session.RequestDesktopResizeAsync(1280, 720, 125)` で画面サイズと表示スケールを要求できます。幅は 200〜4096 の偶数、高さは 200〜2160、スケールは 100〜500 % です。サーバーが通知した画素数の上限も適用します。確定した寸法は `RdpSessionReactivated.Info` を参照してください。
+- 単一画面で `EnableDisplayControl = true` を指定した場合、`RdpDisplayControlReady` の後に `await session.RequestDesktopResizeAsync(1280, 720, 125)` で画面サイズと表示スケールを要求できます。幅は 200〜8192 の偶数、高さは 200〜8192、全体で 16,588,800 画素まで、デバイス倍率は 100・140・180 %、スケールは 100〜500 % です。サーバーが通知した画素数の上限も適用します。確定した寸法は `RdpSessionReactivated.Info` を参照してください。
 - RD Gateway、ドライブのリダイレクト、音声は対象外です。
 
 ## テキストのコピーと貼り付け
@@ -90,4 +92,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.4.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v1.5.0)

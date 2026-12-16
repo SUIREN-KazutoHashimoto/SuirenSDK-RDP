@@ -4,7 +4,7 @@ using SuirenSDK.RDP;
 // Opt-in verification surface. Only the window's own messages supply input.
 // A single pending read and one framebuffer bound memory even if painting is slow.
 internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
-    int resizeWidth = 0, int resizeHeight = 0, int scale = 100, bool localIme = false)
+    int resizeWidth = 0, int resizeHeight = 0, int scale = 100, bool localIme = false, int monitorCount = 1, bool fitWindow = false)
 {
     private const string ClassName = "SuirenSdkRdpVerification";
     private int width = session.Info.Width, height = session.Info.Height;
@@ -17,6 +17,9 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
     private nint window;
     private nint customCursor;
     private bool pointerHidden, mappedEnd;
+    private int clientWidth = session.Info.Width, clientHeight = session.Info.Height;
+    private long resizeAfter;
+    private RdpDisplayControlReady? displayReady;
     private CancellationToken stopping;
 
     internal void Run(CancellationToken token)
@@ -31,7 +34,8 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         Task<RdpEvent>? read = null;
         try
         {
-            const uint style = 0x00ca0000; // caption, system menu, minimize box, fixed size
+            if (fitWindow) SetThreadDpiAwarenessContext(-4); // Per-monitor v2 on this dedicated viewer thread only.
+            uint style = fitWindow ? 0x00cf0000u : 0x00ca0000u;
             var bounds = new Rect { Right = width, Bottom = height };
             if (!AdjustWindowRect(ref bounds, style, false)) throw new InvalidOperationException();
             window = CreateWindowExW(0, ClassName, "SuirenSDK.RDP — 画面の受信待ち", style, int.MinValue, int.MinValue,
@@ -62,6 +66,16 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                     if (finished) break;
                 }
                 if (finished) break;
+                if (fitWindow && displayReady is not null && resizeAfter != 0 &&
+                    Environment.TickCount64 >= resizeAfter && session.IsActive)
+                {
+                    resizeAfter = 0;
+                    int w = clientWidth & ~1, h = clientHeight;
+                    int dpiScale = Math.Clamp((int)Math.Round(GetDpiForWindow(window) * 100d / 96), 100, 500);
+                    if (w is >= 200 and <= 8192 && h is >= 200 and <= 8192 &&
+                        (ulong)w * (uint)h <= Math.Min(displayReady.MaximumPixels, 16588800UL))
+                        Send(t => session.RequestDesktopResizeAsync(w, h, dpiScale, t));
+                }
                 read ??= session.ReadEventAsync(token).AsTask();
                 if (read.IsCompleted)
                 {
@@ -74,6 +88,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                                 .CopyTo(pixels.AsSpan(((bitmap.Y + row) * width + bitmap.X) * 4));
                         var dirty = new Rect { Left = bitmap.X, Top = bitmap.Y,
                             Right = bitmap.X + bitmap.Width, Bottom = bitmap.Y + bitmap.Height };
+                        if (fitWindow) dirty = new Rect { Right = clientWidth, Bottom = clientHeight };
                         InvalidateRect(window, ref dirty, false);
                         if (first)
                         {
@@ -82,11 +97,20 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                             first = false;
                         }
                     }
+                    else if (next is RdpDisplayControlClosed) displayReady = null;
+                    else if (next is RdpDisplayControlReady available && fitWindow)
+                    {
+                        displayReady = available;
+                        resizeAfter = Environment.TickCount64 + 300;
+                    }
                     else if (next is RdpDisplayControlReady ready && resizeWidth > 0 && !resizeRequested)
                     {
-                        if ((ulong)resizeWidth * (uint)resizeHeight <= ready.MaximumPixels)
+                        if (monitorCount <= ready.MaximumMonitors &&
+                            (ulong)resizeWidth * (uint)resizeHeight * (uint)monitorCount <= ready.MaximumPixels)
                         {
-                            Send(t => session.RequestDesktopResizeAsync(resizeWidth, resizeHeight, scale, t));
+                            var monitors = Enumerable.Range(0, monitorCount)
+                                .Select(i => new RdpMonitor(i * resizeWidth, 0, resizeWidth, resizeHeight, i == 0, scale)).ToArray();
+                            Send(t => session.RequestMonitorLayoutAsync(monitors, t));
                             resizeRequested = true;
                             Console.WriteLine("Desktop resize requested. Waiting for server activation.");
                         }
@@ -99,7 +123,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                         if (GetCapture() == window) ReleaseCapture();
                         ApplyPointer(new RdpSystemPointer(false));
                         Array.Clear(pixels);
-                        var area = new Rect { Right = width, Bottom = height };
+                        var area = new Rect { Right = clientWidth, Bottom = clientHeight };
                         InvalidateRect(window, ref area, false);
                         SetWindowTextW(window, "SuirenSDK.RDP — セッション再開待ち");
                     }
@@ -110,9 +134,14 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                         Console.WriteLine($"Desktop reactivated at {width} x {height}.");
                         pixels = new byte[width * height * 4];
                         bounds = new Rect { Right = width, Bottom = height };
-                        if (!AdjustWindowRect(ref bounds, style, false) ||
-                            !SetWindowPos(window, 0, 0, 0, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0x16))
-                            throw new InvalidOperationException("Could not resize the window.");
+                        if (!fitWindow)
+                        {
+                            clientWidth = width; clientHeight = height;
+                            if (!AdjustWindowRect(ref bounds, style, false) ||
+                                !SetWindowPos(window, 0, 0, 0, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0x16))
+                                throw new InvalidOperationException("Could not resize the window.");
+                        }
+                        Console.WriteLine($"Confirmed monitors {resumed.Info.Monitors.Count}.");
                         started = Environment.TickCount64;
                         delayed = false;
                         SynchronizeKeyboard();
@@ -178,6 +207,16 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                     SetCursor(pointerHidden ? 0 : customCursor != 0 ? customCursor : LoadCursorW(0, 32512));
                     return 1;
                 case 0x10: finished = true; return 0; // WM_CLOSE
+                case 0x05 when fitWindow && key != 1: // WM_SIZE, except minimization
+                    clientWidth = Math.Max(1, (int)(coordinates.ToInt64() & 0xffff));
+                    clientHeight = Math.Max(1, (int)((coordinates.ToInt64() >> 16) & 0xffff));
+                    resizeAfter = Environment.TickCount64 + 300;
+                    var full = new Rect { Right = clientWidth, Bottom = clientHeight };
+                    InvalidateRect(hwnd, ref full, false);
+                    return 0;
+                case 0x02e0 when fitWindow: // WM_DPICHANGED
+                    resizeAfter = Environment.TickCount64 + 300;
+                    break;
                 case 0x0f:
                     Paint(hwnd); return 0;
                 case 0x10f when localIme && (coordinates.ToInt64() & 0x800) != 0: // GCS_RESULTSTR
@@ -227,8 +266,10 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                 case 0x20a: case 0x20e: // WM_MOUSEWHEEL / WM_MOUSEHWHEEL include screen coordinates.
                     var pt = new Point { X = (short)coordinates.ToInt64(), Y = (short)(coordinates.ToInt64() >> 16) };
                     bool horizontal = message == 0x20e;
-                    if (!ScreenToClient(hwnd, ref pt) || (uint)pt.X >= width || (uint)pt.Y >= height ||
+                    if (!ScreenToClient(hwnd, ref pt) || (uint)pt.X >= clientWidth || (uint)pt.Y >= clientHeight ||
                         (horizontal && !session.Info.SupportsHorizontalWheel)) return 0;
+                    pt.X = MapPixel(pt.X, clientWidth, width);
+                    pt.Y = MapPixel(pt.Y, clientHeight, height);
                     short delta = (short)(key >> 16);
                     if (delta != 0) Send(t => session.SendScrollAsync(pt.X, pt.Y, delta, horizontal, t));
                     return 0;
@@ -284,6 +325,9 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         progress.Mark(CliStage.KeyboardSynchronized);
     }
 
+    internal static int MapPixel(int value, int client, int remote) =>
+        (int)((long)Math.Clamp(value, 0, client - 1) * (remote - 1) / Math.Max(1, client - 1));
+
     private void Pointer(nint hwnd, uint message, nint coords, int extra = 0)
     {
         var action = message switch
@@ -297,8 +341,8 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
             _ => (RdpPointerAction?)null
         };
         if (action is null) return;
-        pointerX = Math.Clamp((int)(short)(coords.ToInt64() & 0xffff), 0, width - 1);
-        pointerY = Math.Clamp((int)(short)((coords.ToInt64() >> 16) & 0xffff), 0, height - 1);
+        pointerX = MapPixel((short)coords.ToInt64(), clientWidth, width);
+        pointerY = MapPixel((short)(coords.ToInt64() >> 16), clientHeight, height);
         if (action is RdpPointerAction.LeftDown or RdpPointerAction.MiddleDown or RdpPointerAction.RightDown or RdpPointerAction.X1Down or RdpPointerAction.X2Down)
         {
             SetFocus(hwnd); SetCapture(hwnd);
@@ -326,7 +370,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         var previous = customCursor;
         customCursor = next;
         if (GetCursorPos(out var pt) && WindowFromPoint(pt) == window && ScreenToClient(window, ref pt) &&
-            (uint)pt.X < width && (uint)pt.Y < height)
+            (uint)pt.X < clientWidth && (uint)pt.Y < clientHeight)
             SetCursor(pointerHidden ? 0 : next != 0 ? next : LoadCursorW(0, 32512));
         if (previous != 0) DestroyCursor(previous);
     }
@@ -371,13 +415,22 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
     [DllImport("gdi32")] private static extern nint CreateBitmap(int width, int height, uint planes, uint bits, byte[] data);
     [DllImport("gdi32")] private static extern bool DeleteObject(nint handle);
 
+    [DllImport("user32")] private static extern nint SetThreadDpiAwarenessContext(nint context);
+    [DllImport("user32")] private static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("gdi32")] private static extern int StretchDIBits(nint dc, int x, int y, int w, int h,
+        int sx, int sy, int sw, int sh, byte[] data, ref BitmapHeader header, uint usage, uint rop);
+
     private void Paint(nint hwnd)
     {
         var header = new BitmapHeader { Size = 40, Width = width, Height = -height, Planes = 1, Bits = 32 };
         nint dc = BeginPaint(hwnd, out var paint);
         if (dc == 0) throw new InvalidOperationException("Could not begin painting.");
         int lines;
-        try { lines = SetDIBitsToDevice(dc, 0, 0, (uint)width, (uint)height, 0, 0, 0, (uint)height, pixels, ref header, 0); }
+        try
+        {
+            lines = fitWindow ? StretchDIBits(dc, 0, 0, clientWidth, clientHeight, 0, 0, width, height, pixels, ref header, 0, 0x00cc0020)
+                : SetDIBitsToDevice(dc, 0, 0, (uint)width, (uint)height, 0, 0, 0, (uint)height, pixels, ref header, 0);
+        }
         finally { EndPaint(hwnd, ref paint); }
         if (first || painted) return;
         if (lines > 0)

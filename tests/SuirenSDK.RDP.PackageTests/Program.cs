@@ -13,6 +13,9 @@ _ = closed;
 Func<RdpSession, RdpGraphicsStatistics> graphics = session => session.GraphicsStatistics;
 _ = graphics;
 var options = new RdpClientOptions { EnableMultifragmentUpdates = true, TcpRetryCount = 1, ClientName = "SDK-ALPHA", BitsPerPixel = 32, ReceivePointerUpdates = true };
+Func<RdpSession, ValueTask> multi = session =>
+    session.RequestMonitorLayoutAsync([new RdpMonitor(0, 0, 800, 600, true), new RdpMonitor(800, 0, 800, 600)]);
+_ = multi;
 Func<RdpSession, ValueTask> resize = session => session.RequestDesktopResizeAsync(1280, 720, 125);
 _ = resize;
 RdpEvent update = new RdpBitmap(0, 0, 1, 1, new byte[] { 0, 0, 255, 255 });

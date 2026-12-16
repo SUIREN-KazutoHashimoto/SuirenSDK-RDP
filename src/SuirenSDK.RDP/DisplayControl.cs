@@ -1,6 +1,9 @@
 namespace SuirenSDK.RDP;
 
-public sealed record RdpDisplayControlReady(ulong MaximumPixels) : RdpEvent;
+public sealed record RdpDisplayControlReady(ulong MaximumPixels) : RdpEvent
+{
+    public int MaximumMonitors { get; init; } = 1;
+}
 public sealed record RdpDisplayControlClosed : RdpEvent;
 
 public sealed partial class RdpSession
@@ -17,6 +20,7 @@ internal sealed class DisplayControl
     private bool negotiated;
     private uint? channel;
     private ulong maxPixels;
+    private int maxMonitors;
 
     internal byte[]? Process(byte[] data, Queue<RdpEvent> events)
     {
@@ -46,13 +50,17 @@ internal sealed class DisplayControl
                 if (accepted) channel = id;
                 return RdpWire.Build(w => { Prefix(w, 1, id); w.Write(accepted ? 0u : 0xc0000001u); });
             case 3 when id == channel: // DATA: DISPLAYCONTROL_CAPS_PDU
-                if (p.U32() != 5 || p.U32() != 20 || p.U32() == 0)
+                if (p.U32() != 5 || p.U32() != 20)
                     throw new InvalidDataException("Invalid display control capabilities.");
-                ulong area = (ulong)p.U32() * p.U32();
+                uint count = p.U32();
+                ulong factor = (ulong)p.U32() * p.U32();
+                if (count == 0 || factor > ulong.MaxValue / count) throw new InvalidDataException("Invalid display limits.");
+                maxMonitors = (int)Math.Min(count, 16u);
+                ulong area = count * factor;
                 p.End();
                 if (area == 0) throw new InvalidDataException("Empty monitor area.");
                 maxPixels = area;
-                events.Enqueue(new RdpDisplayControlReady(area));
+                events.Enqueue(new RdpDisplayControlReady(area) { MaximumMonitors = maxMonitors });
                 return null;
             case 4 when id == channel: // CLOSE
                 p.End();
@@ -65,22 +73,27 @@ internal sealed class DisplayControl
         }
     }
 
-    internal byte[] Layout(int width, int height, int scale)
+    internal byte[] Layout(int width, int height, int scale) =>
+        Layout([new RdpMonitor(0, 0, width, height, true, scale)]);
+
+    internal byte[] Layout(RdpMonitor[] monitors)
     {
         if (channel is not uint id || maxPixels == 0)
             throw new RdpException(RdpError.Unsupported, "Display control is not ready.");
-        if (width is < 200 or > 4096 || (width & 1) != 0) throw new ArgumentOutOfRangeException(nameof(width));
-        if (height is < 200 or > 2160 || (ulong)width * (uint)height > maxPixels)
-            throw new ArgumentOutOfRangeException(nameof(height));
-        if (scale is < 100 or > 500) throw new ArgumentOutOfRangeException(nameof(scale));
-        uint Millimeters(int pixels) => (uint)Math.Round(pixels * 25.4 * 100 / (96 * scale));
+        if (monitors.Length > maxMonitors) throw new ArgumentOutOfRangeException(nameof(monitors));
+        var (width, height) = MonitorLayout.Validate(monitors, true);
+        if ((ulong)width * (uint)height > maxPixels) throw new ArgumentOutOfRangeException(nameof(monitors));
         return RdpWire.Build(w =>
         {
             Prefix(w, 3, id);
-            w.Write(2u); w.Write(56u); w.Write(40u); w.Write(1u);
-            w.Write(1u); w.Write(0); w.Write(0); w.Write(width); w.Write(height);
-            w.Write(Millimeters(width)); w.Write(Millimeters(height)); w.Write(0u);
-            w.Write(scale); w.Write(100u);
+            w.Write(2u); w.Write(16 + 40 * monitors.Length); w.Write(40u); w.Write(monitors.Length);
+            foreach (var m in monitors)
+            {
+                int Mm(int pixels) => Math.Clamp((int)Math.Round(pixels * 25.4 * 100 / (96 * m.DesktopScalePercent)), 10, 10000);
+                w.Write(m.Primary ? 1u : 0u); w.Write(m.Left); w.Write(m.Top); w.Write(m.Width); w.Write(m.Height);
+                w.Write(Mm(m.Width)); w.Write(Mm(m.Height)); w.Write(m.Orientation);
+                w.Write(m.DesktopScalePercent); w.Write(m.DeviceScalePercent);
+            }
         });
     }
 

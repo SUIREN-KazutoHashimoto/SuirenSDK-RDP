@@ -8,6 +8,7 @@ public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
 {
     public string SecurityProtocol => "TLS + CredSSP (HYBRID)";
     public bool SupportsUnicodeInput { get; init; }
+    public IReadOnlyList<RdpMonitorBounds> Monitors { get; init; } = Array.Empty<RdpMonitorBounds>();
     public bool SupportsExtendedMouse { get; init; }
     public bool SupportsHorizontalWheel { get; init; }
     public bool SupportsScanCodes => true;
@@ -133,6 +134,12 @@ internal static class SessionActivation
         for (int stage = 0; stage < 4; stage++)
         {
             var (type, body) = share.ReadData(await reader.NextActivationAsync(token).ConfigureAwait(false));
+            if (type == 55 && options.EnableDisplayControl && share.Info.Monitors.Count == 0)
+            {
+                var bounds = MonitorLayout.Parse(body, share.Info);
+                share = share with { Info = share.Info with { Monitors = bounds } };
+                (type, body) = share.ReadData(await reader.NextActivationAsync(token).ConfigureAwait(false));
+            }
             switch (stage)
             {
                 case 0 when type == 31:
@@ -219,7 +226,7 @@ internal static class SessionActivation
                     int bpp = cap.U16(); cap.Take(6);
                     int width = cap.U16(), height = cap.U16();
                     cap.Take(4);
-                    if (width is < 200 or > 4096 || height is < 200 or > 2160 || bpp is not (16 or 24 or 32) ||
+                    if (!MonitorLayout.Fits(width, height) || bpp is not (16 or 24 or 32) ||
                         bpp > options.BitsPerPixel || cap.U16() != 1)
                         throw new RdpUnsupportedException("Unsupported negotiated desktop mode.");
                     info = new(width, height, bpp) { ReceivePointerUpdates = options.ReceivePointerUpdates };

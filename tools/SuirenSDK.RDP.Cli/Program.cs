@@ -3,10 +3,10 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
-int observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
+int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
 bool mcsOnly = false, view = false, checkTls = false, debug = false;
 var seen = new HashSet<string>();
@@ -15,6 +15,7 @@ for (int i = 0; i < args.Length; i++)
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
     if (option == "--require-kerberos-for-delegation") continue;
+    if (option == "--fit-window") continue;
     if (option == "--local-ime") continue;
     if (option == "--graphics-extensions") continue;
     if (option == "--debug") { debug = true; continue; }
@@ -26,11 +27,12 @@ for (int i = 0; i < args.Length; i++)
     {
         case "--observe-minutes" when int.TryParse(args[i], out observeMinutes) && observeMinutes is >= 1 and <= 4320: break;
         case "--tcp-retries" when int.TryParse(args[i], out tcpRetries) && tcpRetries is >= 0 and <= 3: break;
+        case "--monitors" when int.TryParse(args[i], out monitorCount) && monitorCount is >= 1 and <= 16: break;
         case "--resize":
             if (args[i].Split('x') is not [var x, var y] ||
                 !int.TryParse(x, out resizeWidth) || !int.TryParse(y, out resizeHeight) ||
-                resizeWidth is < 200 or > 4096 || (resizeWidth & 1) != 0 ||
-                resizeHeight is < 200 or > 2160) return Invalid();
+                resizeWidth is < 200 or > 8192 || (resizeWidth & 1) != 0 ||
+                resizeHeight is < 200 or > 8192) return Invalid();
             break;
         case "--scale" when int.TryParse(args[i], out scale) && scale is >= 100 and <= 500: break;
         case "--host": host = args[i]; break;
@@ -42,6 +44,10 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+bool fitWindow = seen.Contains("--fit-window");
+if (fitWindow && (!view || resizeWidth != 0)) return Invalid();
+if ((seen.Contains("--monitors") && resizeWidth == 0) || monitorCount * resizeWidth > 8192 ||
+    (long)monitorCount * resizeWidth * resizeHeight > 16588800) return Invalid();
 if (seen.Contains("--local-ime") && !view) return Invalid();
 if (seen.Contains("--graphics-extensions") && (checkTls || mcsOnly)) return Invalid();
 if (observeMinutes != 0 && (checkTls || mcsOnly || view)) return Invalid();
@@ -88,7 +94,7 @@ try
         ReceivePointerUpdates = view,
         EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),
         EnableDrawingOrders = seen.Contains("--graphics-extensions"),
-        EnableDisplayControl = resizeWidth != 0,
+        EnableDisplayControl = resizeWidth != 0 || fitWindow,
         OnSelfSignedCertificate = (warning, token) =>
         {
             progress.Mark(CliStage.SelfSignedWarning);
@@ -127,7 +133,7 @@ try
                     return 1;
                 }
                 // Keep the Win32 message pump off the worker that completed the network handshake.
-                await Task.Factory.StartNew(() => new DesktopWindow(session, progress, resizeWidth, resizeHeight, scale, seen.Contains("--local-ime")).Run(stop.Token),
+                await Task.Factory.StartNew(() => new DesktopWindow(session, progress, resizeWidth, resizeHeight, scale, seen.Contains("--local-ime"), monitorCount, fitWindow).Run(stop.Token),
                     stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             }
             else

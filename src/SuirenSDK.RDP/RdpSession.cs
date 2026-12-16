@@ -113,6 +113,9 @@ public sealed partial class RdpSession : IAsyncDisposable
                         if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
                         DecodeBitmap(body);
                         break;
+                    case 55 when options.EnableDisplayControl:
+                        var monitors = MonitorLayout.Parse(body, Info);
+                        return new RdpMonitorLayoutChanged(monitors);
                     case 38:
                         if (ReadLogon(body)) pending.Enqueue(new RdpLogonNotification());
                         break;

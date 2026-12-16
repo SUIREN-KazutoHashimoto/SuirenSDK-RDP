@@ -86,7 +86,7 @@ public sealed class RdpDesktopBuffer : IDisposable
     private static byte[] Allocate(RdpSessionInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
-        if (info.Width is < 200 or > 4096 || info.Height is < 200 or > 2160)
+        if (!MonitorLayout.Fits(info.Width, info.Height))
             throw new ArgumentOutOfRangeException(nameof(info));
         return new byte[info.Width * info.Height * 4];
     }

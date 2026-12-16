@@ -58,6 +58,21 @@ internal static class SessionTests
                 richStream.Sent[1].AsSpan().IndexOf(new byte[] { 26, 0, 8, 0, 0, 0, 64, 0 }) >= 0 &&
                 fill.Bgra32.Span[2] == 255, "Graphics capability negotiation and slow-path drawing");
         }
+        byte[] monitorPdu = Data(55, RdpWire.Build(w =>
+        {
+            foreach (int field in new[] { 2, 0, 0, 399, 599, 1, -400, 0, -1, 599, 0 }) w.Write(field);
+        }));
+        var monitorStream = new ScriptedStream([.. Indication(License), .. Indication(demand),
+            .. Indication([.. sync, .. monitorPdu, .. cooperate, .. grant, .. font, .. monitorPdu])]);
+        var monitorOptions = options with { EnableDisplayControl = true };
+        var (monitored, monitorReader) = await SessionActivation.OpenAsync(new(monitorStream, User, Io),
+            monitorOptions, IPAddress.Loopback, default);
+        await using (var monitorSession = new RdpSession(monitored, monitorReader, options: monitorOptions))
+        {
+            McsTests.Check(monitorSession.Info.Monitors.Count == 2 &&
+                await monitorSession.ReadEventAsync() is RdpMonitorLayoutChanged { Monitors.Count: 2 },
+                "Server monitor layout is accepted during and after activation");
+        }
         byte[] off = Control(6, [0, 0, 0, 0, 0, 0]);
         byte[] resumedDemand = (byte[])demand.Clone();
         resumedDemand[resumedDemand.AsSpan().IndexOf(bitmap) + 12] = 0x40;
@@ -326,6 +341,12 @@ internal static class SessionTests
     // Optional Windows-only test. No network, real desktop data, or credentials.
     internal static async Task ViewerSmokeAsync()
     {
+        await ViewerSmokeAsync(false);
+        await ViewerSmokeAsync(true);
+    }
+
+    private static async Task ViewerSmokeAsync(bool fitWindow)
+    {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var stream = new DelayedScreen(FastTile);
         var mcs = new McsConnection(stream, User, Io);
@@ -336,7 +357,7 @@ internal static class SessionTests
         await using var session = new RdpSession(new(mcs, ShareId, Server, info), new(mcs), stages);
         try
         {
-            await Task.Factory.StartNew(() => new DesktopWindow(session, stages).Run(stop.Token),
+            await Task.Factory.StartNew(() => new DesktopWindow(session, stages, fitWindow: fitWindow).Run(stop.Token),
                 stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
@@ -345,7 +366,7 @@ internal static class SessionTests
         McsTests.Check(stream.Refreshes == 2 && log.Contains("FirstBitmapDelayed") &&
             log.Contains("RefreshRetried") && log.Contains("FirstFastPathPdu") && log.Contains("FirstBitmapPdu") &&
             log.Contains("FirstPaint") && !log.Contains("LogonNotification"),
-            "Windows viewer paints a fast-path bitmap after one retry without implying logon");
+            $"Windows viewer paints a fast-path bitmap after one retry without implying logon, fit={fitWindow}");
     }
 
     private sealed class PaintObserver(CancellationTokenSource stop) : StringWriter
