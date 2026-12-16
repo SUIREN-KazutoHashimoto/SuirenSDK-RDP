@@ -5,6 +5,7 @@ namespace SuirenSDK.RDP;
 
 internal sealed record McsConnection(Stream Stream, int UserId, int IoChannel)
 {
+    internal RdpConnectionSecurity? Security { get; init; }
     internal IReadOnlyDictionary<string, int> Channels { get; init; } = new Dictionary<string, int>();
     private const int UserBase = 1001;
     private enum ConnectResult { Successful = 0 }

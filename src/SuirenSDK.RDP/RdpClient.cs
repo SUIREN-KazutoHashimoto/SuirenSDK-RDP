@@ -32,7 +32,8 @@ public enum RdpStage
     TcpConnected, CredentialsDelegated, ChannelsJoined, SessionActive,
     TcpConnecting, NlaSelected, TlsEstablished, CredSspStarted, ServerBindingVerified,
     McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived,
-    FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu
+    FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
+    KerberosSelected, NtlmSelected, OtherSspiPackage
 }
 
 public static partial class RdpClient
@@ -95,10 +96,12 @@ public static partial class RdpClient
             transport = new NetworkStream(socket, ownsSocket: true);
             socket = null;
             progress?.Report(RdpStage.TcpConnected);
-            transport = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress)
+            var secured = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress)
                 .ConfigureAwait(false);
+            transport = secured.Stream;
             progress?.Report(RdpStage.CredentialsDelegated);
             var mcs = await McsConnection.OpenAsync(transport, options, deadline.Token, progress).ConfigureAwait(false);
+            mcs = mcs with { Security = secured.Security };
             progress?.Report(RdpStage.ChannelsJoined);
             var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
             transport = null; // Ownership passes to the successful caller.

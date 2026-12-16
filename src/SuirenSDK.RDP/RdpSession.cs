@@ -35,6 +35,8 @@ public sealed partial class RdpSession : IAsyncDisposable
     private Task? closing;
     private int closed;
     public RdpSessionInfo Info => share.Info;
+    public RdpConnectionSecurity Security => share.Mcs.Security ??
+        throw new InvalidOperationException("Transport security information unavailable.");
 
     internal RdpSession(ActiveShare share, ShareReader reader, IProgress<RdpStage>? progress = null,
         RdpClientOptions? options = null, string? host = null, int port = 3389)

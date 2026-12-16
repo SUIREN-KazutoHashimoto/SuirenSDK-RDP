@@ -13,7 +13,7 @@ internal static class CredSspClient
 {
     // The returned stream is ready for the RDP session handshake, not a confirmed Windows logon.
     // Credentials are supplied explicitly by the caller, never read from a cache or logged.
-    internal static async ValueTask<SslStream> OpenAsync(Stream transport, string host,
+    internal static async ValueTask<(SslStream Stream, RdpConnectionSecurity Security)> OpenAsync(Stream transport, string host,
         NetworkCredential credential, RdpClientOptions options, int port, CancellationToken cancellationToken = default,
         IProgress<RdpStage>? progress = null)
     {
@@ -38,10 +38,11 @@ internal static class CredSspClient
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");
 
             progress?.Report(RdpStage.CredSspStarted);
-            using var negotiate = new WindowsNegotiate(host, credential);
+            using var negotiate = new WindowsNegotiate(host, credential, options.RequireKerberosForDelegation);
             await ExchangeAsync(tls, certificate.GetPublicKey(), negotiate,
-                () => EncodePassword(credential), deadline.Token, progress).ConfigureAwait(false);
-            return tls;
+                () => EncodePassword(credential), deadline.Token, progress, options.RequireKerberosForDelegation)
+                .ConfigureAwait(false);
+            return (tls, new(tls.SslProtocol, negotiate.Package, negotiate.Mutual));
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested &&
             deadline.IsCancellationRequested)
@@ -58,7 +59,8 @@ internal static class CredSspClient
 
     // Internal test seam: production callers use OpenAsync, which owns TLS validation and SSPI.
     internal static async ValueTask ExchangeAsync(Stream tls, byte[] subjectPublicKey, ICredSspNegotiate negotiate,
-        Func<byte[]> passwordCredentials, CancellationToken token, IProgress<RdpStage>? progress = null)
+        Func<byte[]> passwordCredentials, CancellationToken token, IProgress<RdpStage>? progress = null,
+        bool requireKerberosForDelegation = false)
     {
         const int maxRounds = 16;
         uint? peerVersion = null;
@@ -77,6 +79,15 @@ internal static class CredSspClient
             if (status != NegotiateAuthenticationStatusCode.Completed || !negotiate.HasProtection ||
                 (round == 0 && outgoing is not { Length: > 0 }))
                 throw new AuthenticationException($"CredSSP security negotiation did not complete securely ({status}).");
+
+            progress?.Report(negotiate.Package switch
+            {
+                RdpSspiPackage.Kerberos => RdpStage.KerberosSelected,
+                RdpSspiPackage.Ntlm => RdpStage.NtlmSelected,
+                _ => RdpStage.OtherSspiPackage
+            });
+            if (requireKerberosForDelegation && (negotiate.Package != RdpSspiPackage.Kerberos || !negotiate.Mutual))
+                throw new AuthenticationException("Mutual Kerberos authentication is required for delegation.");
 
             var nonce = RandomNumberGenerator.GetBytes(32);
             byte[] proof = negotiate.Seal(CredSspBinding.Compute(nonce, subjectPublicKey, false));
@@ -159,16 +170,19 @@ internal static class CredSspClient
         static Asn1Tag Tag(int number) => new(TagClass.ContextSpecific, number, isConstructed: true);
     }
 
-    private sealed class WindowsNegotiate(string host, NetworkCredential credential) : ICredSspNegotiate, IDisposable
+    private sealed class WindowsNegotiate(string host, NetworkCredential credential, bool requireMutual) : ICredSspNegotiate, IDisposable
     {
         private readonly NegotiateAuthentication context = new(new NegotiateAuthenticationClientOptions
         {
             Package = "Negotiate",
+            RequireMutualAuthentication = requireMutual,
             TargetName = "TERMSRV/" + host,
             Credential = credential,
             RequiredProtectionLevel = ProtectionLevel.EncryptAndSign
         });
 
+        public RdpSspiPackage Package => RdpConnectionSecurity.Classify(context.Package);
+        public bool Mutual => context.IsMutuallyAuthenticated;
         public bool HasProtection => context.IsAuthenticated && context.IsEncrypted && context.IsSigned;
         public byte[]? Step(ReadOnlySpan<byte> input, out NegotiateAuthenticationStatusCode status) =>
             context.GetOutgoingBlob(input, out status);
@@ -211,6 +225,8 @@ internal static class CredSspClient
 
 internal interface ICredSspNegotiate
 {
+    RdpSspiPackage Package { get; }
+    bool Mutual { get; }
     bool HasProtection { get; }
     byte[]? Step(ReadOnlySpan<byte> input, out NegotiateAuthenticationStatusCode status);
     byte[] Seal(ReadOnlySpan<byte> plaintext);

@@ -9,12 +9,19 @@ internal static class CredSspClientTests
     internal static async Task RunAsync()
     {
         await TestAsync("synthetic exchange sequences binding before credential delegation");
+        await TestAsync("mutual Kerberos", require: true);
+        await TestAsync("NTLM", expectSuccess: false, require: true);
+        await TestAsync("unknown package", expectSuccess: false, require: true);
+        await TestAsync("non-mutual Kerberos", expectSuccess: false, require: true);
+        McsTests.Check(RdpConnectionSecurity.Classify("kErBeRoS") == RdpSspiPackage.Kerberos &&
+            RdpConnectionSecurity.Classify("ntlm") == RdpSspiPackage.Ntlm &&
+            RdpConnectionSecurity.Classify("Negotiate") == RdpSspiPackage.Other, "Report only confirmed SSPI packages");
         foreach (string fault in new[] { "legacy version", "server error", "missing protection",
             "wrong key", "version change", "unsealed proof", "unsealed credentials" })
             await TestAsync(fault, expectSuccess: false);
     }
 
-    private static async Task TestAsync(string label, bool expectSuccess = true)
+    private static async Task TestAsync(string label, bool expectSuccess = true, bool require = false)
     {
         using var wire = new Peer(label);
         var provider = new Negotiate(label);
@@ -28,7 +35,7 @@ internal static class CredSspClientTests
                 if (wire.Reads != 2) throw new Exception("Requested credentials before reading proof.");
                 supplied++;
                 return password;
-            }, CancellationToken.None, new StageOutput(TextWriter.Null, log));
+            }, CancellationToken.None, new StageOutput(TextWriter.Null, log), require);
             if (!expectSuccess) throw new Exception("Accepted bad exchange.");
             if (wire.Writes != 3 || supplied != 1 || password.Any(x => x != 0))
                 throw new Exception("Final stage or clear failed.");
@@ -47,6 +54,13 @@ internal static class CredSspClientTests
 
     private sealed class Negotiate(string fault) : ICredSspNegotiate
     {
+        public RdpSspiPackage Package => fault switch
+        {
+            "mutual Kerberos" or "non-mutual Kerberos" => RdpSspiPackage.Kerberos,
+            "unknown package" => RdpSspiPackage.Other,
+            _ => RdpSspiPackage.Ntlm
+        };
+        public bool Mutual => fault != "non-mutual Kerberos";
         public bool HasProtection => fault != "missing protection";
         public byte[]? Step(ReadOnlySpan<byte> input, out NegotiateAuthenticationStatusCode status)
         {

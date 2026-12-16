@@ -3,7 +3,7 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--check-tls | --mcs-only | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--require-kerberos-for-delegation] [--check-tls | --mcs-only | --view [--resize WIDTHxHEIGHT [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
 string? host = null, clientName = null;
 int port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
@@ -14,6 +14,7 @@ for (int i = 0; i < args.Length; i++)
 {
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
+    if (option == "--require-kerberos-for-delegation") continue;
     if (option == "--debug") { debug = true; continue; }
     if (option == "--check-tls") { checkTls = true; continue; }
     if (option == "--mcs-only") { mcsOnly = true; continue; }
@@ -39,7 +40,7 @@ for (int i = 0; i < args.Length; i++)
 }
 if ((resizeWidth != 0 && !view) || (seen.Contains("--scale") && resizeWidth == 0)) return Invalid();
 if ((mcsOnly && view) || host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) return Invalid();
-if (checkTls && (mcsOnly || view || clientName is not null || seen.Contains("--layout") || seen.Contains("--bpp"))) return Invalid();
+if (checkTls && (seen.Contains("--require-kerberos-for-delegation") || mcsOnly || view || clientName is not null || seen.Contains("--layout") || seen.Contains("--bpp"))) return Invalid();
 if (!checkTls && (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected))
 {
     Console.Error.WriteLine("A Windows interactive console is required.");
@@ -73,6 +74,7 @@ try
     {
         ClientName = clientName,
         KeyboardLayout = layout,
+        RequireKerberosForDelegation = seen.Contains("--require-kerberos-for-delegation"),
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
         EnableDisplayControl = resizeWidth != 0,

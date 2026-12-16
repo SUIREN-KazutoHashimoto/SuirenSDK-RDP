@@ -31,6 +31,8 @@ public sealed record RdpClientOptions
 
     public uint KeyboardLayout { get; init; } = 0x0409;
     public string? ClientName { get; init; }
+    /// <summary>Decline CredSSP delegation unless Windows Negotiate reports mutually authenticated Kerberos.</summary>
+    public bool RequireKerberosForDelegation { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>

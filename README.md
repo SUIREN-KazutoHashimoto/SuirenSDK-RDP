@@ -7,7 +7,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。プレリリース版はバージョンを明示します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 0.6.0-alpha.1
+dotnet add package SuirenSDK.RDP --version 0.7.0-alpha.1
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -29,7 +29,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[0.6.0-alpha.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[0.7.0-alpha.1]" />
 </ItemGroup>
 ```
 
@@ -90,6 +90,21 @@ SDK で `EnableDisplayControl = true` を指定すると、ディスプレイ制
 ## セッションの中断と再開
 
 サーバーが同一接続内で再アクティブ化を要求した場合、ビューアーは以前の画面と入力状態を消去し、再開後の最初の描画まで入力を停止します。通信が切れた場合は終了します。サーバーが切断コードを通知すると `Server error info` に数値が表示されます。再接続は明示的に実行してください。
+
+## AD と Windows Server の確認
+
+`--debug` の `KerberosSelected`、`NtlmSelected`、`OtherSspiPackage` は Windows SSPI が返した認証方式です。ドメイン名やサーバー名から方式を推定しません。これだけでは Windows ログオンや画面表示を確認できません。
+
+`--require-kerberos-for-delegation` を指定すると、Windows Negotiate に相互認証を要求し、最終的な認証方式が Kerberos で相互認証済みの場合だけサーバーの公開鍵確認と資格情報の委任に進みます。ネゴシエーションそのものに対する NTLM 禁止ポリシーではありません。既定では Windows の Negotiate を使い、TLS の検証条件はどちらのモードでも同じです。
+
+管理下の検証環境では、次の順で確認してください。
+
+1. AD と名前解決・時刻同期が機能し、証明書の DNS 名、TERMSRV の SPN、オンラインの失効確認先へ到達できる Windows クライアントを使います。通常権限で接続できる Windows Server の FQDN を指定します。
+2. `--check-tls --debug` で TLS の名前・信頼・失効状態を確認します。警告の例外承認を通常の成功に含めません。
+3. `--view --debug --require-kerberos-for-delegation` で方式、公開鍵の確認、ログオン通知、初回描画の順に確認します。キーボード、マウス、クライアント名は接続先でも確認してください。
+4. 検証結果には OS バージョン、SDK 版、確認できた段階だけを記録します。アカウント、ホスト名、証明書情報、画面内容は記録しません。
+
+実際の AD・Windows Server での Kerberos と CA 発行証明書での一連の動作は未確認です。追加ライセンス交換の必要な RDS 構成には対応していません。
 
 ## 接続の診断
 
