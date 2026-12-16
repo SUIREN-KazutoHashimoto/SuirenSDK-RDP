@@ -22,6 +22,16 @@ internal static class TlsTests
         await RunCase(Scenario.RejectCertificate, certificate);
         Console.WriteLine("PASS Untrusted loopback certificate rejected");
 
+        bool prompted = false;
+        await RunCase(Scenario.RejectCertificate, certificate, (_, _) =>
+        {
+            prompted = true;
+            return RdpCertificateDecision.ContinueOnce;
+        });
+        if (prompted) throw new Exception("Untrusted certificate offered for approval.");
+        Console.WriteLine("PASS Untrusted loopback certificate rejected even with prompt enabled");
+        CertificateWarningTests.Run();
+
         await RunCase(Scenario.Silent);
         Console.WriteLine("PASS Silent loopback peer times out");
     }
@@ -52,7 +62,8 @@ internal static class TlsTests
         finally { CryptographicOperations.ZeroMemory(pfx); }
     }
 
-    private static async Task RunCase(Scenario scenario, X509Certificate2? certificate = null)
+    private static async Task RunCase(Scenario scenario, X509Certificate2? certificate = null,
+        Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? prompt = null)
     {
         using var testDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var token = testDeadline.Token;
@@ -63,7 +74,7 @@ internal static class TlsTests
         using var peer = await listener.AcceptTcpClientAsync(token);
 
         Task server = Serve(peer, scenario, certificate, token);
-        Task check = CheckClient(client, scenario, certificate, token);
+        Task check = CheckClient(client, scenario, certificate, token, prompt);
         try { await Task.WhenAll(server, check); }
         catch
         {
@@ -81,7 +92,7 @@ internal static class TlsTests
     }
 
     private static async Task CheckClient(TcpClient client, Scenario scenario, X509Certificate2? certificate,
-        CancellationToken token)
+        CancellationToken token, Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? prompt)
     {
         using (client)
         {
@@ -116,7 +127,7 @@ internal static class TlsTests
             try
             {
                 await using var unexpected = await TlsTransport.EstablishAsync(stream, "localhost",
-                    scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token);
+                    scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token, prompt);
             }
             catch (RdpNegotiationException) when (scenario == Scenario.TlsOnly) { return; }
             catch (RdpTlsException) when (scenario == Scenario.RejectCertificate) { return; }

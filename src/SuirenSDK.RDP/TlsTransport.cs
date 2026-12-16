@@ -9,7 +9,9 @@ namespace SuirenSDK.RDP;
 internal static class TlsTransport
 {
     internal static async ValueTask<SslStream> EstablishAsync(Stream transport, string targetHost,
-        TimeSpan timeout, CancellationToken cancellationToken = default)
+        TimeSpan timeout, CancellationToken cancellationToken = default,
+        Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? onRevocationUnavailable = null,
+        int port = 3389)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
@@ -20,6 +22,8 @@ internal static class TlsTransport
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
+        var prompt = onRevocationUnavailable is null ? null :
+            new RevocationPrompt(targetHost, port, onRevocationUnavailable, deadline.Token);
         var tls = new SslStream(transport, leaveInnerStreamOpen: false);
         try
         {
@@ -35,14 +39,19 @@ internal static class TlsTransport
                 AllowTlsResume = false,
                 EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
                 EncryptionPolicy = EncryptionPolicy.RequireEncryption,
-                CertificateRevocationCheckMode = X509RevocationMode.Online
-                // No custom validation callback: .NET verifies trust and the target hostname.
+                CertificateRevocationCheckMode = X509RevocationMode.Online,
+                AllowRenegotiation = false,
+                RemoteCertificateValidationCallback = prompt is null ? null : prompt.Validate
             }, deadline.Token).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
             return tls;
         }
         catch (AuthenticationException)
         {
             await tls.DisposeAsync().ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (deadline.IsCancellationRequested) throw new TimeoutException("RDP TLS verification timed out.");
+            if (prompt?.Declined == true) throw new OperationCanceledException("Server certificate declined.");
             throw new RdpTlsException();
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)

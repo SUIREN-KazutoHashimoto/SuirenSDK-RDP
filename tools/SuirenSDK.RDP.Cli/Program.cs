@@ -46,7 +46,12 @@ try
     using var password = new SecureString();
     ReadKeys(password.AppendChar, () => password.Length, () => password.RemoveAt(password.Length - 1), stop.Token);
     password.MakeReadOnly();
-    var options = new RdpClientOptions { ClientName = clientName, KeyboardLayout = layout };
+    var options = new RdpClientOptions
+    {
+        ClientName = clientName,
+        KeyboardLayout = layout,
+        OnRevocationUnavailable = CertificatePrompt.Ask
+    };
     var credential = new NetworkCredential(user, password, domain);
     var progress = new StageOutput();
     if (mcsOnly)

@@ -28,6 +28,16 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 
 終了コードは 0 が指定モードの完了、1 が処理失敗、2 が引数または起動環境のエラー、3 がログオン通知・初回ビットマップの観測期限切れ、130 がキャンセルです。接続期限と既定モードの観測期限はそれぞれ 30 秒です。`CredentialsDelegated`、`ChannelsJoined`、`SessionActive`、サーバーのログオン通知を個別に表示します。画面・入力・認証トークンをファイルや診断出力へ記録する機能はありません。
 
+## 証明書の失効情報を取得できない場合
+
+CLI はオンラインで失効状態を確認します。接続先の証明書に `OfflineRevocation` と `RevocationStatusUnknown` だけが出た場合は、NLA の認証を始める前に接続先、発行者、有効期限、SHA-256 指紋を表示します。続行すると、失効済みの証明書を使う相手に資格情報を渡すおそれがあります。信頼できる経路で指紋を照合してから判断してください。
+
+- **Y** で今回の接続だけ続行します。再接続時には改めて確認します。
+- **N、Enter、Esc** で接続をキャンセルします。確認時間は接続期限に含まれます。
+- ホスト名の不一致、信頼エラー、期限切れ、失効済み、発行元の失効確認エラーは拒否します。
+
+SDK は既定で失効情報を取得できない接続を拒否します。対話 UI は `RdpClientOptions.OnRevocationUnavailable` に確認処理を登録し、ユーザーの明示選択に応じて `RdpCertificateDecision.ContinueOnce` または `Cancel` を返します。コールバックは TLS 検証中に同期実行されるため、受け取ったキャンセルトークンの期限内に終了させてください。
+
 ## 検証
 
 ```sh

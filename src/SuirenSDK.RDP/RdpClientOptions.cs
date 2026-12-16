@@ -10,6 +10,13 @@ public sealed record RdpClientOptions
     public string? ClientName { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Invoked before CredSSP only when the leaf's revocation service is offline and
+    /// all other certificate checks pass. Prompt for this connection only. Honor the
+    /// connection deadline supplied in the token. Leaving this unset rejects the error.
+    /// </summary>
+    public Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? OnRevocationUnavailable { get; init; }
+
     internal string Validate()
     {
         if (Width is < 200 or > 4096 || Height is < 200 or > 2160)

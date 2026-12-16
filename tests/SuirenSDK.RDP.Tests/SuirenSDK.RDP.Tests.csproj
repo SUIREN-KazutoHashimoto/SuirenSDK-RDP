@@ -9,5 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/SuirenSDK.RDP/SuirenSDK.RDP.csproj" />
     <Compile Include="../../tools/SuirenSDK.RDP.Cli/SessionProbe.cs" Link="SessionProbe.cs" />
+    <Compile Include="../../tools/SuirenSDK.RDP.Cli/CertificatePrompt.cs" Link="CertificatePrompt.cs" />
   </ItemGroup>
 </Project>

@@ -54,7 +54,7 @@ public static partial class RdpClient
             transport = new NetworkStream(socket, ownsSocket: true);
             socket = null;
             progress?.Report(RdpStage.TcpConnected);
-            transport = await CredSspClient.OpenAsync(transport, host, credential, options.ConnectTimeout, deadline.Token)
+            transport = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token)
                 .ConfigureAwait(false);
             progress?.Report(RdpStage.CredentialsDelegated);
             var mcs = await McsConnection.OpenAsync(transport, options, deadline.Token).ConfigureAwait(false);

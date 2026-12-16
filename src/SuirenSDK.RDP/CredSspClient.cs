@@ -14,13 +14,14 @@ internal static class CredSspClient
     // The returned stream is ready for the RDP session handshake, not a confirmed Windows logon.
     // Credentials are supplied explicitly by the caller, never read from a cache or logged.
     internal static async ValueTask<SslStream> OpenAsync(Stream transport, string host,
-        NetworkCredential credential, TimeSpan timeout, CancellationToken cancellationToken = default)
+        NetworkCredential credential, RdpClientOptions options, int port, CancellationToken cancellationToken = default)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("This CredSSP client requires Windows SSPI.");
         ArgumentNullException.ThrowIfNull(credential);
         if (string.IsNullOrWhiteSpace(credential.UserName))
             throw new ArgumentException("Explicit RDP credentials are required.", nameof(credential));
+        TimeSpan timeout = options.ConnectTimeout;
         if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(timeout));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -29,7 +30,9 @@ internal static class CredSspClient
         SslStream? tls = null;
         try
         {
-            tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token).ConfigureAwait(false);
+            tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token,
+                options.OnRevocationUnavailable, port).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
             if (tls.RemoteCertificate is not X509Certificate certificate || !tls.IsEncrypted || !tls.IsSigned)
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");
 
