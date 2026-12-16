@@ -24,7 +24,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--check-tls` | 資格情報の入力なしで NLA の選択と TLS の検証まで行い、CredSSP を開始せずに切断。証明書の例外は許可しません。 |
 | `--debug` | 全モードで接続段階と経過ミリ秒を標準エラーに出力。 |
 | `--mcs-only` | 両チャネルの参加確認まで進んで終了。ログオンの確認は既定モードで行います。 |
-| `--view` | セッションの画面を専用ウィンドウに表示。ウィンドウ内で操作したキーとマウスを送信します。閉じると切断します。 |
+| `--view` | ウィンドウを開いてキーボードのロック状態を同期します。最初の画像を描画してから、ウィンドウ内で操作したキーとマウスを送信します。閉じると切断します。 |
 | `--port` | TCP ポート。既定は 3389。 |
 | `--help` | 接続を開始せず使用法を表示。 |
 
@@ -46,6 +46,21 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 - `UntrustedRoot` は信頼されていないルート、`PartialChain` は証明書チェーンが途中までしか構築できない状態です。管理者に発行元と中間証明書を確認してください。
 - `NotTimeValid` は有効期間外、`Revoked` は失効済みです。複数のエラーが同時に表示されることがあります。
 - `CredentialsDelegated` は資格情報の送信完了です。Windows ログオンの確認には `LogonNotification`、画像の受信確認には `FirstBitmap` を参照してください。
+
+### ウィンドウを開いても画面が表示されない場合
+
+`--view --debug` でウィンドウを開くと、サーバーが Refresh Rect をサポートする場合は全画面の再描画を要求します。5 秒以内に最初のビットマップが届かなければ一度だけ再要求します。再接続や再認証は行いません。最初の画像が描画されるまで、タイトルに「画面の受信待ち」と表示します。
+
+| ログ | 確認できた段階 |
+| --- | --- |
+| `KeyboardSynchronized` | 初回のロックキー状態の同期を送信。キーの押下は送りません。 |
+| `RefreshRequested` / `RefreshUnsupported` | 再描画を要求したか、非対応のため送信を見送ったか。 |
+| `ReadStarted` / `FirstSessionData` | 受信待ちの開始と、セッション有効化後の最初のデータ受信。 |
+| `FirstBitmapDelayed` / `RefreshRetried` | 初回画像が 5 秒待っても届かず、対応サーバーに再要求。 |
+| `FirstBitmapPdu` / `FirstBitmap` | ビットマップ更新の受信と最初の矩形の復号完了。 |
+| `FirstPaint` / `PaintSkipped` | Windows の描画処理が走査線を転送できたかどうか。 |
+
+`FirstPaint` は画面の内容やログオンの成功を判定しません。SDK は `session.Info.SupportsRefreshRect` が真のときに `session.RequestRefreshAsync()` で再描画を要求できます。
 
 ## 接続先が自己署名証明書を使う場合
 
@@ -72,5 +87,7 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 ```sh
 dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false
 ```
+
+Windows ではテストコマンドの末尾に `-- --viewer-smoke` を付けると、合成データだけを使ったウィンドウ試験も実行します。最初の再描画要求に応答せず、再要求で試験画像を返し、Windows の初回描画成功後に自動終了します。
 
 合成ストリームとループバックを使い、TLS の拒否、CredSSP の順序、MCS/GCC の割り当て、有効化、ログオン通知、RGB565 と RLE の復号、入力 PDU、切断を検証します。Windows SSPI による実認証、表示ウィンドウの動作、接続先での入力結果と WTSClientName の照合は実機試験の対象です。

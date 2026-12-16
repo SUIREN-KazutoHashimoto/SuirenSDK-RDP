@@ -11,9 +11,12 @@ public static partial class RdpClient
         {
             var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, progress).ConfigureAwait(false);
             progress?.Report(RdpStage.SessionActive);
-            return new RdpSession(share, reader);
+            return new RdpSession(share, reader, progress);
         }, cancellationToken);
 }
+
+[Flags]
+public enum RdpToggleKeys { None = 0, ScrollLock = 1, NumLock = 2, CapsLock = 4, KanaLock = 8 }
 
 public enum RdpPointerAction { Move, LeftDown, LeftUp, RightDown, RightUp, MiddleDown, MiddleUp }
 
@@ -21,6 +24,8 @@ public sealed class RdpSession : IAsyncDisposable
 {
     private readonly ActiveShare share;
     private readonly ShareReader reader;
+    private readonly IProgress<RdpStage>? progress;
+    private bool receivedData, receivedBitmap;
     private readonly HashSet<int> pressedKeys = [];
     private readonly Queue<RdpEvent> pending = new();
     private readonly SemaphoreSlim readGate = new(1), writeGate = new(1);
@@ -29,10 +34,11 @@ public sealed class RdpSession : IAsyncDisposable
     private int closed;
     public RdpSessionInfo Info => share.Info;
 
-    internal RdpSession(ActiveShare share, ShareReader reader)
+    internal RdpSession(ActiveShare share, ShareReader reader, IProgress<RdpStage>? progress = null)
     {
         this.share = share;
         this.reader = reader;
+        this.progress = progress;
     }
 
     /// <summary>Pulls one owned screen rectangle or server logon notification. A cancelled partial read closes the session.</summary>
@@ -45,12 +51,22 @@ public sealed class RdpSession : IAsyncDisposable
             while (pending.Count == 0)
             {
                 var (type, body) = share.ReadData(await reader.NextAsync(token).ConfigureAwait(false));
+                if (!receivedData)
+                {
+                    receivedData = true;
+                    progress?.Report(RdpStage.FirstSessionData);
+                }
                 switch (type)
                 {
                     case 2:
                         int update = body.U16();
                         if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
                         if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
+                        if (!receivedBitmap)
+                        {
+                            receivedBitmap = true;
+                            progress?.Report(RdpStage.FirstBitmapPdu);
+                        }
                         foreach (var bitmap in BitmapUpdate.Decode(body, Info)) pending.Enqueue(bitmap);
                         break;
                     case 38:
@@ -121,6 +137,31 @@ public sealed class RdpSession : IAsyncDisposable
         }
     }
 
+    /// <summary>Request a full repaint if advertised by the server. Coordinates are inclusive.</summary>
+    public ValueTask RequestRefreshAsync(CancellationToken token = default)
+    {
+        if (!Info.SupportsRefreshRect) throw new RdpException(RdpError.Unsupported, "Refresh Rect is unavailable.");
+        return WriteDataAsync(33, () => RdpWire.Build(w =>
+        {
+            w.Write(1u); // one area followed by three zero padding bytes
+            w.U16(0); w.U16(0); w.U16(Info.Width - 1); w.U16(Info.Height - 1);
+        }), token);
+    }
+
+    /// <summary>Synchronize toggle keys on initial focus. Does not synthesize any keystrokes.</summary>
+    public ValueTask SynchronizeKeyboardAsync(RdpToggleKeys toggles, CancellationToken token = default)
+    {
+        if ((uint)toggles > 15) throw new ArgumentOutOfRangeException(nameof(toggles));
+        return WriteDataAsync(28, () =>
+        {
+            pressedKeys.Clear();
+            return RdpWire.Build(w =>
+            {
+                w.U16(1); w.U16(0); w.Write(0u); w.U16(0); w.U16(0); w.Write((uint)toggles);
+            });
+        }, token);
+    }
+
     public ValueTask SendKeyAsync(byte scanCode, bool pressed, bool extended = false, CancellationToken token = default)
     {
         if (scanCode is 0 or > 0x7f) throw new ArgumentOutOfRangeException(nameof(scanCode));
@@ -141,22 +182,28 @@ public sealed class RdpSession : IAsyncDisposable
         return InputAsync(0x8001, flags, x, y, token);
     }
 
-    private async ValueTask InputAsync(int type, int flags, int first, int second, CancellationToken token)
-    {
-        await writeGate.WaitAsync(token).ConfigureAwait(false);
-        try
+    private ValueTask InputAsync(int type, int flags, int first, int second, CancellationToken token) =>
+        WriteDataAsync(28, () =>
         {
-            ThrowIfClosed();
             if (type == 4)
             {
                 int key = first | (flags & 0x100);
                 bool wasDown = (flags & 0x8000) != 0 ? pressedKeys.Remove(key) : !pressedKeys.Add(key);
                 if (wasDown) flags |= 0x4000;
             }
-            await share.SendDataAsync(28, RdpWire.Build(w =>
+            return RdpWire.Build(w =>
             {
                 w.U16(1); w.U16(0); w.Write(0u); w.U16(type); w.U16(flags); w.U16(first); w.U16(second);
-            }), token).ConfigureAwait(false);
+            });
+        }, token);
+
+    private async ValueTask WriteDataAsync(byte type, Func<byte[]> encode, CancellationToken token)
+    {
+        await writeGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfClosed();
+            await share.SendDataAsync(type, encode(), token).ConfigureAwait(false);
         }
         catch (Exception error)
         {

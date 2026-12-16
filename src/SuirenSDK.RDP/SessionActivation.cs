@@ -8,6 +8,7 @@ public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
 {
     public string SecurityProtocol => "TLS + CredSSP (HYBRID)";
     public bool SupportsScanCodes => true;
+    public bool SupportsRefreshRect { get; init; }
 }
 
 internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, RdpSessionInfo Info)
@@ -137,7 +138,7 @@ internal static class SessionActivation
         p.U32(); p.End(); // sessionId
         int count = caps.U16(); caps.U16();
         RdpSessionInfo? info = null;
-        bool input = false, general = false;
+        bool input = false, general = false, refreshRect = false;
         for (int i = 0; i < count; i++)
         {
             int type = caps.U16();
@@ -147,6 +148,9 @@ internal static class SessionActivation
                 case 1:
                     if (general || cap.Remaining != 20) throw new InvalidDataException("Invalid General capability.");
                     cap.Take(4); general = cap.U16() == 0x200;
+                    cap.Take(12);
+                    refreshRect = cap.Byte() != 0; // TS_GENERAL_CAPABILITYSET, server-only refreshRectSupport
+                    cap.Byte(); // suppressOutputSupport is independent.
                     break;
                 case 2:
                     if (info is not null || cap.Remaining != 24) throw new InvalidDataException("Invalid Bitmap capability.");
@@ -165,7 +169,7 @@ internal static class SessionActivation
         }
         caps.End();
         if (!general || !input || info is null) throw new RdpUnsupportedException("Required server capabilities missing.");
-        return new(mcs, id, source, info);
+        return new(mcs, id, source, info with { SupportsRefreshRect = refreshRect });
     }
 
     internal static byte[] ControlHeader(int type, int source, byte[] body) => RdpWire.Build(w =>

@@ -92,7 +92,12 @@ try
     await using (var session = await RdpClient.ConnectAsync(host, credential, options, port, progress, stop.Token))
     {
         Console.WriteLine($"Desktop {session.Info.Width} x {session.Info.Height}, {session.Info.BitsPerPixel} bpp.");
-        if (view) new DesktopWindow(session, progress).Run(stop.Token);
+        if (view)
+        {
+            // Keep the Win32 message pump off the worker that completed the network handshake.
+            await Task.Factory.StartNew(() => new DesktopWindow(session, progress).Run(stop.Token),
+                stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
         else result = await SessionProbe.ObserveAsync(session, options.ConnectTimeout, Console.Out, Console.Error,
             stop.Token, progress);
     }

@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/SuirenSDK.RDP/SuirenSDK.RDP.csproj" />
+    <Compile Include="../../tools/SuirenSDK.RDP.Cli/DesktopWindow.cs" Link="DesktopWindow.cs" />
     <Compile Include="../../tools/SuirenSDK.RDP.Cli/StageOutput.cs" Link="StageOutput.cs" />
     <Compile Include="../../tools/SuirenSDK.RDP.Cli/SessionProbe.cs" Link="SessionProbe.cs" />
     <Compile Include="../../tools/SuirenSDK.RDP.Cli/CertificatePrompt.cs" Link="CertificatePrompt.cs" />

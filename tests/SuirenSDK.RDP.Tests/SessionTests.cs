@@ -36,6 +36,36 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        try { await session.RequestRefreshAsync(); throw new Exception("Sent unsupported Refresh Rect."); }
+        catch (RdpException e) when (e.Error == RdpError.Unsupported)
+        { McsTests.Check(stream.Sent.Count == 6, "No Refresh Rect without server support"); }
+
+        byte[] refreshDemand = (byte[])demand.Clone();
+        int flag = refreshDemand.AsSpan().IndexOf(general) + 22;
+        refreshDemand[flag] = 1;
+        var screen = new ScriptedStream([.. Indication(License), .. Indication(refreshDemand),
+            .. Indication([.. sync, .. cooperate, .. grant, .. font, .. graphics, .. graphics])]);
+        var desktop = new McsConnection(screen, User, Io);
+        var (active, reads) = await SessionActivation.OpenAsync(desktop, options, IPAddress.Loopback, default);
+        using var events = new StringWriter();
+        await using (var viewer = new RdpSession(active, reads, new StageOutput(TextWriter.Null, events)))
+        {
+            try { await viewer.SynchronizeKeyboardAsync((RdpToggleKeys)16); throw new Exception("Invalid toggle flags."); }
+            catch (ArgumentOutOfRangeException) { }
+            await viewer.SynchronizeKeyboardAsync(RdpToggleKeys.NumLock | RdpToggleKeys.CapsLock);
+            await viewer.RequestRefreshAsync();
+            McsTests.Check(screen.Sent.Count == 8 && screen.Sent[6][28] == 28 &&
+                screen.Sent[6].AsSpan(32).SequenceEqual(Convert.FromHexString("01000000000000000000000006000000")),
+                "Slow-path synchronization contains toggle flags and no keypress");
+            McsTests.Check(viewer.Info.SupportsRefreshRect && screen.Sent[7][28] == 33 &&
+                screen.Sent[7].AsSpan(32).SequenceEqual(Convert.FromHexString("01000000000000001F035702")),
+                "Refresh Rect uses the inclusive bounds of the negotiated 800 by 600 desktop");
+            await viewer.ReadEventAsync();
+            await viewer.ReadEventAsync();
+            McsTests.Check(events.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Split(' ')[^1]).SequenceEqual(["FirstSessionData", "FirstBitmapPdu"]),
+                "First data and bitmap diagnostics fire once for multiple updates");
+        }
         McsTests.Check(await session.ReadEventAsync() is RdpLogonNotification,
             "Only a received logon notification confirms Windows logon");
         var update = (RdpBitmap)await session.ReadEventAsync();
@@ -75,6 +105,60 @@ internal static class SessionTests
             .Select(s => s.Split(' ')[^1]).SequenceEqual(["ClientInfoSent", "LicenseAccepted", "CapabilitiesReceived",
                 "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
         CompressionTests();
+    }
+
+    // Optional Windows-only test. No network, real desktop data, or credentials.
+    internal static async Task ViewerSmokeAsync()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        byte[] tile = Convert.FromHexString("00000000C700C700C800C800100001040500F3409C00F8");
+        var stream = new DelayedScreen(Indication(Data(2, [1, 0, 1, 0, .. tile])));
+        var mcs = new McsConnection(stream, User, Io);
+        var info = new RdpSessionInfo(200, 200, 16) { SupportsRefreshRect = true };
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var output = new PaintObserver(stop);
+        var stages = new StageOutput(TextWriter.Null, output);
+        await using var session = new RdpSession(new(mcs, ShareId, Server, info), new(mcs), stages);
+        try
+        {
+            await Task.Factory.StartNew(() => new DesktopWindow(session, stages).Run(stop.Token),
+                stop.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        var log = output.ToString();
+        Console.Write(log);
+        McsTests.Check(stream.Refreshes == 2 && log.Contains("FirstBitmapDelayed") &&
+            log.Contains("RefreshRetried") && log.Contains("FirstBitmapPdu") && log.Contains("FirstPaint") &&
+            !log.Contains("LogonNotification"), "Windows viewer repaints after one retry without implying logon");
+    }
+
+    private sealed class PaintObserver(CancellationTokenSource stop) : StringWriter
+    {
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            if (value?.EndsWith(" FirstPaint", StringComparison.Ordinal) == true) stop.Cancel();
+        }
+    }
+
+    private sealed class DelayedScreen(byte[] frame) : MemoryStream(frame)
+    {
+        private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal int Refreshes { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            await released.Task.WaitAsync(token);
+            if (Position == Length) await Task.Delay(Timeout.Infinite, token);
+            return await base.ReadAsync(buffer, token);
+        }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            if (data.Length == 44 && data.Span[28] == 33 && ++Refreshes == 2) released.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
     }
 
     private static void VerifyConfirm(byte[] frame)

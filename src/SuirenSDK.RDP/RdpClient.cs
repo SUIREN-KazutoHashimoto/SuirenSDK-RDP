@@ -27,7 +27,8 @@ public enum RdpStage
 {
     TcpConnected, CredentialsDelegated, ChannelsJoined, SessionActive,
     TcpConnecting, NlaSelected, TlsEstablished, CredSspStarted, ServerBindingVerified,
-    McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived
+    McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived,
+    FirstSessionData, FirstBitmapPdu
 }
 
 public static partial class RdpClient

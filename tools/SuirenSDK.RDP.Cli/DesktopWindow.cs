@@ -11,7 +11,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
     private readonly HashSet<(byte Code, bool Extended)> keys = [];
     private readonly HashSet<RdpPointerAction> buttons = [];
     private int pointerX, pointerY;
-    private bool finished, first = true;
+    private bool finished, first = true, painted, paintSkipped;
     private Exception? failure;
     private nint window;
     private CancellationToken stopping;
@@ -30,15 +30,27 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
             const uint style = 0x00ca0000; // caption, system menu, minimize box, fixed size
             var bounds = new Rect { Right = width, Bottom = height };
             if (!AdjustWindowRect(ref bounds, style, false)) throw new InvalidOperationException();
-            window = CreateWindowExW(0, ClassName, "SuirenSDK.RDP", style, int.MinValue, int.MinValue,
+            window = CreateWindowExW(0, ClassName, "SuirenSDK.RDP — 画面の受信待ち", style, int.MinValue, int.MinValue,
                 bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0, 0, module, 0);
             if (window == 0) throw new InvalidOperationException("Could not create verification window.");
             ShowWindow(window, 5);
             progress.Mark(CliStage.WindowOpened);
+            SynchronizeKeyboard();
+            if (session.Info.SupportsRefreshRect)
+            {
+                Send(session.RequestRefreshAsync);
+                progress.Mark(CliStage.RefreshRequested);
+            }
+            else progress.Mark(CliStage.RefreshUnsupported);
+
+            var started = Environment.TickCount64;
+            bool delayed = false;
+            progress.Mark(CliStage.ReadStarted);
             while (!finished)
             {
                 token.ThrowIfCancellationRequested();
-                while (PeekMessageW(out var message, window, 0, 0, 1))
+                // A continuous stream of paint or mouse messages must not starve the network read.
+                for (int i = 0; i < 32 && PeekMessageW(out var message, window, 0, 0, 1); i++)
                 {
                     DispatchMessageW(ref message);
                     if (finished) break;
@@ -69,6 +81,17 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
                     }
                 }
                 else MsgWaitForMultipleObjects(0, 0, false, 16, 0x04ff);
+                if (first && !delayed && Environment.TickCount64 - started >= 5000)
+                {
+                    delayed = true;
+                    progress.Mark(CliStage.FirstBitmapDelayed);
+                    Console.WriteLine("Waiting for the first desktop image.");
+                    if (session.Info.SupportsRefreshRect)
+                    {
+                        Send(session.RequestRefreshAsync);
+                        progress.Mark(CliStage.RefreshRetried);
+                    }
+                }
             }
             if (failure is not null) throw failure;
         }
@@ -93,6 +116,9 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
         try
         {
             if (finished) return DefWindowProcW(hwnd, message, key, coordinates);
+            // Never forward blind clicks or typing into a session with no visible image.
+            if (!painted && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x208))
+                return DefWindowProcW(hwnd, message, key, coordinates);
             switch (message)
             {
                 case 0x10: finished = true; return 0; // WM_CLOSE
@@ -120,6 +146,17 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
         }
         catch (Exception error) { failure = error; finished = true; return 0; }
         return DefWindowProcW(hwnd, message, key, coordinates);
+    }
+
+    private void SynchronizeKeyboard()
+    {
+        var toggles = RdpToggleKeys.None;
+        if ((GetKeyState(0x91) & 1) != 0) toggles |= RdpToggleKeys.ScrollLock;
+        if ((GetKeyState(0x90) & 1) != 0) toggles |= RdpToggleKeys.NumLock;
+        if ((GetKeyState(0x14) & 1) != 0) toggles |= RdpToggleKeys.CapsLock;
+        if ((GetKeyState(0x15) & 1) != 0) toggles |= RdpToggleKeys.KanaLock;
+        Send(t => session.SynchronizeKeyboardAsync(toggles, t));
+        progress.Mark(CliStage.KeyboardSynchronized);
     }
 
     private void Pointer(nint hwnd, uint message, nint coords)
@@ -155,9 +192,23 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
     private void Paint(nint hwnd)
     {
         var header = new BitmapHeader { Size = 40, Width = width, Height = -height, Planes = 1, Bits = 32 };
-        nint dc = GetDC(hwnd);
-        try { SetDIBitsToDevice(dc, 0, 0, (uint)width, (uint)height, 0, 0, 0, (uint)height, pixels, ref header, 0); }
-        finally { ReleaseDC(hwnd, dc); ValidateRect(hwnd, 0); }
+        nint dc = BeginPaint(hwnd, out var paint);
+        if (dc == 0) throw new InvalidOperationException("Could not begin painting.");
+        int lines;
+        try { lines = SetDIBitsToDevice(dc, 0, 0, (uint)width, (uint)height, 0, 0, 0, (uint)height, pixels, ref header, 0); }
+        finally { EndPaint(hwnd, ref paint); }
+        if (first || painted) return;
+        if (lines > 0)
+        {
+            painted = true;
+            SetWindowTextW(hwnd, "SuirenSDK.RDP");
+            progress.Mark(CliStage.FirstPaint);
+        }
+        else if (!paintSkipped)
+        {
+            paintSkipped = true;
+            progress.Mark(CliStage.PaintSkipped);
+        }
     }
 
     private delegate nint WindowProc(nint hwnd, uint msg, nuint wParam, nint lParam);
@@ -194,9 +245,20 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress)
     [DllImport("user32")] private static extern nint DispatchMessageW(ref Message msg);
     [DllImport("user32")] private static extern uint MsgWaitForMultipleObjects(uint count, nint handles, bool all, uint ms, uint mask);
     [DllImport("user32")] private static extern bool InvalidateRect(nint hwnd, nint rect, bool erase);
-    [DllImport("user32")] private static extern bool ValidateRect(nint hwnd, nint rect);
-    [DllImport("user32")] private static extern nint GetDC(nint hwnd);
-    [DllImport("user32")] private static extern int ReleaseDC(nint hwnd, nint dc);
+    // PAINTSTRUCT has a 32-byte reserved tail after the two BOOLs.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PaintStruct
+    {
+        internal nint Dc;
+        internal int Erase;
+        internal Rect Bounds;
+        internal int Restore, IncUpdate;
+        internal uint R0, R1, R2, R3, R4, R5, R6, R7;
+    }
+    [DllImport("user32")] private static extern nint BeginPaint(nint hwnd, out PaintStruct paint);
+    [DllImport("user32")] private static extern bool EndPaint(nint hwnd, ref PaintStruct paint);
+    [DllImport("user32")] private static extern short GetKeyState(int key);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool SetWindowTextW(nint hwnd, string text);
     [DllImport("user32")] private static extern nint SetFocus(nint hwnd);
     [DllImport("user32")] private static extern nint SetCapture(nint hwnd);
     [DllImport("user32")] private static extern bool ReleaseCapture();

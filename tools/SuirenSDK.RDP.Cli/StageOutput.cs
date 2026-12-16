@@ -4,7 +4,9 @@ using SuirenSDK.RDP;
 internal enum CliStage
 {
     TlsCheck, ChannelCheck, SessionCheck, Viewer, RevocationWarning, SelfSignedWarning, NameMismatch, ContinueOnce,
-    WindowOpened, FirstBitmap, LogonNotification, ObservationTimeout, Cancelled, Failed, Finished
+    WindowOpened, FirstBitmap, LogonNotification, ObservationTimeout, Cancelled, Failed, Finished,
+    KeyboardSynchronized, RefreshRequested, RefreshUnsupported, ReadStarted, FirstBitmapDelayed,
+    RefreshRetried, FirstPaint, PaintSkipped
 }
 
 // Accept only local milestones. No argv, identifiers, peer text, packet data or input events.
