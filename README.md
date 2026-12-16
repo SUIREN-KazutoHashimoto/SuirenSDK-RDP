@@ -1,8 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.2.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.2.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 1.3.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v1.3.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 1.2.0 の検証範囲
+## 1.3.0 の検証範囲
+
+`RdpJapaneseKeys` に変換・無変換・かな・円記号などのスキャンコードを用意しました。`SendKeyChordAsync` は 1〜16 キーをまとめて送り、すでに押されていたキーを維持します。フォーカスを失ったら `ReleasePressedKeysAsync` で解放できます。`SendCommittedTextAsync` は最大 4096 UTF-16 コード単位の確定文字列を検証してからサロゲートペアを維持して分割送信します。送信途中のキャンセルでは一部が届いている場合があります。`SupportsExtendedMouse` が有効なときは X1/X2 を送れます。`SendScrollAsync` は Windows の符号付き 16 ビットのホイール量を扱います。
 
 `EnableMultifragmentUpdates` はサーバーが対応する場合に 4 MiB までの fast-path 分割更新を受信します。`EnableDrawingOrders` は 24/32 bpp で Order 能力を交換した場合に OpaqueRect、MemBlt、Rev.1 の一時キャッシュを有効にします。どちらも既定は無効です。有効時も描画結果は `RdpBitmap` で届きます。`session.GraphicsStatistics` は累積の矩形数・画素数・画像や描画命令の本体バイト数・デコード時間です。ネットワーク待ちや GUI 描画時間は含みません。
 
@@ -15,7 +17,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 1.2.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 1.3.0 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
 
 ### 描画の計測
 
@@ -38,7 +40,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 1.2.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 1.3.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -60,7 +62,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[1.2.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[1.3.0]" />
 </ItemGroup>
 ```
 
@@ -72,7 +74,7 @@ Windows では `tests/SuirenSDK.RDP.PackageTests/WinForms.cs` が SDK のみを�
 
 X.224 → ホスト名と信頼チェーンを検証する TLS → Windows SSPI を使用する NLA/CredSSP → MCS/GCC → ユーザー・I/O チャネルへの参加 → Client Info → Valid Client ライセンス応答 → 能力交換とセッション有効化。サーバーの同期・制御許可・Font Map を確認すると `RdpClient.ConnectAsync` がセッションを返します。Windows ログオンの通知は、その後 `ReadEventAsync` が返す `RdpLogonNotification` で識別できます。
 
-単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
+単一画面の fast-path／slow-path で受け取った 16／24 bpp（非圧縮／Interleaved RLE）と 32 bpp（非圧縮／可逆 RGB Planar）のビットマップを、左上原点・行優先の BGRA32 矩形で返します。入力はスキャンコードの押下・解放、ポインター移動、左右・中央ボタン、対応サーバーでの X1/X2、縦ホイールと対応サーバーでの横ホイールです。要求する既定値は 1024 × 768、キーボードレイアウトは 00000409 です。幅 200–4096、高さ 200–2160 を指定でき、接続後の寸法は `session.Info` で取得できます。
 
 追加ライセンス交換が必要な RDS 配置、YCoCg 圧縮、上記以外の描画命令、fast-path 入力、バルク圧縮は対応範囲外です。接続時の能力・画面形式が合わない場合はエラーを返します。
 
@@ -97,6 +99,11 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--view --resize 1280x720 --scale 125` | 対応サーバーへ初回に一度だけサイズと表示スケールを要求します。スケール省略時は 100 % です。 |
 | `--bpp 16` / `24` / `32` | 要求する色深度。既定は 16。接続後の Desktop 行でサーバーが選択した値を確認できます。 |
 | `--layout HEX` | キーボードレイアウトの 16 進表記。日本語の `00000411` を指定すると JIS キーボードを通知します。ビューアーでは変換・無変換などをスキャンコードで送り、接続先の IME を使います。 |
+| `--view --local-ime` | Windows のローカル IME が確定した文字列を Unicode 入力で送ります。既定は無効。サーバー未対応の場合は中止します。 |
+| `--view` での Ctrl+Alt+End | 接続先に Ctrl+Alt+Delete を送信します。Alt+F4 はビューアーを閉じます。 |
+| `--graphics-extensions` | 分割更新と対応する描画命令を要求します。 |
+| `--tcp-retries N` | 認証前の TCP 接続に対する追加試行数。0〜3、既定 0。 |
+| `--observe-minutes N` | ログオン通知と最初の画像を確認後、1〜4320 分の連続観測を行います。 |
 | `--port` | TCP ポート。既定は 3389。 |
 | `--help` | 接続を開始せず使用法を表示。 |
 

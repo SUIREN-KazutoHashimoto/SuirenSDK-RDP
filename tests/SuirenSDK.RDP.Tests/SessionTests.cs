@@ -103,7 +103,7 @@ internal static class SessionTests
         { McsTests.Check(stream.Sent.Count == 6, "Unsupported input stays local"); }
         var withInput = (byte[])demand.Clone();
         int inputOffset = withInput.AsSpan().IndexOf(input);
-        withInput[inputOffset + 4] = 0x11;
+        withInput[inputOffset + 4] = 0x15;
         withInput[inputOffset + 5] = 1;
         var keys = new ScriptedStream([.. Indication(License), .. Indication(withInput),
             .. Indication([.. sync, .. cooperate, .. grant, .. font])]);
@@ -111,8 +111,8 @@ internal static class SessionTests
             options with { KeyboardLayout = 0x0411 }, IPAddress.Loopback, default);
         await using (var target = new RdpSession(keyboard, keyReader))
         {
-            McsTests.Check(target.Info is { SupportsUnicodeInput: true, SupportsHorizontalWheel: true } &&
-                keys.Sent[1].AsSpan().IndexOf(Convert.FromHexString("0D00580011010000110400000700000002000000")) >= 0,
+            McsTests.Check(target.Info is { SupportsUnicodeInput: true, SupportsHorizontalWheel: true, SupportsExtendedMouse: true } &&
+                keys.Sent[1].AsSpan().IndexOf(Convert.FromHexString("0D00580015010000110400000700000002000000")) >= 0,
                 "Confirm Active uses JIS type and supported input flags");
             foreach (string invalid in new[] { "", "\ud800", "a\0", "\udc00", new string('x', 65) })
             {

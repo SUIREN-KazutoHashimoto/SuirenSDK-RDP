@@ -18,7 +18,7 @@ public static partial class RdpClient
 [Flags]
 public enum RdpToggleKeys { None = 0, ScrollLock = 1, NumLock = 2, CapsLock = 4, KanaLock = 8 }
 
-public enum RdpPointerAction { Move, LeftDown, LeftUp, RightDown, RightUp, MiddleDown, MiddleUp }
+public enum RdpPointerAction { Move, LeftDown, LeftUp, RightDown, RightUp, MiddleDown, MiddleUp, X1Down, X1Up, X2Down, X2Up }
 
 public sealed partial class RdpSession : IAsyncDisposable
 {
@@ -253,9 +253,13 @@ public sealed partial class RdpSession : IAsyncDisposable
             RdpPointerAction.LeftDown => 0x9000, RdpPointerAction.LeftUp => 0x1000,
             RdpPointerAction.RightDown => 0xa000, RdpPointerAction.RightUp => 0x2000,
             RdpPointerAction.MiddleDown => 0xc000, RdpPointerAction.MiddleUp => 0x4000,
+            RdpPointerAction.X1Down => 0x8001, RdpPointerAction.X1Up => 1,
+            RdpPointerAction.X2Down => 0x8002, RdpPointerAction.X2Up => 2,
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
-        return InputAsync(0x8001, flags, x, y, token);
+        bool extra = action >= RdpPointerAction.X1Down;
+        if (extra && !Info.SupportsExtendedMouse) throw new RdpException(RdpError.Unsupported);
+        return InputAsync(extra ? 0x8002 : 0x8001, flags, x, y, token);
     }
 
     private ValueTask InputAsync(int type, int flags, int first, int second, CancellationToken token) =>
@@ -283,7 +287,8 @@ public sealed partial class RdpSession : IAsyncDisposable
             ThrowIfClosed();
             if (deactivated || !ReferenceEquals(share, expected))
                 throw new InactiveSessionException();
-            await share.SendDataAsync(type, encode(), token).ConfigureAwait(false);
+            var payload = encode();
+            if (payload.Length != 0) await share.SendDataAsync(type, payload, token).ConfigureAwait(false);
         }
         catch (InactiveSessionException) { throw; }
         catch (Exception error)

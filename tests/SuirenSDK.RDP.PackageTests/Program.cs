@@ -4,6 +4,8 @@ using SuirenSDK.RDP;
 // Compile against public APIs only. This executable never starts a connection.
 Func<string, NetworkCredential, RdpClientOptions, int, IProgress<RdpStage>?, CancellationToken,
     Task<RdpSession>> connect = RdpClient.ConnectAsync;
+Func<RdpSession, ValueTask> convert = session => session.SendKeyChordAsync([RdpJapaneseKeys.Convert]);
+_ = convert;
 Func<RdpSession, Task<RdpTermination>> closed = session => session.Completion;
 _ = closed;
 Func<RdpSession, RdpGraphicsStatistics> graphics = session => session.GraphicsStatistics;

@@ -285,6 +285,19 @@ sealed SuirenSDK.RDP.RdpGraphicsStatistics : System.ValueType
   Void set_Rectangles(Int64) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
+abstract sealed SuirenSDK.RDP.RdpJapaneseKeys : System.Object
+  SuirenSDK.RDP.RdpScanKey Backslash
+  SuirenSDK.RDP.RdpScanKey Convert
+  SuirenSDK.RDP.RdpScanKey HalfFullWidth
+  SuirenSDK.RDP.RdpScanKey Hiragana
+  SuirenSDK.RDP.RdpScanKey NonConvert
+  SuirenSDK.RDP.RdpScanKey Yen
+  static SuirenSDK.RDP.RdpScanKey get_Backslash() []
+  static SuirenSDK.RDP.RdpScanKey get_Convert() []
+  static SuirenSDK.RDP.RdpScanKey get_HalfFullWidth() []
+  static SuirenSDK.RDP.RdpScanKey get_Hiragana() []
+  static SuirenSDK.RDP.RdpScanKey get_NonConvert() []
+  static SuirenSDK.RDP.RdpScanKey get_Yen() []
 sealed SuirenSDK.RDP.RdpLogonNotification : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpLogonNotification]
@@ -313,6 +326,10 @@ sealed SuirenSDK.RDP.RdpPointerAction : System.Enum
   Move = 0
   RightDown = 3
   RightUp = 4
+  X1Down = 7
+  X1Up = 8
+  X2Down = 9
+  X2Up = 10
 sealed SuirenSDK.RDP.RdpPointerPosition : SuirenSDK.RDP.RdpPointerUpdate
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerPosition]
@@ -402,6 +419,22 @@ sealed SuirenSDK.RDP.RdpRevocationWarning : System.Object
   Void set_Sha256Fingerprint(System.String) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpRevocationWarning, SuirenSDK.RDP.RdpRevocationWarning) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpRevocationWarning, SuirenSDK.RDP.RdpRevocationWarning) [left, right]
+sealed SuirenSDK.RDP.RdpScanKey : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpScanKey]
+  Boolean Equals(SuirenSDK.RDP.RdpScanKey) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Extended init
+  Boolean get_Extended() []
+  Byte Code init
+  Byte get_Code() []
+  Int32 GetHashCode() []
+  System.String ToString() []
+  Void .ctor(Byte, Boolean) [Code, Extended=False]
+  Void Deconstruct(Byte ByRef, Boolean ByRef) [Code, Extended]
+  Void set_Code(Byte) [value]
+  Void set_Extended(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpScanKey, SuirenSDK.RDP.RdpScanKey) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpScanKey, SuirenSDK.RDP.RdpScanKey) [left, right]
 sealed SuirenSDK.RDP.RdpSelfSignedWarning : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSelfSignedWarning]
   Boolean Equals(SuirenSDK.RDP.RdpSelfSignedWarning) [other]
@@ -450,12 +483,16 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask DisconnectAsync() []
   System.Threading.Tasks.ValueTask DisposeAsync() []
   System.Threading.Tasks.ValueTask OfferClipboardTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
+  System.Threading.Tasks.ValueTask ReleasePressedKeysAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestClipboardTextAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestDesktopResizeAsync(Int32, Int32, Int32, System.Threading.CancellationToken) [width, height, desktopScalePercent=100, token=default]
   System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask SendCommittedTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask SendKeyAsync(Byte, Boolean, Boolean, System.Threading.CancellationToken) [scanCode, pressed, extended=False, token=default]
+  System.Threading.Tasks.ValueTask SendKeyChordAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpScanKey], System.Threading.CancellationToken) [keys, token=default]
   System.Threading.Tasks.ValueTask SendPauseAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask SendPointerAsync(Int32, Int32, SuirenSDK.RDP.RdpPointerAction, System.Threading.CancellationToken) [x, y, action, token=default]
+  System.Threading.Tasks.ValueTask SendScrollAsync(Int32, Int32, Int16, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
   System.Threading.Tasks.ValueTask SendTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask SendWheelAsync(Int32, Int32, Int32, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
   System.Threading.Tasks.ValueTask SynchronizeKeyboardAsync(SuirenSDK.RDP.RdpToggleKeys, System.Threading.CancellationToken) [toggles, token=default]
@@ -478,12 +515,14 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   Boolean Equals(SuirenSDK.RDP.RdpSessionInfo) [other]
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePointerUpdates init
+  Boolean SupportsExtendedMouse init
   Boolean SupportsHorizontalWheel init
   Boolean SupportsRefreshRect init
   Boolean SupportsScanCodes
   Boolean SupportsUnicodeInput init
   Boolean get_DrawingOrdersEnabled() []
   Boolean get_ReceivePointerUpdates() []
+  Boolean get_SupportsExtendedMouse() []
   Boolean get_SupportsHorizontalWheel() []
   Boolean get_SupportsRefreshRect() []
   Boolean get_SupportsScanCodes() []
@@ -508,6 +547,7 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   Void set_Height(Int32) [value]
   Void set_MaxFastPathUpdateBytes(Int32) [value]
   Void set_ReceivePointerUpdates(Boolean) [value]
+  Void set_SupportsExtendedMouse(Boolean) [value]
   Void set_SupportsHorizontalWheel(Boolean) [value]
   Void set_SupportsRefreshRect(Boolean) [value]
   Void set_SupportsUnicodeInput(Boolean) [value]

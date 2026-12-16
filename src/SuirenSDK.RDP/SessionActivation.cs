@@ -8,6 +8,7 @@ public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
 {
     public string SecurityProtocol => "TLS + CredSSP (HYBRID)";
     public bool SupportsUnicodeInput { get; init; }
+    public bool SupportsExtendedMouse { get; init; }
     public bool SupportsHorizontalWheel { get; init; }
     public bool SupportsScanCodes => true;
     public bool ReceivePointerUpdates { get; init; }
@@ -246,6 +247,7 @@ internal static class SessionActivation
             DrawingOrdersEnabled = options.EnableDrawingOrders && orderCapability && info.BitsPerPixel >= 24,
             SupportsRefreshRect = refreshRect,
             SupportsUnicodeInput = (inputFlags & 0x10) != 0,
+            SupportsExtendedMouse = (inputFlags & 4) != 0,
             SupportsHorizontalWheel = (inputFlags & 0x100) != 0
         });
     }
@@ -286,7 +288,7 @@ internal static class SessionActivation
             w.U16(options.ReceivePointerUpdates ? 1 : 0);
             w.U16(options.ReceivePointerUpdates ? PointerUpdates.Slots : 0);
             w.U16(13); w.U16(88);
-            w.U16(1 | (share.Info.SupportsUnicodeInput ? 0x10 : 0) | (share.Info.SupportsHorizontalWheel ? 0x100 : 0));
+            w.U16(1 | (share.Info.SupportsExtendedMouse ? 4 : 0) | (share.Info.SupportsUnicodeInput ? 0x10 : 0) | (share.Info.SupportsHorizontalWheel ? 0x100 : 0));
             w.U16(0); w.Write(options.KeyboardLayout);
             options.WriteKeyboard(w);
             // Remaining MS-RDPBCGR 2.2.7.1 capability sets explicitly disable their optional features.

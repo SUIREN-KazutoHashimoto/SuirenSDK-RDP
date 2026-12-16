@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "previousVersion": "1.1.0",
-  "baseCommit": "95d3b8a84c37dcd03640ea72d31a4caa2bf76ea09be05fa1bf180304ede7967c",
-  "notes": "## 1.2.0 — 画像の展開と描画\n* 16/24 bpp の Interleaved RLE の中間バッファを 1 行に削減。RdpSession.GraphicsStatistics で矩形・画素・符号化データ量と展開時間を取得できます。\n* オプションで fast-path 分割更新、24/32 bpp の OpaqueRect・MemBlt とメモリ内のビットマップキャッシュ（Rev.1）に対応。CLI は --graphics-extensions --bpp 24 で試せます。\n* 合成データで上限、順序、切り抜き、キャッシュ分離、1080p の割り当て量を検証します。\n\n既定の接続設定は従来どおりです。描画拡張の Windows 実機相互運用・動画フレームレート・長時間接続は未確認です。"
+  "version": "1.3.0",
+  "previousVersion": "1.2.0",
+  "baseCommit": "16a907e1ad4ca95831c30cb3eaaa6c6411a4db66dafde4f699d4be09adae4dcb",
+  "notes": "## 1.3.0 — 日本語とポインター入力\n* JIS 106/109 キー、修飾キーの状態を保つ複合キー送信、フォーカス喪失時の一括解放に対応しました。\n* Unicode 入力に対応するサーバーへ IME の確定文字列を送信できます。CLI の --view --local-ime は明示指定時だけ有効です。\n* 追加ボタン X1/X2 と細かなホイール移動を扱います。ビューアーでは Ctrl+Alt+End を接続先の Ctrl+Alt+Delete に変換します。\n\n合成データで入力のバイト列、UTF-16 の分割、能力交渉、押下と解放の順序を確認しました。日本語 IME と追加ボタンの Windows 実機間の動作は未確認です。"
 }

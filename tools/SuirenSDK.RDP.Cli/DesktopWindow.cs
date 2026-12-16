@@ -4,7 +4,7 @@ using SuirenSDK.RDP;
 // Opt-in verification surface. Only the window's own messages supply input.
 // A single pending read and one framebuffer bound memory even if painting is slow.
 internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
-    int resizeWidth = 0, int resizeHeight = 0, int scale = 100)
+    int resizeWidth = 0, int resizeHeight = 0, int scale = 100, bool localIme = false)
 {
     private const string ClassName = "SuirenSdkRdpVerification";
     private int width = session.Info.Width, height = session.Info.Height;
@@ -16,12 +16,13 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
     private Exception? failure;
     private nint window;
     private nint customCursor;
-    private bool pointerHidden;
+    private bool pointerHidden, mappedEnd;
     private CancellationToken stopping;
 
     internal void Run(CancellationToken token)
     {
         stopping = token;
+        if (localIme && !session.Info.SupportsUnicodeInput) throw new NotSupportedException();
         WindowProc callback = OnMessage;
         nint module = GetModuleHandleW(null);
         var cls = new WindowClass { Name = ClassName, Instance = module, Callback = Marshal.GetFunctionPointerForDelegate(callback),
@@ -55,6 +56,8 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                 // A continuous stream of paint or mouse messages must not starve the network read.
                 for (int i = 0; i < 32 && PeekMessageW(out var message, window, 0, 0, 1); i++)
                 {
+                    if (localIme && message.Id is (0x100 or 0x104) && message.WParam == 0xe5)
+                        TranslateMessage(ref message); // VK_PROCESSKEY only. No duplicate WM_CHAR for raw keys.
                     DispatchMessageW(ref message);
                     if (finished) break;
                 }
@@ -92,7 +95,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                     else if (next is RdpSessionDeactivated)
                     {
                         first = true; painted = false;
-                        keys.Clear(); buttons.Clear();
+                        mappedEnd = false; keys.Clear(); buttons.Clear();
                         if (GetCapture() == window) ReleaseCapture();
                         ApplyPointer(new RdpSystemPointer(false));
                         Array.Clear(pixels);
@@ -167,7 +170,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         {
             if (finished) return DefWindowProcW(hwnd, message, key, coordinates);
             // Never forward blind clicks or typing into a session with no visible image.
-            if ((!painted || !session.IsActive) && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20a or 0x20e))
+            if ((!painted || !session.IsActive) && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20e or 0x10f or 0x286))
                 return DefWindowProcW(hwnd, message, key, coordinates);
             switch (message)
             {
@@ -177,15 +180,26 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                 case 0x10: finished = true; return 0; // WM_CLOSE
                 case 0x0f:
                     Paint(hwnd); return 0;
+                case 0x10f when localIme && (coordinates.ToInt64() & 0x800) != 0: // GCS_RESULTSTR
+                    if (GetFocus() == hwnd && session.Info.SupportsUnicodeInput) CommitIme(hwnd);
+                    return 0;
+                case 0x286 when localIme: return 0; // Do not duplicate the committed result via WM_IME_CHAR.
+                case 0x07 when painted && session.IsActive:
+                    SynchronizeKeyboard(); return 0;
                 case 0x08: // WM_KILLFOCUS: never leave pressed input behind on a focus change.
+                    mappedEnd = false;
                     if (!session.IsActive) { keys.Clear(); buttons.Clear(); return 0; }
-                    foreach (var k in keys) Send(t => session.SendKeyAsync(k.Code, false, k.Extended, t));
+                    if (keys.Count > 0) Send(session.ReleasePressedKeysAsync);
                     keys.Clear();
-                    foreach (var up in buttons) Send(t => session.SendPointerAsync(pointerX, pointerY, up, t));
-                    buttons.Clear();
+                    ReleaseButtons();
+                    if (GetCapture() == hwnd) ReleaseCapture();
+                    return 0;
+                case 0x215: // WM_CAPTURECHANGED
+                    ReleaseButtons();
                     return 0;
                 case 0x100: case 0x101: case 0x104: case 0x105:
                     if (message == 0x104 && key == 0x73) { finished = true; return 0; } // Alt+F4
+                    if (localIme && key == 0xe5) return 0;
                     if (key == 0x13) // VK_PAUSE is not NumLock, despite the shared scan code.
                     {
                         if (message is 0x100 or 0x104 && (coordinates.ToInt64() & 0x40000000) == 0)
@@ -196,7 +210,18 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                     if (code is 0 or > 0x7f) return 0;
                     bool extended = (coordinates.ToInt64() & 0x01000000) != 0;
                     bool down = message is 0x100 or 0x104;
-                    if (down) keys.Add((code, extended)); else keys.Remove((code, extended));
+                    if (code == 0x4f && extended)
+                    {
+                        if (mappedEnd) { if (!down) mappedEnd = false; return 0; }
+                        if (down && !keys.Contains((code, extended)) && keys.Any(k => k.Code == 0x1d) &&
+                            keys.Any(k => k.Code == 0x38))
+                        {
+                            mappedEnd = true; // Ctrl+Alt+End sends Delete while the modifiers are already held.
+                            Send(t => session.SendKeyChordAsync([new(0x53, true)], t));
+                            return 0;
+                        }
+                    }
+                    if (down) keys.Add((code, extended)); else if (!keys.Remove((code, extended))) return 0;
                     Send(t => session.SendKeyAsync(code, down, extended, t));
                     return 0;
                 case 0x20a: case 0x20e: // WM_MOUSEWHEEL / WM_MOUSEHWHEEL include screen coordinates.
@@ -204,14 +229,13 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                     bool horizontal = message == 0x20e;
                     if (!ScreenToClient(hwnd, ref pt) || (uint)pt.X >= width || (uint)pt.Y >= height ||
                         (horizontal && !session.Info.SupportsHorizontalWheel)) return 0;
-                    int delta = (short)(key >> 16);
-                    while (delta != 0)
-                    {
-                        int step = Math.Clamp(delta, -240, 240);
-                        Send(t => session.SendWheelAsync(pt.X, pt.Y, step, horizontal, t));
-                        delta -= step;
-                    }
+                    short delta = (short)(key >> 16);
+                    if (delta != 0) Send(t => session.SendScrollAsync(pt.X, pt.Y, delta, horizontal, t));
                     return 0;
+                case 0x20b: case 0x20c:
+                    if (!session.Info.SupportsExtendedMouse || (key >> 16) is not (1 or 2)) return 0;
+                    Pointer(hwnd, message, coordinates, (int)(key >> 16));
+                    return 1;
                 case >= 0x200 and <= 0x208:
                     Pointer(hwnd, message, coordinates);
                     return 0;
@@ -219,6 +243,34 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         }
         catch (Exception error) { failure = error; finished = true; return 0; }
         return DefWindowProcW(hwnd, message, key, coordinates);
+    }
+
+    private void ReleaseButtons()
+    {
+        if (session.IsActive)
+            foreach (var up in buttons) Send(t => session.SendPointerAsync(pointerX, pointerY, up, t));
+        buttons.Clear();
+    }
+
+    private void CommitIme(nint hwnd)
+    {
+        nint context = ImmGetContext(hwnd);
+        if (context == 0) return;
+        byte[]? value = null;
+        try
+        {
+            int size = ImmGetCompositionStringW(context, 0x800, null, 0);
+            if (size is <= 0 or > 8192 || (size & 1) != 0) return;
+            value = new byte[size];
+            if (ImmGetCompositionStringW(context, 0x800, value, size) != size) { Array.Clear(value); return; }
+        }
+        finally { ImmReleaseContext(hwnd, context); }
+        try
+        {
+            string committed = new System.Text.UnicodeEncoding(false, false, true).GetString(value);
+            Send(t => session.SendCommittedTextAsync(committed, t));
+        }
+        finally { Array.Clear(value); }
     }
 
     private void SynchronizeKeyboard()
@@ -232,7 +284,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         progress.Mark(CliStage.KeyboardSynchronized);
     }
 
-    private void Pointer(nint hwnd, uint message, nint coords)
+    private void Pointer(nint hwnd, uint message, nint coords, int extra = 0)
     {
         var action = message switch
         {
@@ -240,16 +292,19 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
             0x201 => RdpPointerAction.LeftDown, 0x202 => RdpPointerAction.LeftUp,
             0x204 => RdpPointerAction.RightDown, 0x205 => RdpPointerAction.RightUp,
             0x207 => RdpPointerAction.MiddleDown, 0x208 => RdpPointerAction.MiddleUp,
+            0x20b => extra == 1 ? RdpPointerAction.X1Down : RdpPointerAction.X2Down,
+            0x20c => extra == 1 ? RdpPointerAction.X1Up : RdpPointerAction.X2Up,
             _ => (RdpPointerAction?)null
         };
         if (action is null) return;
         pointerX = Math.Clamp((int)(short)(coords.ToInt64() & 0xffff), 0, width - 1);
         pointerY = Math.Clamp((int)(short)((coords.ToInt64() >> 16) & 0xffff), 0, height - 1);
-        if (action is RdpPointerAction.LeftDown or RdpPointerAction.MiddleDown or RdpPointerAction.RightDown)
+        if (action is RdpPointerAction.LeftDown or RdpPointerAction.MiddleDown or RdpPointerAction.RightDown or RdpPointerAction.X1Down or RdpPointerAction.X2Down)
         {
             SetFocus(hwnd); SetCapture(hwnd);
             buttons.Add(action.Value switch { RdpPointerAction.LeftDown => RdpPointerAction.LeftUp,
-                RdpPointerAction.MiddleDown => RdpPointerAction.MiddleUp, _ => RdpPointerAction.RightUp });
+                RdpPointerAction.MiddleDown => RdpPointerAction.MiddleUp, RdpPointerAction.X1Down => RdpPointerAction.X1Up,
+                RdpPointerAction.X2Down => RdpPointerAction.X2Up, _ => RdpPointerAction.RightUp });
         }
         else if (buttons.Remove(action.Value) && buttons.Count == 0) ReleaseCapture();
         Send(t => session.SendPointerAsync(pointerX, pointerY, action.Value, t));
@@ -369,6 +424,11 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
     [DllImport("user32")] private static extern bool DestroyWindow(nint hwnd);
     [DllImport("user32")] private static extern nint DefWindowProcW(nint hwnd, uint msg, nuint w, nint l);
     [DllImport("user32")] private static extern bool PeekMessageW(out Message msg, nint hwnd, uint min, uint max, uint remove);
+    [DllImport("imm32")] private static extern nint ImmGetContext(nint window);
+    [DllImport("imm32")] private static extern bool ImmReleaseContext(nint window, nint context);
+    [DllImport("imm32", ExactSpelling = true)] private static extern int ImmGetCompositionStringW(nint context, uint index, [Out] byte[]? value, int size);
+    [DllImport("user32")] private static extern nint GetFocus();
+    [DllImport("user32")] private static extern bool TranslateMessage(ref Message msg);
     [DllImport("user32")] private static extern nint DispatchMessageW(ref Message msg);
     [DllImport("user32")] private static extern uint MsgWaitForMultipleObjects(uint count, nint handles, bool all, uint ms, uint mask);
     [DllImport("user32")] private static extern bool InvalidateRect(nint hwnd, ref Rect rect, bool erase);
