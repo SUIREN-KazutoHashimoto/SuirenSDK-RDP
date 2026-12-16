@@ -6,6 +6,8 @@ public enum RdpGraphicsMode { Classic, RemoteFx, Progressive, Avc420, Avc444 }
 
 public sealed record RdpClientOptions
 {
+    /// <summary>Optional RD Gateway over WSS. No automatic fallback to direct TCP.</summary>
+    public RdpGatewayOptions? Gateway { get; init; }
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 768;
     /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>
@@ -76,8 +78,19 @@ public sealed record RdpClientOptions
     /// </summary>
     public Func<RdpSelfSignedWarning, CancellationToken, RdpCertificateDecision>? OnSelfSignedCertificate { get; init; }
 
+    internal RdpClientOptions ForSession() => this with
+    {
+        Gateway = null, OnRevocationUnavailable = null, OnSelfSignedCertificate = null
+    };
+
     internal string Validate()
     {
+        if (Gateway is not null)
+        {
+            Gateway.Validate();
+            if (EnableReliableUdp || TcpRetryCount != 0 || OnRevocationUnavailable is not null || OnSelfSignedCertificate is not null)
+                throw new ArgumentException("Gateway requires strict validation and no direct TCP retry or UDP.");
+        }
         if (!MonitorLayout.Fits(Width, Height))
             throw new ArgumentOutOfRangeException(nameof(Width), "Unsupported desktop dimensions.");
         if (BitsPerPixel is not (16 or 24 or 32)) throw new ArgumentOutOfRangeException(nameof(BitsPerPixel));

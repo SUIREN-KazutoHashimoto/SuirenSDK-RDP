@@ -2,14 +2,15 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 2.3.0 の対応範囲
+## 2.4.0 の対応範囲
 
-信頼性付き UDP を動的仮想チャネルの追加経路に選べます。既定は TCP のみです。UDP は合成データとループバックで検証した試験機能です。
+WebSocket に対応した RD Gateway を選択できます。既定は直接接続です。ゲートウェイ経由の接続は試験機能で、実環境での相互運用は未確認です。
 
-Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
+Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Gateway 経由の接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| RD Gateway（試験機能） | `Gateway = new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }` で、現在の Windows アカウントによる Negotiate を使います。アプリで認証する場合は代わりに `AcquirePaaCookieAsync` を設定します。プロキシは `Proxy` で指定できます。ゲートウェイと接続先の双方で標準 TLS 検証が必要です。 |
 | 動的仮想チャネルの UDP 経路（試験機能） | `EnableReliableUdp = true` で RDP-UDP v1 の信頼性付き経路を許可します。既定は無効です。追加の TLS 検証は例外を許可しません。`ReliableUdpReady` はトンネル確立、`FirstReliableUdpData` は最初のデータ受信を示します。 |
 | RDP 8 描画（試験機能） | `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.RemoteFx` または `RdpGraphicsMode.Progressive` を指定します。既定は `Classic` です。サーバーがチャネルを開いた場合は `RdpGraphicsPipelineReady` で合意を通知し、フレーム終端で更新領域を `RdpBitmap` として渡します。サーバーが開かなかった場合も従来の更新を引き続き受信できます。固定サイズ専用で、NSCodec と描画チャネル単独のリサイズには未対応です。 |
 | H.264 描画（試験機能） | Windows で `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.Avc420` または `RdpGraphicsMode.Avc444` を指定します。`RdpGraphicsPipelineReady.Mode` が選択された方式です。Media Foundation を利用できなければ RDP 8 のみを提示します。AVC444 v2 と途中のデバイス障害からの復旧には未対応です。 |
@@ -123,7 +124,7 @@ static async Task ReceiveAsync(RdpSession session,
 - `RdpClientOptions.BitsPerPixel` は 16（既定）／24／32 を指定できます。実際の値は `session.Info.BitsPerPixel` で確認します。
 - `ReceivePointerUpdates = true` にすると、`RdpPointerShape`（最大 32 × 32 の BGR24 と AND マスク）、`RdpSystemPointer`、`RdpPointerPosition` が届きます。
 - 単一画面で `EnableDisplayControl = true` を指定した場合、`RdpDisplayControlReady` の後に `await session.RequestDesktopResizeAsync(1280, 720, 125)` で画面サイズと表示スケールを要求できます。幅は 200〜8192 の偶数、高さは 200〜8192、全体で 16,588,800 画素まで、デバイス倍率は 100・140・180 %、スケールは 100〜500 % です。サーバーが通知した画素数の上限も適用します。確定した寸法は `RdpSessionReactivated.Info` を参照してください。
-- RD Gateway、ドライブのリダイレクトは対象外です。
+- RD Gateway の RPC over HTTP、ドライブのリダイレクトは対象外です。
 
 ## 音声イベントの処理
 
@@ -150,4 +151,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.3.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.4.0)

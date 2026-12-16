@@ -8,6 +8,9 @@ Func<RdpSession, RdpClipboardFile, ValueTask> range = (session, file) => session
 _ = range;
 Func<RdpSession, RdpAudioBlock, ValueTask> audio = (session, block) => session.ConfirmAudioAsync(block);
 _ = audio;
+if (new RdpClientOptions().Gateway is not null ||
+    new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }.Port != 443)
+    throw new Exception("Unexpected RD Gateway default.");
 if (new RdpClientOptions().EnableReliableUdp || !(new RdpClientOptions { EnableReliableUdp = true }).EnableReliableUdp)
     throw new Exception("Expected reliable UDP to require opt-in.");
 if (new RdpGraphicsPipelineReady(0xa0002) { Mode = RdpGraphicsMode.Avc444 }.Mode != RdpGraphicsMode.Avc444 ||

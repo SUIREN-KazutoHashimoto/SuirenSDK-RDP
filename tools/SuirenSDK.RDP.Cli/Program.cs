@@ -3,9 +3,10 @@ using System.Security;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
-string? host = null, clientName = null;
+string? host = null, clientName = null, gateway = null;
+int gatewayPort = 443;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
 bool mcsOnly = false, view = false, checkTls = false, debug = false;
@@ -37,6 +38,8 @@ for (int i = 0; i < args.Length; i++)
             break;
         case "--scale" when int.TryParse(args[i], out scale) && scale is >= 100 and <= 500: break;
         case "--host": host = args[i]; break;
+        case "--gateway-windows" when Uri.CheckHostName(args[i]) == UriHostNameType.Dns: gateway = args[i]; break;
+        case "--gateway-port" when int.TryParse(args[i], out gatewayPort) && gatewayPort is > 0 and <= 65535: break;
         case "--port" when int.TryParse(args[i], out port) && port is > 0 and <= 65535: break;
         case "--client-name": clientName = args[i]; break;
         case "--bpp" when int.TryParse(args[i], out bpp) && bpp is 16 or 24 or 32: break;
@@ -45,6 +48,9 @@ for (int i = 0; i < args.Length; i++)
         default: return Invalid();
     }
 }
+if (gateway is null && seen.Contains("--gateway-port")) return Invalid();
+if (gateway is not null && (!seen.Contains("--strict-tls") || checkTls || seen.Contains("--reliable-udp") ||
+    seen.Contains("--tcp-retries") || gateway.Length > 253)) return Invalid();
 bool checkAudio = seen.Contains("--check-audio");
 if (checkAudio && (checkTls || mcsOnly || view || observeMinutes > 0)) return Invalid();
 bool fitWindow = seen.Contains("--fit-window");
@@ -99,6 +105,10 @@ try
     password.MakeReadOnly();
     var options = new RdpClientOptions
     {
+        Gateway = gateway is null ? null : new RdpGatewayOptions(gateway)
+        {
+            UseWindowsAuthentication = true, Port = gatewayPort
+        },
         TcpRetryCount = tcpRetries,
         ClientName = clientName,
         KeyboardLayout = layout,

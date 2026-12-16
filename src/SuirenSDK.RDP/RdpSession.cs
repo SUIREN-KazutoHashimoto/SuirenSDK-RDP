@@ -44,7 +44,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         // Never retain credential or certificate decision callbacks in a live session.
         this.options = options is null ? new RdpClientOptions { BitsPerPixel = share.Info.BitsPerPixel,
             ReceivePointerUpdates = share.Info.ReceivePointerUpdates } :
-            options with { OnRevocationUnavailable = null, OnSelfSignedCertificate = null };
+            options.ForSession();
         clipboard = new(this.options);
         display = new(this.options.EnableDisplayControl);
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);

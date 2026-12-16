@@ -1,6 +1,6 @@
 {
-  "version": "2.3.0",
-  "previousVersion": "2.2.0",
-  "baseCommit": "1356cf3a62e587a2eeafececd4791b64a52480b5afbe1f250e89e71180e3e257",
-  "notes": "## SuirenSDK.RDP 2.3.0\n\n* 動的仮想チャネルに、TLS で保護した信頼性付き UDP 経路を試験機能として追加しました。既定は TCP のみです。SDK では EnableReliableUdp、CLI では --view --reliable-udp を指定します。\n* TCP 接続先と同一の IP アドレスとポートを使います。別の TLS ハンドシェイクで名前、証明書チェーン、失効と TCP 側の証明書との一致を確認します。UDP 側には証明書警告の例外を引き継ぎません。\n* サーバーが指定した経路をチャネル単位で維持します。追加経路を確立できなければ元の TCP 接続を維持します。確立後の経路変更には対応しません。\n\n初期接続時の RDP-UDP v1 の信頼性付きモードに限定しています。実機との相互運用と速度の改善は未確認です。"
+  "version": "2.4.0",
+  "previousVersion": "2.3.0",
+  "baseCommit": "76bab1e93608deb70d309ec360118416751303918acb4639604068eebf334d6f",
+  "notes": "## SuirenSDK.RDP 2.4.0\n\n* WebSocket 対応 RD Gateway への接続を試験機能として追加しました。オプションを指定した場合はゲートウェイの許可が得られるまで接続先との RDP 交渉を始めません。拒否時に直結を試すことはありません。\n* ゲートウェイの認証は現在の Windows アカウントによる Negotiate、またはアプリが提供する PAA Cookie を利用します。SDK にはプロキシの指定と外部の多要素認証フローを接続するコールバックがあります。多要素認証の実行は発行元とアプリの担当です。\n* ゲートウェイと接続先の両方に標準の TLS 検証が必要です。CLI は --gateway-windows と --strict-tls を併用します。\n\n実際の RD Gateway、プロキシ、MFA サービスとの接続は未確認です。2 本の HTTP 接続を使う方式、RPC over HTTP、再認証、同意画面、ゲートウェイ経由の UDP は未対応です。"
 }

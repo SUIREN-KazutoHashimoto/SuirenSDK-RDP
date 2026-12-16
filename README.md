@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 2.3.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.3.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 2.4.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.4.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.3.0 の検証範囲
+## 2.4.0 の検証範囲
 
-信頼性付き UDP を動的仮想チャネルの追加経路に選べます。既定は TCP のみです。UDP は合成データとループバックで検証した試験機能です。
+WebSocket に対応した RD Gateway を選択できます。既定は直接接続です。ゲートウェイ経由の接続は試験機能で、実環境での相互運用は未確認です。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,12 +13,13 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.3.0 で実機未検証の項目 | UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 2.4.0 で実機未検証の項目 | RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
 | 機能 | SDK の使い方 |
 | --- | --- |
+| RD Gateway（試験機能） | `Gateway = new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }` で、現在の Windows アカウントによる Negotiate を使います。アプリで認証する場合は代わりに `AcquirePaaCookieAsync` を設定します。プロキシは `Proxy` で指定できます。ゲートウェイと接続先の双方で標準 TLS 検証が必要です。 |
 | 動的仮想チャネルの UDP 経路（試験機能） | `EnableReliableUdp = true` で RDP-UDP v1 の信頼性付き経路を許可します。既定は無効です。追加の TLS 検証は例外を許可しません。`ReliableUdpReady` はトンネル確立、`FirstReliableUdpData` は最初のデータ受信を示します。 |
 | RDP 8 描画（試験機能） | `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.RemoteFx` または `RdpGraphicsMode.Progressive` を指定します。既定は `Classic` です。サーバーがチャネルを開いた場合は `RdpGraphicsPipelineReady` で合意を通知し、フレーム終端で更新領域を `RdpBitmap` として渡します。サーバーが開かなかった場合も従来の更新を引き続き受信できます。固定サイズ専用で、NSCodec と描画チャネル単独のリサイズには未対応です。 |
 | H.264 描画（試験機能） | Windows で `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.Avc420` または `RdpGraphicsMode.Avc444` を指定します。`RdpGraphicsPipelineReady.Mode` が選択された方式です。Media Foundation を利用できなければ RDP 8 のみを提示します。AVC444 v2 と途中のデバイス障害からの復旧には未対応です。 |
@@ -77,6 +78,19 @@ Windows x64 の CLI で、下のどちらかを実行してください。接続
 * RDP-UDP v1 の信頼性付きモードで動的仮想チャネルを扱います。送信は 1 パケットずつ応答を待ち、欠損時は再送します。パリティによる復元、非信頼モード、Soft-Sync、静的チャネルの移動、経路の途中切替には未対応です。転送速度や遅延の改善を保証する機能ではありません。
 * 参照仕様は [MS-RDPEUDP](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpeudp/)、[MS-RDPEMT](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpemt/)、[MS-RDPEDYC](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpedyc/) です。
 
+## RD Gateway を使う
+
+WebSocket に対応した RD Gateway でのみ使用できます。次の例は現在の Windows アカウントで指定のゲートウェイに認証します。信頼できるゲートウェイの FQDN を使用してください。CLI で入力する資格情報は接続先の Windows ログオン用です。
+
+```powershell
+.\SuirenSDK.RDP.Cli.exe --host server.example.org --gateway-windows gateway.example.org --strict-tls --view --debug
+```
+
+* `GatewayTunnelCreated` はトンネルの作成、`GatewayChannelReady` は要求したリソースへの経路の確立です。次に接続先への TLS と NLA を実行します。ゲートウェイが拒否した場合に直結を試みません。直接接続用の UDP、TCP 再試行、証明書の警告を承認するコールバックとは併用できません。
+* SDK では `RdpGatewayOptions.Proxy` にユーザー情報を含まない HTTP または HTTPS プロキシのオリジンを指定できます。未指定の場合はプロキシを使いません。ゲートウェイの HTTP リダイレクトには従いません。
+* PAA 対応のゲートウェイでは、アプリが必要な本人確認や多要素認証を行い、`AcquirePaaCookieAsync` で発行元のバイナリ Cookie を返せます。呼び出しごとに新しいバイト配列を渡し、キャンセルに対応してください。SDK は送信後にその配列を消去します。認証方式は 1 つだけ指定します。手動認証が必要なら `ConnectTimeout` を最長 5 分まで設定できます。
+* [MS-TSGU](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-tsgu/) の WebSocket 経由の方式が対象です。2 本の HTTP 接続、RPC over HTTP、再認証、同意文面の表示、アイドル時間の強制、検疫には対応しません。未対応のポリシーが必要な場合や要求した転送が禁止されている場合は接続を終了します。
+
 ## 描画の計測
 
 CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描画拡張を要求し、終了時に集計値を出力します。描画命令を有効にした場合は、合成用にデスクトップ 1 面と 3 種類各 128 件のキャッシュを追加で使用します。終了時や再有効化時に破棄します。
@@ -98,7 +112,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.3.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.4.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -120,7 +134,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.3.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.4.0]" />
 </ItemGroup>
 ```
 
@@ -163,6 +177,7 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--view` での Ctrl+Alt+End | 接続先に Ctrl+Alt+Delete を送信します。Alt+F4 はビューアーを閉じます。 |
 | `--gfx` / `--gfx-progressive` | 32 bpp で RDP 8 描画を要求します。固定サイズの `--view` でどちらか一方を使えます。 |
 | `--gfx-avc420` / `--gfx-avc444` | 固定サイズの `--view` で Windows 標準の H.264 デコーダーを使う描画モードを要求します。 |
+| `--gateway-windows` / `--gateway-port` | ゲートウェイの DNS 名と任意のポート（既定 443）を指定します。現在の Windows アカウントを使います。`--strict-tls` が必要です。 |
 | `--reliable-udp` | `--view` で動的仮想チャネルに信頼性付き UDP の使用を許可します。 |
 | `--graphics-extensions` | 分割更新と対応する描画命令を要求します。 |
 | `--tcp-retries N` | 認証前の TCP 接続に対する追加試行数。0〜3、既定 0。 |

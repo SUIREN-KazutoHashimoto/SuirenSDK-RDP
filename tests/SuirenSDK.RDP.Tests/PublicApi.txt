@@ -151,6 +151,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 get_TcpRetryCount() []
   Int32 get_Width() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
+  SuirenSDK.RDP.RdpGatewayOptions Gateway init
+  SuirenSDK.RDP.RdpGatewayOptions get_Gateway() []
   SuirenSDK.RDP.RdpGraphicsMode GraphicsMode init
   SuirenSDK.RDP.RdpGraphicsMode get_GraphicsMode() []
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnRevocationUnavailable init
@@ -178,6 +180,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_EnableDrawingOrders(Boolean) [value]
   Void set_EnableMultifragmentUpdates(Boolean) [value]
   Void set_EnableReliableUdp(Boolean) [value]
+  Void set_Gateway(SuirenSDK.RDP.RdpGatewayOptions) [value]
   Void set_GraphicsMode(SuirenSDK.RDP.RdpGraphicsMode) [value]
   Void set_Height(Int32) [value]
   Void set_KeyboardLayout(UInt32) [value]
@@ -459,6 +462,32 @@ sealed SuirenSDK.RDP.RdpException : System.IO.IOException
   SuirenSDK.RDP.RdpError get_Error() []
   System.Nullable`1[System.UInt32] ServerErrorInfo
   System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+sealed SuirenSDK.RDP.RdpGatewayOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGatewayOptions]
+  Boolean Equals(SuirenSDK.RDP.RdpGatewayOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean UseWindowsAuthentication init
+  Boolean get_UseWindowsAuthentication() []
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpGatewayOptions <Clone>$() []
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]] AcquirePaaCookieAsync init
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]] get_AcquirePaaCookieAsync() []
+  System.String Host init
+  System.String ToString() []
+  System.String get_Host() []
+  System.Uri Proxy init
+  System.Uri get_Proxy() []
+  Void .ctor(System.String) [Host]
+  Void Deconstruct(System.String ByRef) [Host]
+  Void set_AcquirePaaCookieAsync(System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]]) [value]
+  Void set_Host(System.String) [value]
+  Void set_Port(Int32) [value]
+  Void set_Proxy(System.Uri) [value]
+  Void set_UseWindowsAuthentication(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
 sealed SuirenSDK.RDP.RdpGraphicsMode : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -1024,6 +1053,10 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   FirstFastPathPdu = 17
   FirstReliableUdpData = 25
   FirstSessionData = 14
+  GatewayAuthenticationRequested = 27
+  GatewayChannelReady = 29
+  GatewayConnecting = 26
+  GatewayTunnelCreated = 28
   KerberosSelected = 18
   LicenseAccepted = 12
   McsConnectConfirmed = 9

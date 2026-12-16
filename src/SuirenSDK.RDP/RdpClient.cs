@@ -34,7 +34,8 @@ public enum RdpStage
     McsConnectConfirmed, McsUserAttached, ClientInfoSent, LicenseAccepted, CapabilitiesReceived,
     FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
     KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying,
-    ReliableUdpConnecting, ReliableUdpReady, ReliableUdpUnavailable, FirstReliableUdpData
+    ReliableUdpConnecting, ReliableUdpReady, ReliableUdpUnavailable, FirstReliableUdpData,
+    GatewayConnecting, GatewayAuthenticationRequested, GatewayTunnelCreated, GatewayChannelReady
 }
 
 public static partial class RdpClient
@@ -92,14 +93,25 @@ public static partial class RdpClient
             cancellationToken.ThrowIfCancellationRequested();
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
             deadline.CancelAfter(options.ConnectTimeout);
-            socket = await ConnectTcpAsync(options.TcpRetryCount, progress,
-                (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token).ConfigureAwait(false);
-            var address = ((IPEndPoint)socket.LocalEndPoint!).Address;
-            var peer = (IPEndPoint)socket.RemoteEndPoint!;
+            IPAddress address;
+            IPEndPoint? peer = null;
             byte flags = 0;
-            transport = new NetworkStream(socket, ownsSocket: true);
-            socket = null;
-            progress?.Report(RdpStage.TcpConnected);
+            if (options.Gateway is not null)
+            {
+                transport = await GatewayStream.OpenAsync(options, host, port, progress, deadline.Token).ConfigureAwait(false);
+                // Do not disclose a local adapter address to a remote resource.
+                address = IPAddress.Any;
+            }
+            else
+            {
+                socket = await ConnectTcpAsync(options.TcpRetryCount, progress,
+                    (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token).ConfigureAwait(false);
+                address = ((IPEndPoint)socket.LocalEndPoint!).Address;
+                peer = (IPEndPoint)socket.RemoteEndPoint!;
+                transport = new NetworkStream(socket, ownsSocket: true);
+                socket = null;
+                progress?.Report(RdpStage.TcpConnected);
+            }
             var secured = await CredSspClient.OpenAsync(transport, host, credential, options, port, deadline.Token, progress, value => flags = value)
                 .ConfigureAwait(false);
             transport = secured.Stream;
@@ -109,7 +121,7 @@ public static partial class RdpClient
             var mcs = await McsConnection.OpenAsync(transport, offered, deadline.Token, progress).ConfigureAwait(false);
             if (options.EnableReliableUdp)
             {
-                if (mcs.MessageChannel != 0 && (mcs.Transports & 1) != 0)
+                if (peer is not null && mcs.MessageChannel != 0 && (mcs.Transports & 1) != 0)
                 {
                     byte[] primary = secured.Stream.RemoteCertificate!.GetRawCertData();
                     tunnel = ReliableTunnel.ForPeer(peer, host, primary, progress);
