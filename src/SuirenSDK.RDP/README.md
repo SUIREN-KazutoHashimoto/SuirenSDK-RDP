@@ -2,9 +2,9 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 2.0.0-rc.1 の対応範囲
+## 2.0.0 の対応範囲
 
-2.0 のリリース候補です。1.x の公開 API を維持し、GUI の描画待ち中に接続を閉じた場合の処理を修正しました。実機での 24 時間接続は未確認です。安定版を利用する場合は 1.8.0 を指定します。
+1.x の公開 API を維持しています。リリース候補の実機試験で、標準 TLS 検証、NLA での Kerberos 選択、Windows デスクトップ、キーボードとマウス、指定したクライアント名の反映を確認しました。実機での 24 時間接続は未確認です。
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
@@ -147,4 +147,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.0.0-rc.1)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v2.0.0)

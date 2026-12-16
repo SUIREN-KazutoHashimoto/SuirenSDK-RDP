@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[プレビュー版 2.0.0-rc.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.0.0-rc.1) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続を対象とします。[正式版 2.0.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.0.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.0.0-rc.1 の検証範囲
+## 2.0.0 の検証範囲
 
-2.0 のリリース候補です。1.x の公開 API を維持し、GUI の描画待ち中に接続を閉じた場合の処理を修正しました。実機での 24 時間接続は未確認です。安定版を利用する場合は 1.8.0 を指定します。
+1.x の公開 API を維持しています。リリース候補の実機試験で、標準 TLS 検証、NLA での Kerberos 選択、Windows デスクトップ、キーボードとマウス、指定したクライアント名の反映を確認しました。実機での 24 時間接続は未確認です。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -12,8 +12,8 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | --- | --- |
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
-| 実機で確認した範囲 | 初期ビルドで Windows への接続、画面、キーとマウス、指定したクライアント名を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.0.0-rc.1 で実機未検証の項目 | AD・Kerberos・CA 発行証明書での接続、追加した表示・入力とクリップボードの相互運用、実機の再開・長時間利用、専用 GUI への組み込み。 |
+| 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
+| 2.0.0 で実機未検証の項目 | 複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
@@ -30,7 +30,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 
 ## 2.0 への移行を試す
 
-[互換性と実機試験の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v2.0.0-rc.1/docs/validation-2.0.md) に、利用中の 1.x アプリを再利用した検証方法と、実機で確認する項目をまとめました。
+[互換性と実機試験の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v2.0.0/docs/validation-2.0.md) に、利用中の 1.x アプリを再利用した検証方法と、実機で確認する項目をまとめました。
 
 ## GUI との統合
 
@@ -50,14 +50,14 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .\SuirenSDK.RDP.Cli.exe --host server.example.com --tcp-retries 1 --observe-minutes 480 --debug
 ```
 
-`--observe-minutes` は 1〜4320 分です。初回のログオン通知と画像を両方受けた後、入力を送らずに観測し、終了時に経過秒数・追加の矩形数・再有効化回数を出力します。開発ブランチ（2.0.0-rc.1 の公開後に追加）では `--debug` を併用すると、毎分、観測秒数・累積受信バイト数・最終受信からの秒数（受信なしは -1）・累積矩形数・管理ヒープの推定バイト数を表示します。ローカルの時計による記録です。途中で切断を検知した場合は失敗、利用者の中断は終了コード 130 です。無通信時の疎通や表示遅延は別途確認が必要です。画面やキー入力を記録しません。Windows 10/11、Server 2019/2022/2025 の実機別の接続、切断後の再接続、8 時間の連続利用は未確認です。CI 上の Windows の試験では外部 RDP サーバーに接続しません。
+`--observe-minutes` は 1〜4320 分です。初回のログオン通知と画像を両方受けた後、入力を送らずに観測し、終了時に経過秒数・追加の矩形数・再有効化回数を出力します。`--debug` を併用すると、毎分、観測秒数・累積受信バイト数・最終受信からの秒数（受信なしは -1）・累積矩形数・管理ヒープの推定バイト数を表示します。ローカルの時計による記録です。途中で切断を検知した場合は失敗、利用者の中断は終了コード 130 です。無通信時の疎通や表示遅延は別途確認が必要です。画面やキー入力を記録しません。Windows 10/11、Server 2019/2022/2025 の実機別の接続、切断後の再接続、8 時間の連続利用は未確認です。CI 上の Windows の試験では外部 RDP サーバーに接続しません。
 
 ## 別プロジェクトから NuGet で参照する
 
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.0.0-rc.1 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.0.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -79,7 +79,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.0.0-rc.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[2.0.0]" />
 </ItemGroup>
 ```
 
@@ -178,7 +178,7 @@ SDK で `EnableDisplayControl = true` を指定すると、ディスプレイ制
 3. `--view --debug --require-kerberos-for-delegation` で方式、公開鍵の確認、ログオン通知、初回描画の順に確認します。キーボード、マウス、クライアント名は接続先でも確認してください。
 4. 検証結果には OS バージョン、SDK 版、確認できた段階だけを記録します。アカウント、ホスト名、証明書情報、画面内容は記録しません。
 
-実際の AD・Windows Server での Kerberos と CA 発行証明書での一連の動作は未確認です。追加ライセンス交換の必要な RDS 構成には対応していません。
+実機では短いホスト名で証明書の名前不一致が発生し、証明書の対象となる FQDN を指定して標準の TLS 検証が通りました。名前不一致の場合は接続先と証明書の DNS 名を照合してください。追加ライセンス交換の必要な RDS 構成には対応していません。
 
 ## 接続の診断
 
@@ -238,7 +238,13 @@ SDK は既定で失効情報を取得できない接続を拒否します。対�
 
 ## 検証
 
-### Windows での確認結果
+### 2.0.0-rc.1 の実機試験
+
+管理下の Windows 環境で利用者が検証しました。短いホスト名では名前の不一致で TLS 検証が停止し、FQDN では例外承認なしで成功しました。CLI で厳格な TLS 検証を指定し、Windows SSPI で Kerberos が選択され、サーバー公開鍵の検証が完了しました。ログオン後のデスクトップ表示、キーボードとマウスの操作、接続先で環境変数 CLIENTNAME と指定値の一致を確認しました。WTS API の直接照会と 24 時間の連続接続は未確認です。
+
+正式版ではこの RC と同じ SDK 実装を使用し、CLI の長時間観測用ログと配布物の試験を追加しました。
+
+### 初期ビルドの実機試験
 
 検証用ビルド `d9af93c`（Windows x64、.NET 10）の結果です。実機試験は管理下の Windows から Windows への直接接続で、利用者が対話操作を行いました。
 

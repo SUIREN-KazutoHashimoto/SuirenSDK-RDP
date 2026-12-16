@@ -5,7 +5,7 @@
 既存アプリを複製した独立した作業ツリーで、NuGet の参照だけを変更します。検証中は元のロックファイルと配布済みアプリを保存します。新しい接続機能は一つずつ有効にします。
 
 ```powershell
-dotnet add package SuirenSDK.RDP --version 2.0.0-rc.1 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 2.0.0 --source https://api.nuget.org/v3/index.json
 dotnet restore --no-http-cache --packages .\packages-verify --source https://api.nuget.org/v3/index.json
 dotnet build -c Release --no-restore
 ```
@@ -34,7 +34,7 @@ dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControl
 
 ## 展開した CLI の検証
 
-2.0.0-rc.1 の公開後に開発ブランチに追加したテストです。GitHub Releases の SHA256SUMS.txt と配布 ZIP を照合し、展開した実行ファイルに対してリポジトリのルートから実行します。次の例では展開先を unpacked としています。
+GitHub Releases の SHA256SUMS.txt と配布 ZIP を照合し、展開した実行ファイルに対してリポジトリのルートから実行します。次の例では展開先を unpacked としています。
 
 ```powershell
 dotnet run --project tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false -- --verify-cli .\unpacked\SuirenSDK.RDP.Cli.exe

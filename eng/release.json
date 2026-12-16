@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0-rc.1",
-  "previousVersion": "1.9.0-beta.1",
-  "baseCommit": "a6373ec2b18f47acabbd06f6b3e09cbee13ecc2dd5bc44464c8ff50b9637df48",
-  "notes": "## 2.0.0-rc.1 — GUI の終了処理と移行検証\n\n* GUI のキューが停止しても、セッションの切断で未開始の描画を取り消します。実行中のコールバックが返るまで描画バッファを保持します。\n* CLI に --strict-tls を追加しました。ログオン試験で証明書の個別承認を無効にできます。SDK の既定は標準の TLS 検証です。\n* Windows で 1.8.0 のパッケージ利用例に新 DLL を適用し、再コンパイルなしで動作を確認します。公開 API の互換性を 1.x からの移行にも適用しました。\n* Windows x64 ZIP に移行・検証手順を同梱します。\n\n実機での長時間接続と拡張機能の相互運用は未確認です。安定版は 1.8.0 です。"
+  "version": "2.0.0",
+  "previousVersion": "2.0.0-rc.1",
+  "baseCommit": "ab91a0d037fe73c5d9e30df57b7ed2e3ba7cc7120c11ab013e56ddaa5669daf8",
+  "notes": "## SuirenSDK.RDP 2.0.0\n\n.NET 10 の Windows 向け RDP クライアント SDK です。1.x の公開 API を維持し、複数接続の管理、部分描画と座標変換、JIS 入力、画面配置の変更を GUI から利用できます。クリップボードと PCM 音声の転送は明示的に有効にした場合だけ使用します。\n\n### 1.x からの移行\n\n* nuget.org から `dotnet add package SuirenSDK.RDP --version 2.0.0` で取得できます。\n* Windows 配布工程で 1.8.0 の利用例を再コンパイルせずに新しい SDK で実行します。\n* CLI の `--strict-tls` は証明書の例外承認を無効にします。`--observe-minutes` と `--debug` を併用すると、毎分、通信量や管理ヒープの推定値を出力します。\n\n### 確認範囲\n\n2.0.0-rc.1 の実機試験で、FQDN を指定した標準 TLS 検証、NLA の Kerberos 選択、ログオン後のデスクトップ、キーボードとマウス、接続先での ClientName の一致を確認しました。正式版は RC と同じ SDK 実装を使用しています。24 時間接続、複数画面、各種転送機能の実機互換性は未確認です。"
 }
