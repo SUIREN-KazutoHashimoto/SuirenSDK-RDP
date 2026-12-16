@@ -8,6 +8,7 @@ public sealed record RdpClientOptions
 {
     /// <summary>Optional RD Gateway over WSS. No automatic fallback to direct TCP.</summary>
     public RdpGatewayOptions? Gateway { get; init; }
+    public override string ToString() => nameof(RdpClientOptions);
     /// <summary>App-supplied devices. Requires strict TLS. Disabled by default.</summary>
     public RdpDeviceOptions? Devices { get; init; }
     /// <summary>RDS collection alias, sent in the clear in the X.224 routing token. Never supply a secret.</summary>

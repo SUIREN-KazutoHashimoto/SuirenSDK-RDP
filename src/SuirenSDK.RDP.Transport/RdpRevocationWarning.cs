@@ -8,11 +8,17 @@ public enum RdpCertificateDecision { Cancel, ContinueOnce }
 
 /// <summary>Details of the server certificate being checked on this connection.</summary>
 public sealed record RdpRevocationWarning(string Host, int Port, string Issuer,
-    DateTimeOffset ExpiresAt, string Sha256Fingerprint);
+    DateTimeOffset ExpiresAt, string Sha256Fingerprint)
+{
+    public override string ToString() => nameof(RdpRevocationWarning);
+}
 
 /// <summary>Identity claimed by an untrusted self-signed server, for a single interactive decision.</summary>
 public sealed record RdpSelfSignedWarning(string Host, int Port, string CertificateName, bool NameMismatch,
-    DateTimeOffset ExpiresAt, string Sha256Fingerprint);
+    DateTimeOffset ExpiresAt, string Sha256Fingerprint)
+{
+    public override string ToString() => nameof(RdpSelfSignedWarning);
+}
 
 internal sealed class CertificateValidation(string host, int port,
     Func<RdpRevocationWarning, CancellationToken, RdpCertificateDecision>? decide, CancellationToken token,

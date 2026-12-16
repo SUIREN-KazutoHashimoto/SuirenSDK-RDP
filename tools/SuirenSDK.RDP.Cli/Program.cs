@@ -1,10 +1,36 @@
 using System.Net;
 using System.Security;
+using System.Reflection;
 using System.Text;
 using SuirenSDK.RDP;
 
 const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
-if (args is ["--help"] or ["-h"]) { Console.WriteLine(Usage); return 0; }
+if (args is ["--help"] or ["-h"])
+{
+    Console.WriteLine(Usage);
+    Console.WriteLine("Offline checks: --version | --self-test");
+    return 0;
+}
+if (args is ["--version"] or ["--self-test"])
+{
+    var assembly = typeof(RdpClient).Assembly;
+    var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+    if (string.IsNullOrWhiteSpace(version)) return 1;
+    Console.WriteLine($"SuirenSDK.RDP {version}");
+    if (args[0] == "--version") return 0;
+    var info = new RdpSessionInfo(320,240,16);
+    using var desktop = new RdpDesktopBuffer(info);
+    var viewport = new RdpViewport(info,800,480);
+    byte[] pixels = new byte[4];
+    if (!desktop.Apply(new RdpBitmap(319,239,1,1,new byte[] {3,2,1,255}))) return 1;
+    desktop.CopyRegionTo(new RdpRegion(319,239,1,1),pixels,4);
+    if (!pixels.AsSpan().SequenceEqual(new byte[] {3,2,1,255}) ||
+        viewport.TryMapPointer(79,0,out _,out _) || !viewport.TryMapPointer(719,479,out var x,out var y) ||
+        x != 319 || y != 239 || !SecurityNegotiation.CreateRequest().AsSpan()[^4..].SequenceEqual(new byte[] {3,0,0,0}))
+        return 1;
+    Console.WriteLine("Offline SDK checks passed. No network connection or logon.");
+    return 0;
+}
 string? host = null, clientName = null, gateway = null, collection = null, remoteApp = null, pin = null;
 int gatewayPort = 443;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;

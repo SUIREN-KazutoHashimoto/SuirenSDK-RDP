@@ -23,7 +23,7 @@ try {
     dotnet publish tools/SuirenSDK.RDP.Cli -c Release @properties "-p:Version=$version" --no-self-contained -o $stage
 
     Copy-Item -LiteralPath 'README.md','LICENSE' -Destination $stage
-    foreach ($path in 'docs/spec-v0.1.0.md','docs/validation-2.0.md','src/SuirenSDK.RDP/README.md') {
+    foreach ($path in 'docs/spec-v0.1.0.md','docs/validation-2.0.md','docs/validation-3.0.md','src/SuirenSDK.RDP/README.md') {
         $target = Join-Path $stage $path
         $null = New-Item -ItemType Directory -Force -Path (Split-Path $target)
         Copy-Item -LiteralPath $path -Destination $target
@@ -31,7 +31,7 @@ try {
 
     $zip = Join-Path $dist "SuirenSDK-RDP-v$version-win-x64.zip"
     $package = Join-Path $dist "SuirenSDK.RDP.$version.nupkg"
-    $expected = @('LICENSE','README.md','docs/spec-v0.1.0.md','docs/validation-2.0.md','src/SuirenSDK.RDP/README.md',
+    $expected = @('LICENSE','README.md','docs/spec-v0.1.0.md','docs/validation-2.0.md','docs/validation-3.0.md','src/SuirenSDK.RDP/README.md',
         'SuirenSDK.RDP.dll','SuirenSDK.RDP.Cli.exe','SuirenSDK.RDP.Cli.dll',
         'SuirenSDK.RDP.Cli.deps.json','SuirenSDK.RDP.Cli.runtimeconfig.json')
     $names = Get-ChildItem $stage -Recurse -File | ForEach-Object {
@@ -54,6 +54,9 @@ try {
     $pe = [IO.File]::ReadAllBytes($exe)
     if ([BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4) -ne 0x8664) { throw 'Unexpected architecture.' }
     & $exe --help
+    if ((& $exe --version) -cne "SuirenSDK.RDP $version") { throw 'Incorrect SDK version in ZIP.' }
+    & $exe --self-test
+    'PASS packaged CLI offline SDK check and version'
     dotnet tests/SuirenSDK.RDP.Tests/bin/Release/net10.0/SuirenSDK.RDP.Tests.dll --verify-cli $exe
 
     $feed = Join-Path $root 'package'
@@ -88,26 +91,29 @@ try {
     if ((Get-FileHash "$guiOutput/SuirenSDK.RDP.dll").Hash -ne $hash) { throw 'GUI SDK mismatch.' }
     dotnet "$guiOutput/SuirenSDK.RDP.PackageTests.dll"
 
-    # Use the original 1.8.0 consumer as published. A recompile with the current
-    # headers would hide a binary compatibility break.
-    if ($version -like '2.*') {
-        $legacy = (New-Item -ItemType Directory -Path (Join-Path $root 'legacy')).FullName
-        $revision = 'a5e05b21ce31f05e87b6b49c0742c3c9803463693149f70f7ed906db14f54d23'
+    # Build the original consumers with their original SDK before substituting the candidate binary.
+    $baselines = [ordered]@{
+        '1.8.0' = 'a5e05b21ce31f05e87b6b49c0742c3c9803463693149f70f7ed906db14f54d23'
+        '2.8.0' = '1de3d2a1abc36190edc26d9a8e1e11781fef06df0cb0fbbe6730ceb2592f112b'
+    }
+    foreach ($baseline in $baselines.Keys) {
+        $legacy = (New-Item -ItemType Directory -Path (Join-Path $root "legacy-$baseline")).FullName
+        $revision = $baselines[$baseline]
         git merge-base --is-ancestor $revision HEAD
         foreach ($file in 'Program.cs','SuirenSDK.RDP.PackageTests.csproj') {
             git show "$($revision):tests/SuirenSDK.RDP.PackageTests/$file" | Set-Content -LiteralPath (Join-Path $legacy $file) -Encoding utf8NoBOM
         }
-        $oldCache = Join-Path $root 'legacy-cache'
+        $oldCache = Join-Path $root "legacy-cache-$baseline"
         dotnet restore $legacy --source https://api.nuget.org/v3/index.json --packages $oldCache --no-http-cache -p:NuGetAudit=false
         dotnet build $legacy -c Release --no-restore
         $bin = Join-Path $legacy 'bin/Release/net10.0'
         $dll = Join-Path $bin 'SuirenSDK.RDP.dll'
         $consumer = Join-Path $bin 'SuirenSDK.RDP.PackageTests.dll'
-        $old = Get-FileHash "$oldCache/suirensdk.rdp/1.8.0/lib/net10.0/SuirenSDK.RDP.dll"
+        $old = Get-FileHash "$oldCache/suirensdk.rdp/$baseline/lib/net10.0/SuirenSDK.RDP.dll"
         if ((Get-FileHash $dll).Hash -ne $old.Hash -or $old.Hash -eq $hash) { throw 'Unexpected baseline SDK.' }
         $original = (Get-FileHash $consumer).Hash
         dotnet $consumer
-        $replacement = Join-Path $root 'substitution'
+        $replacement = Join-Path $root "substitution-$baseline"
         Copy-Item -LiteralPath $bin -Destination $replacement -Recurse
         Copy-Item -LiteralPath "$feed/lib/net10.0/SuirenSDK.RDP.dll" -Destination "$replacement/SuirenSDK.RDP.dll" -Force
         if ((Get-FileHash "$replacement/SuirenSDK.RDP.dll").Hash -ne $hash -or
@@ -115,7 +121,7 @@ try {
             throw 'Unexpected binary substitution.'
         }
         dotnet "$replacement/SuirenSDK.RDP.PackageTests.dll"
-        'PASS 1.8.0 consumer with the candidate SDK and no recompile'
+        "PASS $baseline consumer with the candidate SDK and no recompile"
     }
 
     $checksums = foreach ($file in $zip,$package) {

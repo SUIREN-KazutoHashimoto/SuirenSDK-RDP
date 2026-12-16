@@ -59,6 +59,11 @@ internal static class TlsTests
     private static async Task PinTests(X509Certificate2 certificate)
     {
         var fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256).ToLowerInvariant();
+        var optionsText = new RdpClientOptions { ClientName = "PRIVATE", CollectionName = "PRIVATE", ServerCertificateSha256 = fingerprint };
+        McsTests.Check(optionsText.ToString() == nameof(RdpClientOptions) &&
+            new RdpRevocationWarning("PRIVATE",3389,"PRIVATE",default,fingerprint).ToString() == nameof(RdpRevocationWarning) &&
+            new RdpSelfSignedWarning("PRIVATE",3389,"PRIVATE",true,default,fingerprint).ToString() == nameof(RdpSelfSignedWarning),
+            "Default formatting never exposes client, endpoint, published name or fingerprint");
         var validation = new CertificateValidation("localhost",3389,null,default,expectedSha256:fingerprint);
         McsTests.Check(validation.Validate(validation,certificate,null,SslPolicyErrors.None) && !validation.Mismatch,
             "TLS pin exact DER SHA-256 with clean platform policy");

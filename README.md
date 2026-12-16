@@ -1,10 +1,10 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[プレビュー版 2.9.0-beta.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v2.9.0-beta.1) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[プレビュー版 3.0.0-rc.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v3.0.0-rc.1) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 2.9.0-beta.1 の検証範囲
+## 3.0.0-rc.1 の検証範囲
 
-3.0 に向けたプレリリースです。切断時の後処理を改善し、通信・復号の区間計測と継続試験を拡張しました。2.8.0 に戻すにはパッケージのバージョンを明示してください。
+3.0 のリリース候補です。[移行と確認手順](docs/validation-3.0.md) に、2.8.0 からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,7 +13,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 2.9.0-beta.1 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 3.0.0-rc.1 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
@@ -38,7 +38,11 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | 画像の展開 | `EnableMultifragmentUpdates` はサーバーが対応する場合に 4 MiB までの fast-path 分割更新を受信します。`EnableDrawingOrders` は 24/32 bpp で Order 能力を交換した場合に OpaqueRect、MemBlt、Rev.1 の一時キャッシュを有効にします。どちらも既定は無効です。有効時も描画結果は `RdpBitmap` で届きます。`session.GraphicsStatistics` は累積の矩形数・画素数・画像や描画命令の本体バイト数・デコード時間です。ネットワーク待ちや GUI 描画時間は含みません。 |
 | 切断と再接続 | `RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 250・500・1000 ミリ秒の間隔で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。 |
 
-## 2.0 への移行を試す
+## 3.0 への移行
+
+2.8.0 からの移行、配布物の確認、バージョンの戻し方は [3.0 の検証手順](docs/validation-3.0.md) を参照してください。パッケージ名は `SuirenSDK.RDP` のままです。既存の受信ループを引き続き使用できます。GUI の実装は SDK の利用側に置きます。
+
+### 1.x から 2.0 への移行資料
 
 [互換性と実機試験の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v2.0.0/docs/validation-2.0.md) に、利用中の 1.x アプリを再利用した検証方法と、実機で確認する項目をまとめました。
 
@@ -187,7 +191,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 2.9.0-beta.1 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 3.0.0-rc.1 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -209,7 +213,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[2.9.0-beta.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[3.0.0-rc.1]" />
 </ItemGroup>
 ```
 
@@ -261,6 +265,8 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--tcp-retries N` | 認証前の TCP 接続に対する追加試行数。0〜3、既定 0。 |
 | `--observe-minutes N` | ログオン通知と最初の画像を確認後、1〜4320 分の連続観測を行います。 |
 | `--port` | TCP ポート。既定は 3389。 |
+| `--version` | 読み込んだ SDK のバージョンを表示します。 |
+| `--self-test` | 接続せずに合成画素・座標変換・交渉リクエストの生成を確認します。ログオンや実機での描画成功を示すものではありません。 |
 | `--help` | 接続を開始せず使用法を表示。 |
 
 終了コードは 0 が指定モードの完了、1 が処理失敗、2 が引数または起動環境のエラー、3 がログオン通知・初回ビットマップの観測期限切れ、130 がキャンセルです。接続期限と既定モードの観測期限はそれぞれ 30 秒です。`CredentialsDelegated`、`ChannelsJoined`、`SessionActive`、サーバーのログオン通知を個別に表示します。画面・入力・認証トークンをファイルや診断出力へ記録する機能はありません。
