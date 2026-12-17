@@ -1,6 +1,6 @@
 {
-  "version": "3.16.0",
-  "previousVersion": "3.15.0",
-  "baseCommit": "7a8a0b3a8dc62b90e79e29e02df526885198877373f4f209346e8c4c36762caa",
-  "notes": "## SuirenSDK.RDP 3.16.0　接続ポリシーと証明書情報\n\n`RdpConnectionPolicy` と `ConnectAuthorizedAsync` で接続先とポート、Kerberos、デバイス転送を資格情報の取得前に検証できます。資格情報はアプリのプロバイダーから接続時だけ受け取ります。`PeerCertificate` で接続後に証明書の有効期間と SHA-256 を参照できます。RD Gateway は `ClientCertificate` でクライアント証明書を選べます。Windows 資格情報ストアの自動読み取り、署名付き .rdp の検証、自動 SSO は含みません。Remote Credential Guard には別途 OS 側のプロバイダーが必要です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.17.0",
+  "previousVersion": "3.16.0",
+  "baseCommit": "5e29064642f3da2c1f5e64d533d80bfecdeedc670341da75e3fcb9ead4fd21e9",
+  "notes": "## SuirenSDK.RDP 3.17.0　RemoteApp のウィンドウ操作\n\n`RemoteWindows` は受信済みの部分更新を統合した一覧です。起動応答が成功した後、一覧から選んだウィンドウへ `ControlRemoteWindowAsync` でアクティブ化・最小化・最大化・復元を、`MoveRemoteWindowAsync` で位置と大きさを要求できます。結果は次のサーバー通知で確認します。閉じたウィンドウや更新前の参照は拒否します。公開済みの別名 1 件が対象で、RDS 実機では未検証です。\n\nAVC420 のネゴシエーションで、広告済みの RDPGFX 8.1 をサーバーが異なるキャッシュ設定や AVC 無効で確定した場合も、確定した描画方式を通知します。未提示のバージョンや不明なフラグは拒否し、失敗時は Version と Flags を表示します。\n\n描画の受信では、サーバーと合意した仮想チャネルのチャンク長（既定 1,600 バイト、上限 16,256 バイト）を使います。単独で完結する DATA_FIRST も処理し、長さや境界が不正な場合は Receive=VirtualChannel に検査箇所を付けます。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

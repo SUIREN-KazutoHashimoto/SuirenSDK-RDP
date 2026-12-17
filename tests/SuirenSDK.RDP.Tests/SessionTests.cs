@@ -36,6 +36,29 @@ internal static class SessionTests
         McsTests.Check(session.Info is { Width: 800, Height: 600, BitsPerPixel: 16 } && stream.Sent.Count == 6,
             "Read negotiated desktop and wait for four server activation confirmations");
         VerifyConfirm(stream.Sent[1]);
+        McsTests.Check(share.ChannelChunkSize == 1600,"Legacy SVC chunk size without VCChunkSize");
+        async Task<ActiveShare> NegotiateChunk(uint limit)
+        {
+            byte[] vc = [4,0,0,0,..general,..bitmap,..input,20,0,12,0,0,0,0,0,..BitConverter.GetBytes(limit)];
+            byte[] requested = Control(1, RdpWire.Build(w =>
+            {
+                w.Write(ShareId); w.U16(0); w.U16(vc.Length); w.Write(vc); w.Write(0u);
+            }));
+            var vcStream = new ScriptedStream([..Indication(License),..Indication(requested),
+                ..Indication([..sync,..cooperate,..grant,..font])]);
+            var (active,_) = await SessionActivation.OpenAsync(new(vcStream,User,Io),options,IPAddress.Loopback,default);
+            if (limit > 1600 && vcStream.Sent[1].AsSpan().IndexOf(vc.AsSpan()[^12..]) < 0)
+                throw new Exception("Missing client VCChunkSize.");
+            return active;
+        }
+        McsTests.Check((await NegotiateChunk(16256)).ChannelChunkSize == 16256 &&
+            (await NegotiateChunk(4096)).ChannelChunkSize == 4096,"Confirm Active includes the negotiated SVC limit");
+        foreach (var badLimit in new uint[] { 0, 1599, 16257, uint.MaxValue })
+        {
+            try { await NegotiateChunk(badLimit); throw new Exception("Invalid SVC limit accepted."); }
+            catch (InvalidDataException) { }
+        }
+        McsTests.Check(true,"Virtual channel chunk bounds remain enforced");
         var remoteOptions = options with { RemoteAppAlias = "editor" };
         byte[] railCaps = [5,0,0,0,..general,..bitmap,..input,23,0,8,0,1,0,0,0,24,0,11,0,1,0,0,0,0,0,0];
         byte[] railDemand = Control(1, RdpWire.Build(w =>

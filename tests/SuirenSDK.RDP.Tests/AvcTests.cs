@@ -104,6 +104,32 @@ internal static class AvcTests
             w.Write(new byte[] { 0x30, 1, 0xe0, 4 });
             w.U16(0x13); w.U16(0); w.Write(20); w.Write(version); w.Write(4); w.Write(flags);
         });
+        static RdpGraphicsMode Confirm81(uint flags, bool canDecode = true)
+        {
+            var channel = new GraphicsChannel(RdpGraphicsMode.Avc420, () => canDecode);
+            var events = new Queue<RdpEvent>();
+            void Feed(byte[] p) => channel.Route(p, null, null, new(1920,1080,32), events, (_, _, _) => { });
+            try
+            {
+                Feed([0x10,1,.. "Microsoft::Windows::RDS::Graphics\0"u8]);
+                Feed(Command(0x80105,flags));
+                return ((RdpGraphicsPipelineReady)events.Dequeue()).Mode;
+            }
+            finally { channel.Clear(); }
+        }
+        McsTests.Check(Confirm81(2) == RdpGraphicsMode.Progressive && Confirm81(1) == RdpGraphicsMode.RemoteFx &&
+            Confirm81(0) == RdpGraphicsMode.Progressive, "8.1 without AVC reports the confirmed graphics mode");
+        McsTests.Check(Confirm81(0x10) == RdpGraphicsMode.Avc420 && Confirm81(0x13) == RdpGraphicsMode.Avc420,
+            "8.1 accepts AVC420 confirmations with different cache or thin-client flags");
+        foreach (var item in new[] { (Flags: 0x20u, Available: true), (Flags: 0x12u, Available: false) })
+        {
+            try { Confirm81(item.Flags, item.Available); throw new Exception("Invalid 8.1 selection accepted."); }
+            catch (RdpUnsupportedException e)
+            {
+                McsTests.Check(e.Message.EndsWith($"Receive=Graphics Check=Capabilities Version=0x00080105 Flags=0x{item.Flags:X8}."),
+                    "Unsupported capability reports protocol identifiers without enabling an unoffered codec");
+            }
+        }
         foreach (var mode in new[] { RdpGraphicsMode.Avc420, RdpGraphicsMode.Avc444 })
         {
             foreach (bool available in new[] { false, true })

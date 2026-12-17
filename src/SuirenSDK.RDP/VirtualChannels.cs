@@ -6,25 +6,39 @@ internal sealed class ChannelAssembly(int maxBytes = 65536)
     private byte[]? buffer;
     private int offset;
 
-    internal byte[]? Append(ReadOnlyMemory<byte> fragment)
+    internal const int DefaultChunk = 1600, MaxChunk = 16256;
+    private static readonly object detailKey = new();
+    internal static string? Diagnostic(Exception error) => error.Data[detailKey] as string;
+
+    internal byte[]? Append(ReadOnlyMemory<byte> fragment, int chunkLimit = DefaultChunk)
     {
         var p = new PacketReader(fragment);
         uint length = p.U32(), flags = p.U32();
-        if (length == 0 || length > maxBytes || p.Remaining is < 1 or > 1600 || (flags & ~0x13u) != 0)
-            throw new InvalidDataException("Invalid virtual channel fragment.");
+        InvalidDataException Invalid(string check)
+        {
+            var error = new InvalidDataException("Invalid virtual channel fragment.");
+            error.Data[detailKey] = $"Receive=VirtualChannel Check={check} Size={fragment.Length - 8} " +
+                $"Limit={chunkLimit} Total={length} Flags=0x{flags:X8}.";
+            return error;
+        }
+        if (length == 0 || length > maxBytes) throw Invalid("MessageSize");
+        if (p.Remaining < 1 || p.Remaining > chunkLimit || chunkLimit is < DefaultChunk or > MaxChunk)
+            throw Invalid("ChunkSize");
+        // MS-RDPBCGR 2.2.6.1.1: ignore CHANNEL_FLAG_SHADOW_PERSISTENT.
+        if ((flags & ~0x93u) != 0) throw Invalid("Flags");
         if ((flags & 1) != 0)
         {
-            if (buffer is not null) throw new InvalidDataException("Overlapping channel messages.");
+            if (buffer is not null) throw Invalid("Overlap");
             buffer = new byte[length];
             offset = 0;
         }
         if (buffer is null || buffer.Length != length || p.Remaining > buffer.Length - offset)
-            throw new InvalidDataException("Invalid channel length.");
+            throw Invalid("Length");
         var data = p.Take(p.Remaining);
         data.Span.CopyTo(buffer.AsSpan(offset));
         offset += data.Length;
         if ((offset == buffer.Length) != ((flags & 2) != 0))
-            throw new InvalidDataException("Invalid channel boundary.");
+            throw Invalid("Boundary");
         if (offset < buffer.Length) return null;
         var message = buffer;
         buffer = null;
@@ -68,7 +82,7 @@ public sealed partial class RdpSession
                 bool device = devices is not null && share.Mcs.Channels.TryGetValue("rdpdr", out int deviceId) && deviceId == id;
                 assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : device ? 65536 + 56 : 65536);
             }
-            if (assembly.Append(fragment) is not { } complete) return;
+            if (assembly.Append(fragment,share.ChannelChunkSize) is not { } complete) return;
             data = complete;
         }
         await writeGate.WaitAsync(token).ConfigureAwait(false);

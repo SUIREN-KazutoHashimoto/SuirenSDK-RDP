@@ -162,7 +162,9 @@ public sealed partial class RdpSession : IAsyncDisposable
                     default: throw new RdpUnsupportedException("Unsupported session data PDU.");
                 }
             }
-            return pending.Dequeue();
+            var nextEvent = pending.Dequeue();
+            remoteProgram?.Observe(nextEvent);
+            return nextEvent;
         }
         catch (Exception error)
         {
@@ -171,7 +173,17 @@ public sealed partial class RdpSession : IAsyncDisposable
             {
                 string? detail = RdpClient.SafeDetail(error);
                 if (category == RdpError.InvalidMessage && detail == null)
-                    detail = GraphicsChannel.Diagnostic(error) ?? (messageType.HasValue
+                    detail = GraphicsChannel.Diagnostic(error) ?? ChannelAssembly.Diagnostic(error) ??
+                        (error.Message switch
+                        {
+                            "Invalid graphics message size." => "Receive=VirtualChannel Check=GraphicsLength.",
+                            "Invalid graphics fragment." => "Receive=VirtualChannel Check=GraphicsFragment.",
+                            "Invalid DVC field width." => "Receive=VirtualChannel Check=FieldWidth.",
+                            "Duplicate graphics channel identifier." => "Receive=VirtualChannel Check=GraphicsIdentifier.",
+                            "Unknown virtual channel." => "Receive=VirtualChannel Check=Unknown.",
+                            "Truncated RDP field." when receive == "VirtualChannel" => "Receive=VirtualChannel Check=Truncated.",
+                            _ => null
+                        }) ?? (messageType.HasValue
                         ? $"Receive={receive} Type={messageType}." : $"Receive={receive}.");
                 throw new RdpException(category, detail);
             }

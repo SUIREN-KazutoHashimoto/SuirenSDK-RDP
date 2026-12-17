@@ -83,8 +83,10 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
         if (command == 2)
         {
             uint length = Number(p, (header >> 2) & 3);
-            if (assembly is not null || length is 0 or > GraphicsCompression.MaxMessage || p.Remaining >= length)
+            if (assembly is not null || length is 0 or > GraphicsCompression.MaxMessage || p.Remaining > length)
                 throw new InvalidDataException("Invalid graphics message size.");
+            // MS-RDPEDYC 3.1.5.2.3 allows DATA_FIRST without a following
+            // DATA packet when the declared message fits in this PDU.
             assembly = new byte[length];
             position = 0;
         }
@@ -134,10 +136,20 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
                     uint bits = body.U32();
                     if (length == 16 && body.Take(12).Span.IndexOfAnyExcept((byte)0) >= 0)
                         throw new InvalidDataException("Reserved capability data.");
-                    int index = offered.FindIndex(c => c.Version == version && c.Flags == bits);
-                    if (index < 0)
-                        throw new RdpUnsupportedException("Unexpected graphics capability selection.");
-                    var selected = offered[index].Mode;
+                    // MS-RDPEGFX 2.2.3.2 and 3.3.5. The 8.1 confirmation
+                    // specifies the server's selection, not an echo of our flags.
+                    // Do not enable AVC unless we actually offered it. Keep local
+                    // cache and allocation ceilings independent of the response.
+                    int index = offered.FindIndex(c => c.Version == version);
+                    RdpGraphicsMode selected;
+                    if (index >= 0 && offered[index].Flags == bits)
+                        selected = offered[index].Mode;
+                    else if (index >= 0 && version == 0x80105 && (bits & ~0x13u) == 0)
+                        selected = (bits & 0x10) != 0 ? RdpGraphicsMode.Avc420 :
+                            (bits & 1) != 0 ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Progressive;
+                    else
+                        throw new RdpUnsupportedException("Unexpected graphics capability selection. " +
+                            $"Receive=Graphics Check=Capabilities Version=0x{version:X8} Flags=0x{bits:X8}.");
                     graphics = new(selected);
                     events.Enqueue(new RdpGraphicsPipelineReady(version) { Mode = selected });
                 }

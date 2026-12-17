@@ -21,7 +21,7 @@ public sealed record RdpRemoteWindow(uint Id, bool Created, bool Deleted) : RdpE
 
 // MS-RDPERP. One published alias per session. Do not accept shell paths,
 // arguments or working directories from endpoint messages.
-internal sealed class RemoteProgram(string alias)
+internal sealed partial class RemoteProgram(string alias)
 {
     private bool started, result;
     private static InvalidDataException Bad() => new("Invalid RemoteApp message.");

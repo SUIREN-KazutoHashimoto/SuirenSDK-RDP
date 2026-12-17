@@ -132,6 +132,57 @@ internal static class GraphicsChannelTests
         }
     }
 
+    private static async Task LargeChannelAsync(RdpClientOptions options, byte[] confirm, byte[] start)
+    {
+        // Compare a full DATA_FIRST with a fragmented update with the
+        // same image. Both are inside the negotiated static channel chunk.
+        var bitmap = RdpWire.Build(w =>
+        {
+            w.U16(1); w.U16(0); w.Write((byte)0x20);
+            w.U16(0); w.U16(0); w.U16(32); w.U16(16);
+            w.Write(2048); w.Write(new byte[2048]);
+        });
+        byte[] message = [0xe0,4,..Cmd(9,"01002000100020"),..Cmd(15,"010000000000000000000000"),
+            ..start,..Cmd(1,Convert.ToHexString(bitmap)),..Cmd(12,"2A000000")];
+        byte[] header = [0x24,1,(byte)message.Length,(byte)(message.Length >> 8)];
+        byte[] prefix = [..Indication(1008,[0x50,0,1,0]),
+            ..Indication(1008,[0x10,1,.."Microsoft::Windows::RDS::Graphics\0"u8]),
+            ..Indication(1008,[0x30,1,0xe0,4,..confirm]),0,5,3,0,0];
+        async Task<RdpBitmap> Read(int limit, byte[] fragments)
+        {
+            var io = new ScriptedStream([..prefix,..fragments]);
+            var link = new McsConnection(io,1010,1007) { Channels = new Dictionary<string,int>{{"drdynvc",1008}} };
+            var active = new ActiveShare(link,1,1002,new(1920,1080,32)) { ChannelChunkSize=limit };
+            await using var session = new RdpSession(active,new(link),options:options);
+            _ = await session.ReadEventAsync();
+            return (RdpBitmap)await session.ReadEventAsync();
+        }
+        // A message just over 1590 bytes can still fit in DATA_FIRST.
+        byte[] edge = [0xe0,4,..Cmd(9,"01002F00080020"),..Cmd(15,"010000000000000000000000"),
+            ..start,..Cmd(1,"0100000020000000002F000800E0050000"+new string('0',3008)),..Cmd(12,"2A000000")];
+        var single = await Read(1600,Indication(1008,[0x24,1,(byte)edge.Length,(byte)(edge.Length >> 8),..edge]));
+        McsTests.Check(edge.Length is >1590 and <=1596 && single is {Width:47,Height:8},
+            "Single DATA_FIRST completes at the 1600-byte DVC boundary");
+        byte[] full = Indication(1008,[..header,..message],0x93);
+        var complete = await Read(4096,full);
+        var fragmented = await Read(1600,[..Indication(1008,[..header,..message[..1590]]),
+            ..Indication(1008,[0x30,1,..message[1590..]])]);
+        McsTests.Check(complete is {Width:32,Height:16} && complete.Bgra32.Span.SequenceEqual(fragmented.Bgra32.Span),
+            "Negotiated large static chunk and split graphics update display identical pixels");
+        try { await Read(1600,full); throw new Exception("Oversize static channel fragment accepted."); }
+        catch (RdpException e) when (e.Error==RdpError.InvalidMessage)
+        {
+            McsTests.Check(e.Message.Contains("Receive=VirtualChannel Check=ChunkSize") && e.Message.Contains("Limit=1600"),
+                "Unnegotiated large chunk reports size without pixels");
+        }
+        try { await Read(1600,Indication(1008,[0x20,1,1,0xe0,4])); throw new Exception("Invalid DATA_FIRST accepted."); }
+        catch (RdpException e) when (e.Error==RdpError.InvalidMessage)
+        {
+            McsTests.Check(e.Message.Contains("Receive=VirtualChannel Check=GraphicsLength"),
+                "DVC message length cannot be smaller than the first fragment");
+        }
+    }
+
     internal static async Task RunAsync()
     {
         Compression();
@@ -144,6 +195,7 @@ internal static class GraphicsChannelTests
         catch (ArgumentException) { McsTests.Check(true, "Reject ambiguous graphics pipeline depth"); }
         var confirm = Cmd(0x13, "040008000400000001000000");
         var start = Cmd(0x0b, "000000002A000000");
+        await LargeChannelAsync(options,confirm,start);
         var broken = new ScriptedStream([
             .. Indication(1008,[0x50,0,1,0]),
             .. Indication(1008,[0x10,1,.."Microsoft::Windows::RDS::Graphics\0"u8]),

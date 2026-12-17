@@ -1573,6 +1573,8 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpTrafficStatistics TrafficStatistics
   SuirenSDK.RDP.RdpTrafficStatistics get_TrafficStatistics() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpRemoteWindow] RemoteWindows
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpRemoteWindow] get_RemoteWindows() []
   System.Threading.Tasks.Task PresentAsync(System.Func`3[SuirenSDK.RDP.RdpPresentation,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Boolean]], System.Threading.SynchronizationContext, System.Threading.CancellationToken) [present, context=default, token=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion
@@ -1580,8 +1582,10 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask CancelClipboardFileRequestAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask ClearClipboardOfferAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask ConfirmAudioAsync(SuirenSDK.RDP.RdpAudioBlock, System.Threading.CancellationToken) [block, token=default]
+  System.Threading.Tasks.ValueTask ControlRemoteWindowAsync(SuirenSDK.RDP.RdpRemoteWindow, SuirenSDK.RDP.RdpWindowCommand, System.Threading.CancellationToken) [window, command, token=default]
   System.Threading.Tasks.ValueTask DisconnectAsync() []
   System.Threading.Tasks.ValueTask DisposeAsync() []
+  System.Threading.Tasks.ValueTask MoveRemoteWindowAsync(SuirenSDK.RDP.RdpRemoteWindow, Int32, Int32, Int32, Int32, System.Threading.CancellationToken) [window, x, y, width, height, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [format, data, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardFileAsync(System.String, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [name, data, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardFilesAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardUpload], System.Threading.CancellationToken) [files, token=default]
@@ -1925,6 +1929,16 @@ sealed SuirenSDK.RDP.RdpViewport : System.Object
   SuirenSDK.RDP.RdpRegion get_Bounds() []
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32) [desktop, clientWidth, clientHeight]
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32, Boolean) [desktop, clientWidth, clientHeight, maintainAspectRatio]
+sealed SuirenSDK.RDP.RdpWindowCommand : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Activate = 0
+  Deactivate = 1
+  Maximize = 3
+  Minimize = 2
+  Restore = 4
 abstract sealed SuirenSDK.RDP.SecurityNegotiation : System.Object
   static Byte[] CreateRequest() []
   static SuirenSDK.RDP.SecuritySelection ParseConfirm(System.ReadOnlySpan`1[System.Byte]) [data]

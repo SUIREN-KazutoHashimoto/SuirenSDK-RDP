@@ -20,6 +20,7 @@ public sealed record RdpSessionInfo(int Width, int Height, int BitsPerPixel)
 
 internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, RdpSessionInfo Info)
 {
+    internal int ChannelChunkSize { get; init; } = ChannelAssembly.DefaultChunk;
     internal ValueTask SendDataAsync(byte type, byte[] payload, CancellationToken token) =>
         Mcs.SendAsync(SessionActivation.ControlHeader(7, Mcs.UserId, RdpWire.Build(w =>
         {
@@ -268,7 +269,7 @@ internal static class SessionActivation
         int count = caps.U16(); caps.U16();
         RdpSessionInfo? info = null;
         bool general = false, refreshRect = false;
-        int inputFlags = -1, maxUpdate = 0;
+        int inputFlags = -1, maxUpdate = 0, chunkLimit = 0;
         bool orderCapability = false, rail = false, windows = false;
         for (int i = 0; i < count; i++)
         {
@@ -303,6 +304,15 @@ internal static class SessionActivation
                     if (cap.Remaining != 84 || orderCapability) throw new InvalidDataException("Invalid Order capability.");
                     orderCapability = true;
                     break;
+                case 20: // TS_VIRTUALCHANNEL_CAPABILITYSET, MS-RDPBCGR 2.2.7.1.10
+                    if (chunkLimit != 0 || cap.Remaining is not (4 or 8))
+                        throw new InvalidDataException("Invalid virtual channel capability.");
+                    cap.U32(); // Client leaves bulk compression disabled.
+                    uint chunk = cap.Remaining == 4 ? cap.U32() : ChannelAssembly.DefaultChunk;
+                    if (chunk is < ChannelAssembly.DefaultChunk or > ChannelAssembly.MaxChunk)
+                        throw new InvalidDataException("Invalid virtual channel chunk limit.");
+                    chunkLimit = (int)chunk;
+                    break;
                 case 26 when options.EnableMultifragmentUpdates:
                     if (maxUpdate != 0 || cap.Remaining != 4 || cap.U32() == 0)
                         throw new InvalidDataException("Invalid Multifragment Update capability.");
@@ -326,7 +336,7 @@ internal static class SessionActivation
             SupportsUnicodeInput = (inputFlags & 0x10) != 0,
             SupportsExtendedMouse = (inputFlags & 4) != 0,
             SupportsHorizontalWheel = (inputFlags & 0x100) != 0
-        });
+        }) { ChannelChunkSize = chunkLimit == 0 ? ChannelAssembly.DefaultChunk : chunkLimit };
     }
 
     internal static byte[] ControlHeader(int type, int source, byte[] body) => RdpWire.Build(w =>
@@ -372,7 +382,9 @@ internal static class SessionActivation
             w.U16(15); w.U16(8); w.Write(0u); // brush cache
             w.U16(16); w.U16(52); w.Write(new byte[48]); // glyph caches
             w.U16(17); w.U16(12); w.Write(0UL); // offscreen bitmap cache
-            w.U16(20); w.U16(8); w.Write(0u); // virtual channel compression
+            // Both peers must include VCChunkSize before larger chunks are allowed.
+            w.U16(20); w.U16(share.ChannelChunkSize > ChannelAssembly.DefaultChunk ? 12 : 8); w.Write(0u);
+            if (share.ChannelChunkSize > ChannelAssembly.DefaultChunk) w.Write(share.ChannelChunkSize);
             w.U16(12); w.U16(8); w.Write(0u); // sound
             if (options.RemoteAppAlias is not null)
             {

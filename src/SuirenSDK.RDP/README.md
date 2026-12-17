@@ -2,7 +2,15 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 3.16.0 の対応範囲
+## 3.17.0 の対応範囲
+
+### 3.17.0　RemoteApp のウィンドウ操作
+
+描画の受信では、サーバーと合意した仮想チャネルのチャンク長（既定 1,600 バイト、上限 16,256 バイト）を使います。単独で完結する DATA_FIRST も処理し、長さや境界が不正な場合は Receive=VirtualChannel に検査箇所を付けます。
+
+AVC420 のネゴシエーションで、広告済みの RDPGFX 8.1 をサーバーが異なるキャッシュ設定や AVC 無効で確定した場合も、確定した描画方式を通知します。未提示のバージョンや不明なフラグは拒否し、失敗時は Version と Flags を表示します。
+
+`RemoteWindows` は受信済みの部分更新を統合した一覧です。起動応答が成功した後、一覧から選んだウィンドウへ `ControlRemoteWindowAsync` でアクティブ化・最小化・最大化・復元を、`MoveRemoteWindowAsync` で位置と大きさを要求できます。結果は次のサーバー通知で確認します。閉じたウィンドウや更新前の参照は拒否します。公開済みの別名 1 件が対象で、RDS 実機では未検証です。
 
 ### 3.16.0　接続ポリシーと証明書情報
 
@@ -227,4 +235,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.16.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.17.0)
