@@ -2,7 +2,11 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 3.18.0 の対応範囲
+## 3.19.0 の対応範囲
+
+### 3.19.0　静止画の切り出しと同意に基づくフレーム記録
+
+`RdpScreenCapture.Copy` で選択領域の BGRA32 コピーや縮小画像を作成できます。`RdpFrameRecorder` は利用者の同意を受けてアプリが指定した空のストリームに、明示的に渡した画像だけを書き込みます。`RdpFramePlayback` は時刻指定・速度変更・破損検出に対応します。無圧縮の独自形式です。入力イベント・音声は含みません。画像には機密情報が映る可能性があります。保存先の暗号化、記録中の表示、保持期間はアプリで管理してください。
 
 ### 3.18.0　アプリ専用の動的仮想チャネル
 
@@ -239,4 +243,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.18.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.19.0)

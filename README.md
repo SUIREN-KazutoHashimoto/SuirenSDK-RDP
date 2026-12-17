@@ -1,8 +1,12 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 3.18.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v3.18.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 3.19.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v3.19.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 3.18.0 の検証範囲
+## 3.19.0 の検証範囲
+
+### 3.19.0　静止画の切り出しと同意に基づくフレーム記録
+
+`RdpScreenCapture.Copy` で選択領域の BGRA32 コピーや縮小画像を作成できます。`RdpFrameRecorder` は利用者の同意を受けてアプリが指定した空のストリームに、明示的に渡した画像だけを書き込みます。`RdpFramePlayback` は時刻指定・速度変更・破損検出に対応します。無圧縮の独自形式です。入力イベント・音声は含みません。画像には機密情報が映る可能性があります。保存先の暗号化、記録中の表示、保持期間はアプリで管理してください。
 
 ### 3.18.0　アプリ専用の動的仮想チャネル
 
@@ -95,7 +99,7 @@ Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA �
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 3.18.0 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 3.19.0 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
@@ -273,7 +277,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 3.18.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 3.19.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -295,7 +299,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[3.18.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[3.19.0]" />
 </ItemGroup>
 ```
 

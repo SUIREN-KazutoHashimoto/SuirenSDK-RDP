@@ -919,6 +919,12 @@ sealed SuirenSDK.RDP.RdpException : System.IO.IOException
   SuirenSDK.RDP.RdpError get_Error() []
   System.Nullable`1[System.UInt32] ServerErrorInfo
   System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+abstract sealed SuirenSDK.RDP.RdpFramePlayback : System.Object
+  static SuirenSDK.RDP.RdpRecordedFrame Read(System.IO.Stream) [source]
+  static System.Threading.Tasks.Task PlayAsync(System.IO.Stream, System.Func`3[SuirenSDK.RDP.RdpRecordedFrame,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask], System.TimeSpan, Double, System.Threading.CancellationToken) [source, display, start=default, speed=1, token=default]
+sealed SuirenSDK.RDP.RdpFrameRecorder : System.Object
+  Void .ctor(System.IO.Stream, Boolean, Int64) [destination, consentGranted, maximumBytes=536870912]
+  Void Write(System.TimeSpan, SuirenSDK.RDP.RdpBitmap) [elapsed, image]
 sealed SuirenSDK.RDP.RdpGatewayOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpGatewayOptions]
   Boolean Equals(SuirenSDK.RDP.RdpGatewayOptions) [other]
@@ -1437,6 +1443,23 @@ sealed SuirenSDK.RDP.RdpProfile : System.Object
 sealed SuirenSDK.RDP.RdpReadOnlyDrive : System.Object
   Void .ctor(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.Byte[]]) [files]
   static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpReadOnlyDrive] FromStreamsAsync(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.IO.Stream], System.Threading.CancellationToken) [selected, token=default]
+sealed SuirenSDK.RDP.RdpRecordedFrame : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRecordedFrame]
+  Boolean Equals(SuirenSDK.RDP.RdpRecordedFrame) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpBitmap Image init
+  SuirenSDK.RDP.RdpBitmap get_Image() []
+  SuirenSDK.RDP.RdpRecordedFrame <Clone>$() []
+  System.String ToString() []
+  System.TimeSpan Elapsed init
+  System.TimeSpan get_Elapsed() []
+  Void .ctor(System.TimeSpan, SuirenSDK.RDP.RdpBitmap) [Elapsed, Image]
+  Void Deconstruct(System.TimeSpan ByRef, SuirenSDK.RDP.RdpBitmap ByRef) [Elapsed, Image]
+  Void set_Elapsed(System.TimeSpan) [value]
+  Void set_Image(SuirenSDK.RDP.RdpBitmap) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRecordedFrame, SuirenSDK.RDP.RdpRecordedFrame) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRecordedFrame, SuirenSDK.RDP.RdpRecordedFrame) [left, right]
 sealed SuirenSDK.RDP.RdpRecoveryPolicy : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpRecoveryPolicy]
   Boolean Equals(SuirenSDK.RDP.RdpRecoveryPolicy) [other]
@@ -1583,6 +1606,8 @@ sealed SuirenSDK.RDP.RdpScanKey : System.ValueType
   Void set_Extended(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpScanKey, SuirenSDK.RDP.RdpScanKey) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpScanKey, SuirenSDK.RDP.RdpScanKey) [left, right]
+abstract sealed SuirenSDK.RDP.RdpScreenCapture : System.Object
+  static SuirenSDK.RDP.RdpBitmap Copy(SuirenSDK.RDP.RdpDesktopBuffer, SuirenSDK.RDP.RdpRegion, System.Nullable`1[System.Int32]) [desktop, region, maximumWidth=default]
 sealed SuirenSDK.RDP.RdpSelfSignedWarning : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSelfSignedWarning]
   Boolean Equals(SuirenSDK.RDP.RdpSelfSignedWarning) [other]
