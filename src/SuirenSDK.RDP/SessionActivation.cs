@@ -32,10 +32,14 @@ internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, Rdp
         var p = new PacketReader(pdu);
         if (p.U16() != pdu.Length) throw new InvalidDataException("Invalid share PDU length.");
         int kind = p.U16();
-        if (kind != 0x17 || p.U16() != ServerId || p.U32() != Id)
-            throw new InvalidDataException("Unexpected share or data PDU.");
+        int source = p.U16();
+        if (kind != 0x17 || p.U32() != Id) throw new InvalidDataException("Unexpected share or data PDU.");
         p.Take(2); p.U16(); // padding, stream priority, advisory uncompressed length
         int type = p.Byte();
+        // MS-RDPBCGR 2.2.12.1 and 2.2.5.1.1: Monitor Layout and Set Error Info use
+        // pduSource zero. Also handle servers using the normal MCS server ID for these.
+        if (source != ServerId && !(source == 0 && type is 55 or 47))
+            throw new InvalidDataException("Unexpected share source.");
         if (p.Byte() != 0 || p.U16() != 0) throw new RdpUnsupportedException("Bulk compression was not negotiated.");
         if (type == 47)
         {
@@ -152,36 +156,73 @@ internal static class SessionActivation
         await share.SendDataAsync(20, [1, 0, 0, 0, 0, 0, 0, 0], token).ConfigureAwait(false); // request control
         await share.SendDataAsync(39, [0, 0, 0, 0, 3, 0, 0x32, 0], token).ConfigureAwait(false);
 
-        for (int stage = 0; stage < 4; stage++)
+        progress?.Report(RdpStage.ActivationRequestsSent);
+        int stage = 0;
+        while (stage < 4)
         {
-            var (type, body) = share.ReadData(await reader.NextActivationAsync(token).ConfigureAwait(false));
-            if (type == 55 && options.EnableDisplayControl && share.Info.Monitors.Count == 0)
+            string check = "Frame";
+            int? received = null;
+            RdpStage milestone;
+            try
             {
-                var bounds = MonitorLayout.Parse(body, share.Info);
-                share = share with { Info = share.Info with { Monitors = bounds } };
-                (type, body) = share.ReadData(await reader.NextActivationAsync(token).ConfigureAwait(false));
+                var data = await reader.NextActivationAsync(token).ConfigureAwait(false);
+                check = "ShareHeader";
+                if (data.Length >= 15 && data.Span[2] == 0x17 && data.Span[3] == 0) received = data.Span[14];
+                var (type, body) = share.ReadData(data);
+                if (type == 55 && options.EnableDisplayControl && share.Info.Monitors.Count == 0)
+                {
+                    check = "MonitorLayout";
+                    var bounds = MonitorLayout.Parse(body, share.Info);
+                    share = share with { Info = share.Info with { Monitors = bounds } };
+                    milestone = RdpStage.MonitorLayoutReceived;
+                }
+                else
+                {
+                    check = "Sequence";
+                    // MS-RDPBCGR 3.2.5.3.19-22: ignore targetUser, grantId/controlId and
+                    // Font Map fields. Still validate message types, actions and exact sizes.
+                    switch (stage)
+                    {
+                        case 0 when type == 31:
+                            check = "Synchronize";
+                            body.Expect([1, 0]); body.U16();
+                            milestone = RdpStage.ServerSynchronized;
+                            break;
+                        case 1 when type == 20:
+                            check = "Cooperate";
+                            body.Expect([4, 0]); body.Take(6);
+                            milestone = RdpStage.ControlCooperated;
+                            break;
+                        case 2 when type == 20:
+                            check = "GrantedControl";
+                            body.Expect([2, 0]); body.Take(6);
+                            milestone = RdpStage.ControlGranted;
+                            break;
+                        case 3 when type == 40:
+                            check = "FontMap";
+                            body.Take(8);
+                            milestone = RdpStage.FontMapReceived;
+                            break;
+                        default: throw new InvalidDataException("Unexpected RDP activation sequence.");
+                    }
+                    body.End();
+                    stage++;
+                }
             }
-            switch (stage)
+            catch (InvalidDataException error)
             {
-                case 0 when type == 31:
-                    body.Expect([1, 0]); body.U16(); // targetUser can be uninitialized on Windows.
-                    break;
-                case 1 when type == 20:
-                    body.Expect([4, 0]); body.Take(6);
-                    break;
-                case 2 when type == 20:
-                    if (body.U16() != 2 || body.U16() != mcs.UserId || body.U32() != share.ServerId)
-                        throw new InvalidDataException("Server did not grant control to this user.");
-                    break;
-                case 3 when type == 40:
-                    body.Expect([0, 0, 0, 0, 3, 0]); body.U16();
-                    break;
-                default: throw new InvalidDataException("Unexpected RDP activation sequence.");
+                // Only internal phase names and a one-byte PDU type can leave this boundary.
+                string expected = stage switch { 0 => "Synchronize", 1 => "Cooperate", 2 => "GrantedControl", _ => "FontMap" };
+                error.Data[ActivationDetail] = $"Activation={expected} Check={check} PduType={received?.ToString() ?? "unknown"}.";
+                throw;
             }
-            body.End();
+            progress?.Report(milestone);
         }
         return share;
     }
+
+    private static readonly object ActivationDetail = new();
+    internal static string? Detail(InvalidDataException error) => error.Data[ActivationDetail] as string;
 
     private static byte[] ClientInfo(RdpClientOptions options, IPAddress address) => RdpWire.Build(w =>
     {

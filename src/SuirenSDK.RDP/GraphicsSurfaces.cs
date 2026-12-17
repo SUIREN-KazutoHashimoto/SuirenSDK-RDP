@@ -232,9 +232,10 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
         if (p.U32() != p.Remaining) throw Bad();
         int width = rect.Width, height = rect.Height, count = width * height;
         Charge(count);
-        if (codec is 11 or 14)
+        if (codec is 11 or 14 or 15)
         {
-            if (mode is not (RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444) ||
+            if (mode is not (RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2) ||
+                (codec == 15 && mode != RdpGraphicsMode.Avc444V2) ||
                 (codec == 14 && mode != RdpGraphicsMode.Avc444))
                 throw new RdpUnsupportedException("AVC codec not negotiated.");
             if (target.Video is null)
@@ -244,7 +245,7 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
                 target.Video = new(target.Width, target.Height, createDecoder ?? ((w, h) => new MediaFoundationAvc(w, h)));
                 videoCount++;
             }
-            target.Video.Apply(p, codec == 14, rect, target.Data, target.Mark, Charge);
+            target.Video.Apply(p, codec != 11, rect, target.Data, target.Mark, Charge, codec == 15);
             return;
         }
         if (codec == 3)

@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444 | --gfx-avc444v2] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"])
 {
     Console.WriteLine(Usage);
@@ -45,7 +45,7 @@ for (int i = 0; i < args.Length; i++)
     if (option is "--fit-window" or "--reliable-udp") continue;
     if (option == "--check-audio") continue;
     if (option == "--local-ime") continue;
-    if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive" or "--gfx-avc420" or "--gfx-avc444") continue;
+    if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive" or "--gfx-avc420" or "--gfx-avc444" or "--gfx-avc444v2") continue;
     if (option == "--debug") { debug = true; continue; }
     if (option == "--check-tls") { checkTls = true; continue; }
     if (option == "--mcs-only") { mcsOnly = true; continue; }
@@ -96,9 +96,9 @@ bool fitWindow = seen.Contains("--fit-window");
 if (seen.Contains("--reliable-udp") && !view) return Invalid();
 bool progressive = seen.Contains("--gfx-progressive");
 bool gfx = seen.Contains("--gfx");
-bool avc420 = seen.Contains("--gfx-avc420"), avc444 = seen.Contains("--gfx-avc444");
-if (new[] { gfx, progressive, avc420, avc444 }.Count(x => x) > 1) return Invalid();
-if (gfx || progressive || avc420 || avc444)
+bool avc420 = seen.Contains("--gfx-avc420"), avc444 = seen.Contains("--gfx-avc444"), avcV2 = seen.Contains("--gfx-avc444v2");
+if (new[] { gfx, progressive, avc420, avc444, avcV2 }.Count(x => x) > 1) return Invalid();
+if (gfx || progressive || avc420 || avc444 || avcV2)
 {
     if (!view || fitWindow || resizeWidth != 0 || (seen.Contains("--bpp") && bpp != 32)) return Invalid();
     bpp = 32;
@@ -161,7 +161,7 @@ try
         ReceivePointerUpdates = view,
         EnableAudioOutput = checkAudio,
         EnableReliableUdp = seen.Contains("--reliable-udp"),
-        GraphicsMode = avc444 ? RdpGraphicsMode.Avc444 : avc420 ? RdpGraphicsMode.Avc420 :
+        GraphicsMode = avcV2 ? RdpGraphicsMode.Avc444V2 : avc444 ? RdpGraphicsMode.Avc444 : avc420 ? RdpGraphicsMode.Avc420 :
             progressive ? RdpGraphicsMode.Progressive : gfx ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Classic,
         EnableMultifragmentUpdates = seen.Contains("--graphics-extensions"),
         EnableDrawingOrders = seen.Contains("--graphics-extensions"),

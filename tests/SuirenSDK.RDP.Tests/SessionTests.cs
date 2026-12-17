@@ -91,6 +91,54 @@ internal static class SessionTests
                 await monitorSession.ReadEventAsync() is RdpMonitorLayoutChanged { Monitors.Count: 2 },
                 "Server monitor layout is accepted during and after activation");
         }
+        static byte[] ZeroSource(byte[] pdu)
+        {
+            var copy = pdu.ToArray();
+            copy[4] = copy[5] = 0;
+            return copy;
+        }
+        var layoutFromWindows = ZeroSource(monitorPdu);
+        byte[] grantVariant = Data(20,[2,0,0,0,0,0,0,0]);
+        byte[] fontVariant = Data(40,[1,0,2,0,0,0,0,0]);
+        var automatic = new ScriptedStream([..Indication(License),..Indication([..demand,..layoutFromWindows]),
+            ..Indication([..sync,..cooperate,..grantVariant,..fontVariant,..layoutFromWindows,..graphics])]);
+        using var activationLog = new StringWriter();
+        var (autoShare, autoReader) = await SessionActivation.OpenAsync(new(automatic,User,Io),monitorOptions,
+            IPAddress.Loopback,default,new StageOutput(TextWriter.Null,activationLog));
+        await using (var automaticSession = new RdpSession(autoShare,autoReader,options:monitorOptions))
+        {
+            McsTests.Check(automaticSession.Info.Monitors.Count==2 &&
+                activationLog.ToString().Contains("MonitorLayoutReceived") && activationLog.ToString().Contains("FontMapReceived") &&
+                await automaticSession.ReadEventAsync() is RdpMonitorLayoutChanged && await automaticSession.ReadEventAsync() is RdpBitmap,
+                "Zero-source layout after Demand Active, ignored control fields and first Classic bitmap");
+        }
+        async Task RejectActivation(byte[] pdus, string detail)
+        {
+            var invalid = new ScriptedStream([..Indication(License),..Indication(demand),..Indication(pdus)]);
+            try
+            {
+                await SessionActivation.OpenAsync(new(invalid,User,Io),monitorOptions,IPAddress.Loopback,default);
+                throw new Exception("Expected invalid activation.");
+            }
+            catch (InvalidDataException error)
+            {
+                McsTests.Check(RdpClient.Classify(error)==RdpError.InvalidMessage &&
+                    RdpClient.SafeDetail(error)==detail, "Safe activation diagnostics " + detail);
+            }
+        }
+        var foreign = layoutFromWindows.ToArray();
+        foreign[6]^=1;
+        await RejectActivation(foreign,"Activation=Synchronize Check=ShareHeader PduType=55.");
+        await RejectActivation(ZeroSource(sync),"Activation=Synchronize Check=ShareHeader PduType=31.");
+        await RejectActivation([..sync,..cooperate,..cooperate],"Activation=GrantedControl Check=GrantedControl PduType=20.");
+        await RejectActivation([..sync,..cooperate,..grant,..Data(40,new byte[7])],"Activation=FontMap Check=FontMap PduType=40.");
+        await RejectActivation(ZeroSource(Data(55,[1,0,0,0])),"Activation=Synchronize Check=MonitorLayout PduType=55.");
+        await RejectActivation([..layoutFromWindows,..layoutFromWindows],"Activation=Synchronize Check=Sequence PduType=55.");
+        try { share.ReadData(ZeroSource(Data(47,[3,0,0,0]))); throw new Exception("Missing disconnect."); }
+        catch(RdpException e) { McsTests.Check(e.ServerErrorInfo==3 && e.Error==RdpError.Disconnected,
+            "Zero-source server error preserves disconnect reason"); }
+        McsTests.Check(RdpClient.SafeDetail(new InvalidDataException("private"))==null,
+            "No arbitrary exception messages in activation diagnostics");
         byte[] off = Control(6, [0, 0, 0, 0, 0, 0]);
         byte[] resumedDemand = (byte[])demand.Clone();
         resumedDemand[resumedDemand.AsSpan().IndexOf(bitmap) + 12] = 0x40;
@@ -261,7 +309,8 @@ internal static class SessionTests
             "Default CLI probe observes both server events and sends no input");
         McsTests.Check(diagnostics.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
             .Select(s => s.Split(' ')[^1]).SequenceEqual(["ClientInfoSent", "LicenseAccepted", "CapabilitiesReceived",
-                "FastPathOutputAdvertised", "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
+                "FastPathOutputAdvertised", "ActivationRequestsSent", "ServerSynchronized", "ControlCooperated",
+                "ControlGranted", "FontMapReceived", "FirstBitmap", "LogonNotification"]), "Debug log distinguishes activation, bitmap and logon without event data");
         try
         {
             await SessionProbe.MonitorAsync(probeSession, TimeSpan.FromSeconds(3), report, default);

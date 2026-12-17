@@ -661,6 +661,7 @@ sealed SuirenSDK.RDP.RdpGraphicsMode : System.Enum
   implements System.ISpanFormattable
   Avc420 = 3
   Avc444 = 4
+  Avc444V2 = 5
   Classic = 0
   Progressive = 2
   RemoteFx = 1
@@ -1447,9 +1448,12 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   implements System.IConvertible
   implements System.IFormattable
   implements System.ISpanFormattable
+  ActivationRequestsSent = 31
   CapabilitiesReceived = 13
   ChannelsJoined = 2
   ClientInfoSent = 11
+  ControlCooperated = 34
+  ControlGranted = 35
   CredSspStarted = 7
   CredentialsDelegated = 1
   FastPathOutputAdvertised = 16
@@ -1457,6 +1461,7 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   FirstFastPathPdu = 17
   FirstReliableUdpData = 25
   FirstSessionData = 14
+  FontMapReceived = 36
   GatewayAuthenticationRequested = 27
   GatewayChannelReady = 29
   GatewayConnecting = 26
@@ -1465,6 +1470,7 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   LicenseAccepted = 12
   McsConnectConfirmed = 9
   McsUserAttached = 10
+  MonitorLayoutReceived = 32
   NlaSelected = 5
   NtlmSelected = 19
   OtherSspiPackage = 20
@@ -1473,6 +1479,7 @@ sealed SuirenSDK.RDP.RdpStage : System.Enum
   ReliableUdpUnavailable = 24
   RemoteGuardVerified = 30
   ServerBindingVerified = 8
+  ServerSynchronized = 33
   SessionActive = 3
   TcpConnected = 0
   TcpConnecting = 4

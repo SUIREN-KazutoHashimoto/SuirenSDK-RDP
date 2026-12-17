@@ -110,6 +110,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
                     {
                         progress.Mark(CliStage.GraphicsPipelineReady);
                         if (pipeline.Mode == RdpGraphicsMode.Avc420) progress.Mark(CliStage.Avc420Negotiated);
+                        else if (pipeline.Mode == RdpGraphicsMode.Avc444V2) progress.Mark(CliStage.Avc444V2Negotiated);
                         else if (pipeline.Mode == RdpGraphicsMode.Avc444) progress.Mark(CliStage.Avc444Negotiated);
                     }
                     else if (next is RdpGraphicsPipelineClosed) progress.Mark(CliStage.GraphicsPipelineClosed);

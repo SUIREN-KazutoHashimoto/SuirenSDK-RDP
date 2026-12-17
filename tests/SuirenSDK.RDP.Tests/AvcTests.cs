@@ -6,7 +6,7 @@ internal static class AvcTests
     private static readonly byte[] Black = Convert.FromHexString(
         "000000016742c00ad90426c0440000030004000003000a3c4899200000000168cb83cb2000000165888404bc98a00038a32727275d75d75d75d75d75d780");
 
-    private sealed class Fake(params byte[][] images) : IAvcDecoder
+    internal sealed class Fake(params byte[][] images) : IAvcDecoder
     {
         internal int Count;
         internal bool Closed;
@@ -18,7 +18,7 @@ internal static class AvcTests
         public void Dispose() => Closed = true;
     }
 
-    private static byte[] View(params RdpRegion[] regions) => RdpWire.Build(w =>
+    internal static byte[] View(params RdpRegion[] regions) => RdpWire.Build(w =>
     {
         w.Write(regions.Length);
         foreach (var r in regions)
@@ -29,7 +29,7 @@ internal static class AvcTests
         w.Write(Black);
     });
 
-    private static byte[] Nv12(int w, int h, byte y)
+    internal static byte[] Nv12(int w, int h, byte y)
     {
         var image = new byte[w * h * 3 / 2];
         image.AsSpan(0, w * h).Fill(y);

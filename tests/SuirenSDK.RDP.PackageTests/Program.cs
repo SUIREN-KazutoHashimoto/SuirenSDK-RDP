@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpClientOptions { GraphicsMode = RdpGraphicsMode.Avc444V2, BitsPerPixel=32 };
+}
+
+{
     using var surfaceGpu=RdpGpuSurface.Create(true);
     if (!OperatingSystem.IsWindows() && surfaceGpu.Backend!=RdpGpuBackend.Unavailable) throw new Exception();
 }

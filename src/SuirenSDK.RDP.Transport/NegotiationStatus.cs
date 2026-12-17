@@ -18,5 +18,6 @@ public enum RdpStage
     FirstSessionData, FirstBitmapPdu, FastPathOutputAdvertised, FirstFastPathPdu,
     KerberosSelected, NtlmSelected, OtherSspiPackage, TcpRetrying,
     ReliableUdpConnecting, ReliableUdpReady, ReliableUdpUnavailable, FirstReliableUdpData,
-    GatewayConnecting, GatewayAuthenticationRequested, GatewayTunnelCreated, GatewayChannelReady, RemoteGuardVerified
+    GatewayConnecting, GatewayAuthenticationRequested, GatewayTunnelCreated, GatewayChannelReady, RemoteGuardVerified,
+    ActivationRequestsSent, MonitorLayoutReceived, ServerSynchronized, ControlCooperated, ControlGranted, FontMapReceived
 }

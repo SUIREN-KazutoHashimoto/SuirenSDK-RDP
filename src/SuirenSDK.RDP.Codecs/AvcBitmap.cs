@@ -1,6 +1,6 @@
 namespace SuirenSDK.RDP;
 
-// AVC420 and AVC444 v1, MS-RDPEGFX 2.2.4.4-5 and 3.3.8.3. Each surface owns
+// AVC420 and AVC444 v1/v2, MS-RDPEGFX 2.2.4.4-5 and 3.3.8.3. Each surface owns
 // one decoder. MAIN and AUX are successive pictures in the same Annex B stream.
 internal interface IAvcDecoder : IDisposable
 {
@@ -18,7 +18,7 @@ internal sealed class AvcBitmap(int width, int height, Func<int, int, IAvcDecode
     private static InvalidDataException Invalid() => new("Invalid AVC graphics update.");
 
     internal void Apply(PacketReader p, bool fullChroma, RdpRegion bounds, byte[] target,
-        Action<RdpRegion> mark, Action<int> charge)
+        Action<RdpRegion> mark, Action<int> charge, bool version2 = false)
     {
         View Read(PacketReader packet)
         {
@@ -83,16 +83,34 @@ internal sealed class AvcBitmap(int width, int height, Func<int, int, IAvcDecode
                         {
                             if (main[i + 3] == 0) throw Invalid();
                             value = main[i];
-                            // B4/B5 alternate every eight scanlines. B6/B7
-                            // supply the odd samples on even scanlines.
-                            int b4 = ((y & ~15) + ((y & 15) >> 1)) * stride + x;
-                            int b5 = b4 + 8 * stride;
-                            if ((y & 1) != 0) { u = samples[b4]; v = samples[b5]; }
-                            else if ((x & 1) != 0) { u = samples[uv]; v = samples[uv + 1]; }
+                            if (version2)
+                            {
+                                // MS-RDPEGFX 3.3.8.3.3. Odd columns come from the two halves
+                                // of Y. Even columns on odd rows alternate NV12 U/V lanes.
+                                int odd = y * stride + x / 2;
+                                int even = (rows + y / 2) * stride + (x / 4) * 2 + (x / 2 & 1);
+                                int half = stride / 2;
+                                if ((x & 1) != 0) { u = samples[odd]; v = samples[odd + half]; }
+                                else if ((y & 1) != 0) { u = samples[even]; v = samples[even + half]; }
+                                else
+                                {
+                                    u = Reverse(main[i+1],samples[odd],samples[even],samples[odd+stride]);
+                                    v = Reverse(main[i+2],samples[odd+half],samples[even+half],samples[odd+stride+half]);
+                                }
+                            }
                             else
                             {
-                                u = Reverse(main[i + 1], samples[uv], samples[b4], samples[b4 + 1]);
-                                v = Reverse(main[i + 2], samples[uv + 1], samples[b5], samples[b5 + 1]);
+                                // B4/B5 alternate every eight scanlines. B6/B7
+                                // supply the odd samples on even scanlines.
+                                int b4 = ((y & ~15) + ((y & 15) >> 1)) * stride + x;
+                                int b5 = b4 + 8 * stride;
+                                if ((y & 1) != 0) { u = samples[b4]; v = samples[b5]; }
+                                else if ((x & 1) != 0) { u = samples[uv]; v = samples[uv + 1]; }
+                                else
+                                {
+                                    u = Reverse(main[i + 1], samples[uv], samples[b4], samples[b4 + 1]);
+                                    v = Reverse(main[i + 2], samples[uv + 1], samples[b5], samples[b5 + 1]);
+                                }
                             }
                         }
                         u -= 128; v -= 128;

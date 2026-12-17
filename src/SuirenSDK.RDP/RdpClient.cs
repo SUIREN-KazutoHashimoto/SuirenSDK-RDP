@@ -194,7 +194,8 @@ public static partial class RdpClient
         }
     }
 
-    private static string? SafeDetail(Exception error) =>
+    internal static string? SafeDetail(Exception error) =>
+        error is InvalidDataException invalid ? SessionActivation.Detail(invalid) :
         error is RdpTlsException or RdpUnsupportedException ? error.Message : null;
 
     internal static RdpError? Classify(Exception error) => error switch

@@ -23,18 +23,25 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
         offered.Clear();
         offered.Add(mode == RdpGraphicsMode.RemoteFx ? (0x80004u, 1u, mode) :
             (0x80004u, 2u, RdpGraphicsMode.Progressive));
-        if (mode is RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 &&
+        if (mode is RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2 &&
             info.Width <= 4096 && info.Height <= 4096 &&
             ((info.Width + 15) & ~15) * ((info.Height + 15) & ~15) <= 4096 * 2304 &&
             (canDecode ?? MediaFoundationAvc.Available)())
         {
             offered.Add((0x80105, 0x12, RdpGraphicsMode.Avc420));
-            if (mode == RdpGraphicsMode.Avc444) offered.Add((0xa0002, 2, mode));
+            if (mode is RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2)
+                offered.Add((0xa0002, 2, RdpGraphicsMode.Avc444));
+            if (mode == RdpGraphicsMode.Avc444V2) offered.Add((0xa0100, 0, mode));
         }
-        return Send(0x12, 2 + offered.Count * 12, w =>
+        return Send(0x12, 2 + offered.Sum(c => c.Version == 0xa0100 ? 24 : 12), w =>
         {
             w.U16(offered.Count);
-            foreach (var item in offered) { w.Write(item.Version); w.Write(4u); w.Write(item.Flags); }
+            foreach (var item in offered)
+            {
+                w.Write(item.Version);
+                if (item.Version == 0xa0100) { w.Write(16u); w.Write(new byte[16]); }
+                else { w.Write(4u); w.Write(item.Flags); }
+            }
         });
     }
 
@@ -106,10 +113,15 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
             var body = new PacketReader(stream.Take((int)bytes - 8));
             if (graphics is null)
             {
-                if (type != 0x13 || body.Remaining != 12) throw new InvalidDataException("Expected graphics capabilities.");
-                uint version = body.U32(), length = body.U32(), bits = body.U32();
+                if (type != 0x13 || body.Remaining is not (12 or 24)) throw new InvalidDataException("Expected graphics capabilities.");
+                uint version = body.U32(), length = body.U32();
+                if (length != body.Remaining || length != (version == 0xa0100 ? 16 : 4))
+                    throw new InvalidDataException("Invalid capability size.");
+                uint bits = body.U32();
+                if (length == 16 && body.Take(12).Span.IndexOfAnyExcept((byte)0) >= 0)
+                    throw new InvalidDataException("Reserved capability data.");
                 int index = offered.FindIndex(c => c.Version == version && c.Flags == bits);
-                if (length != 4 || index < 0)
+                if (index < 0)
                     throw new RdpUnsupportedException("Unexpected graphics capability selection.");
                 var selected = offered[index].Mode;
                 graphics = new(selected);

@@ -154,7 +154,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         catch (Exception error)
         {
             Abort(error);
-            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
+            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, RdpClient.SafeDetail(error));
             throw;
         }
         finally { readGate.Release(); ReleaseReceivedData(); }

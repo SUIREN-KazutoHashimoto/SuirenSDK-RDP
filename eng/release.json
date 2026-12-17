@@ -1,6 +1,6 @@
 {
-  "version": "3.5.0",
-  "previousVersion": "3.4.0",
-  "baseCommit": "4c009dc69b962181ac0aa9467f94105abc0ea86da328b71f8ca7db6c975acc1c",
-  "notes": "## SuirenSDK.RDP 3.5.0　Direct3D テクスチャへの描画\n\nWindows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA の Direct3D 11 テクスチャへ転送できます。`TryPresent` の同期コールバック中だけ、借用した ID3D11Texture2D とデバイスを使用できます。ハードウェアが使えない場合は WARP を試し、失敗時は false を返して元の CPU バッファを残します。D3D12 アプリ向けには D3D11On12 での作成に対応します。圧縮画像の復号から表示までの完全なゼロコピーは未対応です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.6.0",
+  "previousVersion": "3.5.0",
+  "baseCommit": "6cfdec0783ee1c21e7f34c2be0dd83b82d5cd45c7a7c5875e801d1ac261a022a",
+  "notes": "## SuirenSDK.RDP 3.6.0　自動表示設定での接続確立と AVC444 v2 の色復元\n\n画面の自動設定でモニター配置通知の送信元 ID が 0 の場合に `FastPathOutputAdvertised` の直後で `InvalidMessage` になる問題を修正しました。接続確立の途中で止まった場合は、進捗と `Activation`・`Check`・`PduType` で段階を確認できます。サーバーの同期、協調、制御許可、Font Map がそろうまで接続完了にはしません。\n\n試験機能 `RdpGraphicsMode.Avc444V2` は RDPEGFX 10.1 と従来の方式を提示します。テスト CLI は `--gfx-avc444v2` です。Media Foundation が利用可能でサーバーの選択が一致した場合に、補助フレームから色差を復元します。実機映像での互換性と処理速度は未確認です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
