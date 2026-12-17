@@ -124,3 +124,58 @@ jobs:
           done
           echo 'NuGet indexing not verified. Check the package page before retrying.' >&2
           exit 1
+
+  main-pr:
+    needs: [publish, restore]
+    if: >-
+      github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' &&
+      endsWith(needs.publish.outputs.version, '.0.0') &&
+      !contains(needs.publish.outputs.version, '-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Open a main PR for the verified major release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[1-9][0-9]*\.0\.0$ ]] || exit 0
+          repo="repos/$GITHUB_REPOSITORY"
+          branch="release/main-v$VERSION"
+          ref="refs/heads/$branch"
+
+          # A closed PR is a decision. Re-running the job must not reopen it.
+          prior=$(gh api -X GET "$repo/pulls" -f state=all -f base=main \
+            -f "head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[0].html_url // empty')
+          if [[ -n "$prior" ]]; then
+            echo "Existing PR: $prior"
+            exit 0
+          fi
+          ahead=$(gh api "$repo/compare/main...$GITHUB_SHA" --jq .ahead_by)
+          if [[ "$ahead" == 0 ]]; then
+            echo 'Already in main.'
+            exit 0
+          fi
+
+          # Pin the publication commit. Subsequent development must not enter
+          # this PR, and auto-delete after merge must not remove the dev branch.
+          tip=$(gh api "$repo/git/matching-refs/heads/$branch" |
+            jq -r --arg ref "$ref" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -z "$tip" ]]; then
+            gh api -X POST "$repo/git/refs" -f "ref=$ref" -f "sha=$GITHUB_SHA" --silent
+          elif [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "::error::Refusing to move $branch to a different commit."
+            exit 1
+          fi
+
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          echo "Review: $url/compare/main...$branch" >> "$GITHUB_STEP_SUMMARY"
+          gh api -X POST "$repo/pulls" -f base=main -f "head=$branch" \
+            -f "title=SuirenSDK.RDP $VERSION を main に反映" \
+            -f "body=[v$VERSION]($url/releases/tag/v$VERSION) の実装と発行記録を取り込みます。[nuget.org からの匿名復元と SDK の照合]($url/actions/runs/$GITHUB_RUN_ID) に合格しました。" \
+            --jq .html_url | tee -a "$GITHUB_STEP_SUMMARY"
