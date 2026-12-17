@@ -113,6 +113,8 @@ public sealed record RdpClientOptions
             throw new ArgumentException("Touch requires strict TLS and a compatible dynamic channel.");
         if (ViewOnly && (EnableTouchInput || EnableAudioInput || Devices != null || EnableClipboardText || ComplexClipboard || RemoteAppAlias != null))
             throw new ArgumentException("Interactive redirection disabled in view-only mode.");
+        if (Devices is { AllowSnapshotEdits:true, Drive:null } or { MaximumPrintJobBytes: < 1 or > 4194304 })
+            throw new ArgumentException("Invalid drive or printer policy.");
         if (Devices is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null ||
             Devices.Dynamic && EnableReliableUdp))
             throw new ArgumentException("Device redirection requires strict TLS and reliable device channels.");

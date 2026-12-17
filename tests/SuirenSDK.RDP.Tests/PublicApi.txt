@@ -594,6 +594,7 @@ sealed SuirenSDK.RDP.RdpDeviceOperation : System.Enum
   WebAuthn = 4
 sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceOptions]
+  Boolean AllowSnapshotEdits init
   Boolean EnableSerialPort init
   Boolean EnableSmartCardRequests init
   Boolean EnableVirtualCamera init
@@ -601,22 +602,27 @@ sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
   Boolean Equals(SuirenSDK.RDP.RdpDeviceOptions) [other]
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePrintJobs init
+  Boolean get_AllowSnapshotEdits() []
   Boolean get_EnableSerialPort() []
   Boolean get_EnableSmartCardRequests() []
   Boolean get_EnableVirtualCamera() []
   Boolean get_EnableWebAuthnRequests() []
   Boolean get_ReceivePrintJobs() []
   Int32 GetHashCode() []
+  Int32 MaximumPrintJobBytes init
+  Int32 get_MaximumPrintJobBytes() []
   SuirenSDK.RDP.RdpDeviceOptions <Clone>$() []
   SuirenSDK.RDP.RdpReadOnlyDrive Drive init
   SuirenSDK.RDP.RdpReadOnlyDrive get_Drive() []
   System.String ToString() []
   Void .ctor() []
+  Void set_AllowSnapshotEdits(Boolean) [value]
   Void set_Drive(SuirenSDK.RDP.RdpReadOnlyDrive) [value]
   Void set_EnableSerialPort(Boolean) [value]
   Void set_EnableSmartCardRequests(Boolean) [value]
   Void set_EnableVirtualCamera(Boolean) [value]
   Void set_EnableWebAuthnRequests(Boolean) [value]
+  Void set_MaximumPrintJobBytes(Int32) [value]
   Void set_ReceivePrintJobs(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceOptions, SuirenSDK.RDP.RdpDeviceOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceOptions, SuirenSDK.RDP.RdpDeviceOptions) [left, right]
@@ -713,6 +719,25 @@ abstract sealed SuirenSDK.RDP.RdpDisplays : System.Object
   static System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpLocalMonitor] Enumerate() []
   static System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor] Select(SuirenSDK.RDP.RdpLocalMonitor[]) [monitors]
   static Void CopyMonitor(SuirenSDK.RDP.RdpDesktopBuffer, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds], Int32, System.Span`1[System.Byte], Int32) [desktop, layout, index, destination, stride]
+sealed SuirenSDK.RDP.RdpDriveEdit : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDriveEdit]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDriveEdit) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDriveEdit <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Content init
+  System.ReadOnlyMemory`1[System.Byte] get_Content() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String, System.ReadOnlyMemory`1[System.Byte]) [Name, Content]
+  Void Deconstruct(System.String ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Name, Content]
+  Void set_Content(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDriveEdit, SuirenSDK.RDP.RdpDriveEdit) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDriveEdit, SuirenSDK.RDP.RdpDriveEdit) [left, right]
 sealed SuirenSDK.RDP.RdpError : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -1223,6 +1248,7 @@ sealed SuirenSDK.RDP.RdpProfile : System.Object
   static SuirenSDK.RDP.RdpProfile Parse(System.String, SuirenSDK.RDP.RdpProfile) [text, template=default]
 sealed SuirenSDK.RDP.RdpReadOnlyDrive : System.Object
   Void .ctor(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.Byte[]]) [files]
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpReadOnlyDrive] FromStreamsAsync(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.IO.Stream], System.Threading.CancellationToken) [selected, token=default]
 sealed SuirenSDK.RDP.RdpRecoveryPolicy : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpRecoveryPolicy]
   Boolean Equals(SuirenSDK.RDP.RdpRecoveryPolicy) [other]

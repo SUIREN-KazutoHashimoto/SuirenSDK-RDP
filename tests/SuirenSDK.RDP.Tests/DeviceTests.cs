@@ -22,7 +22,7 @@ internal static class DeviceTests
     private static byte[] Io(uint device, uint file, uint major, byte[] data, uint minor = 0, uint completion = 13) =>
         [.. Core(0x4952,device,file,completion,major,minor), .. data];
     private static uint Field(byte[] data, int pos = 12) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(pos));
-    private static byte[] Create(string name, uint access = 0x120089) => RdpWire.Build(w =>
+    internal static byte[] Create(string name, uint access = 0x120089) => RdpWire.Build(w =>
     {
         w.Write(access); w.Write(new byte[16]); w.Write(1); w.Write(0);
         byte[] path = Encoding.Unicode.GetBytes(name + "\0"); w.Write(path.Length); w.Write(path);

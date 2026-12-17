@@ -6,6 +6,8 @@ namespace SuirenSDK.RDP;
 public sealed record RdpDeviceOptions
 {
     public RdpReadOnlyDrive? Drive { get; init; }
+    public bool AllowSnapshotEdits { get; init; }
+    public int MaximumPrintJobBytes { get; init; } = 4 * 1024 * 1024;
     public bool ReceivePrintJobs { get; init; }
     public bool EnableSerialPort { get; init; }
     public bool EnableSmartCardRequests { get; init; }
@@ -67,7 +69,7 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
     private readonly HashSet<int> caps = [];
     private readonly Dictionary<RdpDeviceRequest, (uint Device, uint Completion, uint Major)> active =
         new(ReferenceEqualityComparer.Instance);
-    private readonly DriveHandles? drive = settings.Drive is { } volume ? new(volume) : null;
+    private readonly DriveHandles? drive = settings.Drive is { } volume ? new(volume,settings.AllowSnapshotEdits) : null;
     private MemoryStream? spool;
     private bool failedPrint, portOpen;
     private int minor;
@@ -210,7 +212,7 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
             events.Enqueue(request);
             return null;
         }
-        if (id == Drive) return drive!.Process(p, file, completion, major, sub);
+        if (id == Drive) return drive!.Process(p, file, completion, major, sub,events);
         if (major == 0 && id is Printer or Port)
         {
             p.Take(28); p.Take(checked((int)p.U32())); p.End();
@@ -249,7 +251,7 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
             uint size = p.U32(); p.Take(28);
             var bytes = p.Take(checked((int)size)); p.End();
             if (id == Port) return Defer(RdpDeviceOperation.SerialWrite, 0, bytes, 0);
-            if (failedPrint || spool!.Length + size > 4 * 1024 * 1024)
+            if (failedPrint || spool!.Length + size > settings.MaximumPrintJobBytes)
             {
                 failedPrint = true;
                 return Finish(Denied);

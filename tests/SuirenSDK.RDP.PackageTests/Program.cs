@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    if(new RdpDeviceOptions().AllowSnapshotEdits) throw new Exception();
+}
+
+{
     _ = new RdpClipboardUpload("test.txt", ReadOnlyMemory<byte>.Empty);
 }
 

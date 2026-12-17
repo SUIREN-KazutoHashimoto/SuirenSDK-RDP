@@ -18,6 +18,7 @@ if (args is not ([] or ["--viewer-smoke"] or ["--benchmark"] or ["--soak"] or
     return;
 }
 PublicApi.Verify();
+await Feature3120Tests.Run();
 await Feature3110Tests.Run();
 Feature3100Tests.Run();
 Feature390Tests.Run();

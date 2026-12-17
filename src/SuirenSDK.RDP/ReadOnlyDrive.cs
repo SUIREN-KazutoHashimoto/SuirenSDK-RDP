@@ -6,7 +6,7 @@ using static SuirenSDK.RDP.DeviceChannel;
 namespace SuirenSDK.RDP;
 
 /// <summary>A flat snapshot of at most 128 files and 16 MiB. Never interprets names as host paths.</summary>
-public sealed class RdpReadOnlyDrive
+public sealed partial class RdpReadOnlyDrive
 {
     internal readonly Dictionary<string, byte[]> Files = new(StringComparer.OrdinalIgnoreCase);
     internal readonly long Units;
@@ -27,11 +27,15 @@ public sealed class RdpReadOnlyDrive
     }
 }
 
-internal sealed class DriveHandles(RdpReadOnlyDrive drive)
+internal sealed class DriveHandles(RdpReadOnlyDrive original,bool writable=false)
 {
-    private sealed class Handle(byte[]? file)
+    private readonly RdpReadOnlyDrive drive=writable ? new(original.Files) : original;
+    private sealed class Handle(byte[]? file,string name,bool editable)
     {
         internal readonly byte[]? File = file;
+        internal readonly bool Writable = editable;
+        internal readonly string Name = name;
+        internal bool Dirty;
         internal string[]? Matches;
         internal int Index;
     }
@@ -52,7 +56,7 @@ internal sealed class DriveHandles(RdpReadOnlyDrive drive)
         return name.StartsWith('\\') ? name[1..] : name;
     }
 
-    internal byte[] Process(PacketReader p, uint file, uint completion, uint major, uint sub)
+    internal byte[] Process(PacketReader p, uint file, uint completion, uint major, uint sub, Queue<RdpEvent>? events=null)
     {
         byte[] Finish(uint status = 0, byte[]? body = null, uint number = 0)
         {
@@ -64,21 +68,33 @@ internal sealed class DriveHandles(RdpReadOnlyDrive drive)
             uint access = p.U32(); p.Take(16);
             uint disposition = p.U32(), flags = p.U32();
             string name = Path(p, p.U32()); p.End();
-            // No write, delete, ownership change, rename, open-if-create or delete-on-close.
-            if ((access & ~0xa01200a9u) != 0 || disposition != 1 || (flags & 0x1000) != 0 ||
+            // Existing files only. Never create, delete, rename or reach a local filesystem.
+            bool edit=writable && name.Length!=0 && (access & 0x40000002u)!=0;
+            if ((access & ~(edit ? 0xe01201bfu : 0xa01200a9u)) != 0 || disposition != 1 || (flags & 0x1000) != 0 ||
                 name.IndexOfAny(['\\', '/', ':', '\0']) >= 0 || handles.Count >= 64) return Finish(Denied);
             byte[]? contents = null;
             if (name.Length != 0 && !drive.Files.TryGetValue(name, out contents)) return Finish(0xc0000034);
             if ((flags & 1) != 0 && contents is not null || (flags & 64) != 0 && contents is null) return Finish(Invalid);
             do { next++; } while (next == 0 || handles.ContainsKey(next));
-            handles.Add(next, new(contents));
+            handles.Add(next, new(contents,name,edit));
             return Finish(number: next);
         }
         if (!handles.TryGetValue(file, out var handle)) return Finish(InvalidHandle);
         switch (major)
         {
             case 2:
-                p.Take(32); p.End(); handles.Remove(file); return Finish();
+                p.Take(32); p.End(); handles.Remove(file);
+                if (handle.Dirty) events?.Enqueue(new RdpDriveEdit(handle.Name,handle.File!.ToArray()));
+                return Finish();
+            case 4 when handle.Writable && handle.File is { } target:
+                uint n=p.U32();
+                ulong start=BinaryPrimitives.ReadUInt64LittleEndian(p.Take(8).Span);
+                p.Take(20);
+                if (n>1048576 || n!=p.Remaining || start>(ulong)target.Length || n>(ulong)target.Length-start)
+                    return Finish(Invalid);
+                p.Take((int)n).Span.CopyTo(target.AsSpan((int)start));
+                handle.Dirty |= n>0;
+                return Finish(number:n);
             case 3 when handle.File is { } bytes:
                 uint count = p.U32();
                 ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(p.Take(8).Span);
@@ -111,7 +127,7 @@ internal sealed class DriveHandles(RdpReadOnlyDrive drive)
         }
     }
 
-    private static byte[]? Info(uint info, byte[]? data)
+    private byte[]? Info(uint info, byte[]? data)
     {
         if (info is not (4 or 5 or 35)) return null;
         return RdpWire.Build(w =>
@@ -124,7 +140,7 @@ internal sealed class DriveHandles(RdpReadOnlyDrive drive)
             else
             {
                 if (info == 4) w.Write(new byte[32]);
-                w.Write(data is null ? 0x11 : 1);
+                w.Write(data is null ? 0x11 : writable ? 0x80 : 1);
                 if (info == 35) w.Write(0);
             }
         });
@@ -143,19 +159,19 @@ internal sealed class DriveHandles(RdpReadOnlyDrive drive)
                     w.Write(Math.Max(1, drive.Units)); w.Write(0L);
                     if (info == 7) w.Write(0L);
                     w.Write(1); w.Write(512); break;
-                case 4: w.Write(7); w.Write(2); break;
-                case 5: w.Write(0x80006); w.Write(120); w.Write(label.Length); w.Write(label); break;
+                case 4: w.Write(7); w.Write(writable ? 0 : 2); break;
+                case 5: w.Write(writable ? 6 : 0x80006); w.Write(120); w.Write(label.Length); w.Write(label); break;
             }
         });
     }
 
-    private static byte[] Entry(uint type, string name, long size) => RdpWire.Build(w =>
+    private byte[] Entry(uint type, string name, long size) => RdpWire.Build(w =>
     {
         var encoded = Encoding.Unicode.GetBytes(name);
         w.Write(0L); // One entry, no next offset.
         if (type != 12)
         {
-            w.Write(new byte[32]); w.Write(size); w.Write((size + 511) & ~511L); w.Write(1);
+            w.Write(new byte[32]); w.Write(size); w.Write((size + 511) & ~511L); w.Write(writable ? 0x80 : 1);
         }
         w.Write(encoded.Length);
         if (type is 2 or 3) w.Write(0);

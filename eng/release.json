@@ -1,6 +1,6 @@
 {
-  "version": "3.11.0",
-  "previousVersion": "3.10.0",
-  "baseCommit": "9804b195846bc208c7ba41958276c946e7e0a5751596f3e02fa4117e23a39855",
-  "notes": "## SuirenSDK.RDP 3.11.0　複数ファイルとストリーミング受信\n\n`OfferClipboardFilesAsync` は明示した通常ファイルを最大128件、合計16 MiBまでまとめて提示します。`RdpClipboardDownload` は受信イベントを `AppendAsync` でアプリ指定のストリームへ書き込み、進捗と SHA-256 を返します。`RequestNextAsync` で次の範囲を要求し、中止時には `CancelClipboardFileRequestAsync` を呼びます。`ResumeAsync` は既知の SHA-256 と部分保存したストリームを受け取り、保存済みの先頭部分も含めて検証します。受信は各 4 GiB未満です。保存先やローカルのパスは SDK が選びません。フォルダー単位の転送は対象外です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.12.0",
+  "previousVersion": "3.11.0",
+  "baseCommit": "96dc4405777debf0c62a5ed62b61d336362f15fbf9c608266b9acd69e729a010",
+  "notes": "## SuirenSDK.RDP 3.12.0　選択したファイルの共有と印刷制限\n\n`RdpReadOnlyDrive.FromStreamsAsync` にアプリで選択したファイルを渡し、ディレクトリを自動探索せずに共有できます。`AllowSnapshotEdits` を指定すると既存ファイルの範囲内だけ、接続単位のメモリコピーへの書き込みを認めます。`RdpDriveEdit` が変更を通知し、元のファイルは書き換えません。印刷はテキスト用の仮想キューで `MaximumPrintJobBytes` を設定できます。Easy Print と OS の物理ドライブ全体の転送は対象外です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
