@@ -581,12 +581,20 @@ sealed SuirenSDK.RDP.RdpDesktopBuffer : System.Object
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo) [info]
   Void CopyRegionTo(SuirenSDK.RDP.RdpRegion, System.Span`1[System.Byte], Int32) [region, destination, stride]
   Void Dispose() []
+sealed SuirenSDK.RDP.RdpDeviceDispatcher : System.Object
+  Boolean Remove(SuirenSDK.RDP.RdpDeviceOperation) [operation]
+  System.Threading.Tasks.ValueTask DispatchAsync(SuirenSDK.RDP.RdpSession, SuirenSDK.RDP.RdpDeviceRequest, System.Threading.CancellationToken) [session, request, token=default]
+  Void .ctor() []
+  Void Register(SuirenSDK.RDP.RdpDeviceOperation, System.Func`3[SuirenSDK.RDP.RdpDeviceRequest,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Nullable`1[System.ReadOnlyMemory`1[System.Byte]]]]) [operation, handler]
 sealed SuirenSDK.RDP.RdpDeviceOperation : System.Enum
   implements System.IComparable
   implements System.IConvertible
   implements System.IFormattable
   implements System.ISpanFormattable
   CameraSample = 5
+  ParallelControl = 8
+  ParallelRead = 6
+  ParallelWrite = 7
   SerialControl = 2
   SerialRead = 0
   SerialWrite = 1
@@ -595,6 +603,7 @@ sealed SuirenSDK.RDP.RdpDeviceOperation : System.Enum
 sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceOptions]
   Boolean AllowSnapshotEdits init
+  Boolean EnableParallelPort init
   Boolean EnableSerialPort init
   Boolean EnableSmartCardRequests init
   Boolean EnableVirtualCamera init
@@ -603,6 +612,7 @@ sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
   Boolean Equals(System.Object) [obj]
   Boolean ReceivePrintJobs init
   Boolean get_AllowSnapshotEdits() []
+  Boolean get_EnableParallelPort() []
   Boolean get_EnableSerialPort() []
   Boolean get_EnableSmartCardRequests() []
   Boolean get_EnableVirtualCamera() []
@@ -618,6 +628,7 @@ sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
   Void .ctor() []
   Void set_AllowSnapshotEdits(Boolean) [value]
   Void set_Drive(SuirenSDK.RDP.RdpReadOnlyDrive) [value]
+  Void set_EnableParallelPort(Boolean) [value]
   Void set_EnableSerialPort(Boolean) [value]
   Void set_EnableSmartCardRequests(Boolean) [value]
   Void set_EnableVirtualCamera(Boolean) [value]

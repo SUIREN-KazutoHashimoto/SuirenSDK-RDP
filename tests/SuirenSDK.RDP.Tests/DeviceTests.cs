@@ -12,14 +12,14 @@ internal static class DeviceTests
         throw new Exception("Missing rejection.");
     }
 
-    private static byte[] Core(int command, params uint[] values) => RdpWire.Build(w =>
+    internal static byte[] Core(int command, params uint[] values) => RdpWire.Build(w =>
     {
         w.U16(0x4472); w.U16(command); foreach (uint value in values) w.Write(value);
     });
-    private static byte[] Caps => [.. Core(0x5350,5),.. Convert.FromHexString("01002C0002000000"),
+    internal static byte[] Caps => [.. Core(0x5350,5),.. Convert.FromHexString("01002C0002000000"),
         .. new byte[20], 6,0,0,0, .. new byte[12],
         .. Convert.FromHexString("0200080001000000030008000100000004000800020000000500080001000000")];
-    private static byte[] Io(uint device, uint file, uint major, byte[] data, uint minor = 0, uint completion = 13) =>
+    internal static byte[] Io(uint device, uint file, uint major, byte[] data, uint minor = 0, uint completion = 13) =>
         [.. Core(0x4952,device,file,completion,major,minor), .. data];
     private static uint Field(byte[] data, int pos = 12) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(pos));
     internal static byte[] Create(string name, uint access = 0x120089) => RdpWire.Build(w =>

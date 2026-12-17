@@ -10,6 +10,7 @@ internal sealed class DeviceDynamic(RdpDeviceOptions settings)
     private uint? enumeration, camera, web;
     private bool selected, activated, streaming;
     private RdpDeviceRequest? assertion, sample;
+    internal bool Owns(RdpDeviceRequest request) => ReferenceEquals(request,assertion) || ReferenceEquals(request,sample);
     private byte[]? fragment;
     private int offset;
     private static readonly byte[] Format = RdpWire.Build(w =>

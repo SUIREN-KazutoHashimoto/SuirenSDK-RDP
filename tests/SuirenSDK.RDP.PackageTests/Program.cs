@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpDeviceDispatcher();
+}
+
+{
     if(new RdpDeviceOptions().AllowSnapshotEdits) throw new Exception();
 }
 

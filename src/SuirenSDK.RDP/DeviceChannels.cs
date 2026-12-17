@@ -9,18 +9,19 @@ public sealed record RdpDeviceOptions
     public bool AllowSnapshotEdits { get; init; }
     public int MaximumPrintJobBytes { get; init; } = 4 * 1024 * 1024;
     public bool ReceivePrintJobs { get; init; }
+    public bool EnableParallelPort { get; init; }
     public bool EnableSerialPort { get; init; }
     public bool EnableSmartCardRequests { get; init; }
     public bool EnableWebAuthnRequests { get; init; }
     public bool EnableVirtualCamera { get; init; }
-    internal bool Static => Drive is not null || ReceivePrintJobs || EnableSerialPort || EnableSmartCardRequests;
+    internal bool Static => Drive is not null || ReceivePrintJobs || EnableParallelPort || EnableSerialPort || EnableSmartCardRequests;
     internal bool Dynamic => EnableWebAuthnRequests || EnableVirtualCamera;
-    internal uint Policy => (Drive is null ? 0u : 1u) | (ReceivePrintJobs ? 2u : 0u) | (EnableSerialPort ? 4u : 0u) |
+    internal uint Policy => (Drive is null ? 0u : 1u) | (ReceivePrintJobs ? 2u : 0u) | (EnableSerialPort || EnableParallelPort ? 4u : 0u) |
         (EnableSmartCardRequests || Dynamic ? 16u : 0u);
     public override string ToString() => nameof(RdpDeviceOptions);
 }
 
-public enum RdpDeviceOperation { SerialRead, SerialWrite, SerialControl, SmartCardControl, WebAuthn, CameraSample }
+public enum RdpDeviceOperation { SerialRead, SerialWrite, SerialControl, SmartCardControl, WebAuthn, CameraSample, ParallelRead, ParallelWrite, ParallelControl }
 public sealed record RdpDeviceRequest : RdpEvent
 {
     internal RdpDeviceRequest(RdpDeviceOperation operation, uint code, ReadOnlyMemory<byte> body, int maximum)
@@ -62,8 +63,8 @@ public sealed partial class RdpSession
 internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName)
 {
     internal const uint Denied = 0xc0000022, Unsupported = 0xc00000bb, Invalid = 0xc000000d, InvalidHandle = 0xc0000008;
-    private const uint Drive = 1, Printer = 2, Port = 3, Card = 4;
-    private static readonly string[] Names = ["", "SHARE", "PRN1", "COM1", "SCARD"];
+    private const uint Drive = 1, Printer = 2, Port = 3, Card = 4, ParallelPort = 5;
+    private static readonly string[] Names = ["", "SHARE", "PRN1", "COM1", "SCARD", "LPT1"];
     private readonly Dictionary<uint, bool> announced = [];
     private readonly HashSet<uint> acknowledged = [];
     private readonly HashSet<int> caps = [];
@@ -71,7 +72,9 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
         new(ReferenceEqualityComparer.Instance);
     private readonly DriveHandles? drive = settings.Drive is { } volume ? new(volume,settings.AllowSnapshotEdits) : null;
     private MemoryStream? spool;
-    private bool failedPrint, portOpen;
+    private bool failedPrint;
+    private readonly HashSet<uint> openPorts = [];
+    internal bool Owns(RdpDeviceRequest request) => active.ContainsKey(request);
     private int minor;
     private uint clientId;
     private bool capabilities, confirmed, waitLogon, loggedOn, sent;
@@ -147,7 +150,7 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
         if (!caps.Contains(1)) throw Bad();
         if (settings.Drive is null) caps.Remove(4);
         if (!settings.ReceivePrintJobs) caps.Remove(2);
-        if (!settings.EnableSerialPort) caps.Remove(3);
+        if (!settings.EnableSerialPort && !settings.EnableParallelPort) caps.Remove(3);
         if (!settings.EnableSmartCardRequests) caps.Remove(5);
         caps.RemoveWhere(n => n is < 1 or > 5);
         return Core(0x4350, w =>
@@ -163,14 +166,15 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
     {
         if (caps.Contains(4)) announced.Add(Drive, false);
         if (caps.Contains(2)) announced.Add(Printer, false);
-        if (caps.Contains(3)) announced.Add(Port, false);
+        if (caps.Contains(3) && settings.EnableSerialPort) announced.Add(Port, false);
+        if (caps.Contains(3) && settings.EnableParallelPort) announced.Add(ParallelPort, false);
         if (caps.Contains(5)) announced.Add(Card, false);
         return Core(0x4441, w =>
         {
             w.Write(announced.Count);
             foreach (uint id in announced.Keys)
             {
-                w.Write(id switch { Drive => 8, Printer => 4, Port => 1, _ => 32 });
+                w.Write(id switch { Drive => 8, Printer => 4, Port => 1, ParallelPort => 2, _ => 32 });
                 w.Write(id); w.Write(Encoding.ASCII.GetBytes(Names[id].PadRight(8, '\0')));
                 if (id != Printer) { w.Write(0); continue; }
                 byte[] driver = Wide("Generic / Text Only"), queue = Wide("Suiren Text");
@@ -213,7 +217,7 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
             return null;
         }
         if (id == Drive) return drive!.Process(p, file, completion, major, sub,events);
-        if (major == 0 && id is Printer or Port)
+        if (major == 0 && id is Printer or Port or ParallelPort)
         {
             p.Take(28); p.Take(checked((int)p.U32())); p.End();
             if (id == Printer)
@@ -223,14 +227,13 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
             }
             else
             {
-                if (portOpen) return Finish(Denied);
-                portOpen = true;
+                if (!openPorts.Add(id)) return Finish(Denied);
             }
             return Finish(0, 1);
         }
-        if (id == Printer && (spool is null || file != 1) || id == Port && (!portOpen || file != 1))
+        if (id == Printer && (spool is null || file != 1) || (id is Port or ParallelPort) && (!openPorts.Contains(id) || file != 1))
             return Finish(InvalidHandle);
-        if (major == 2 && id is Printer or Port)
+        if (major == 2 && id is Printer or Port or ParallelPort)
         {
             p.Take(32); p.End();
             if (id == Printer)
@@ -241,16 +244,16 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
             }
             else
             {
-                if (active.Values.Any(x => x.Device == Port)) return Finish(Denied);
-                portOpen = false;
+                if (active.Values.Any(x => x.Device == id)) return Finish(Denied);
+                openPorts.Remove(id);
             }
             return Finish(0);
         }
-        if (major == 4 && id is Printer or Port)
+        if (major == 4 && id is Printer or Port or ParallelPort)
         {
             uint size = p.U32(); p.Take(28);
             var bytes = p.Take(checked((int)size)); p.End();
-            if (id == Port) return Defer(RdpDeviceOperation.SerialWrite, 0, bytes, 0);
+            if (id is Port or ParallelPort) return Defer(id == Port ? RdpDeviceOperation.SerialWrite : RdpDeviceOperation.ParallelWrite, 0, bytes, 0);
             if (failedPrint || spool!.Length + size > settings.MaximumPrintJobBytes)
             {
                 failedPrint = true;
@@ -259,16 +262,16 @@ internal sealed class DeviceChannel(RdpDeviceOptions settings, string clientName
             spool.Write(bytes.Span);
             return Finish(0, size);
         }
-        if (major == 3 && id == Port)
+        if (major == 3 && id is Port or ParallelPort)
         {
             uint size = p.U32(); p.Take(28);
-            return Defer(RdpDeviceOperation.SerialRead, 0, default, size);
+            return Defer(id == Port ? RdpDeviceOperation.SerialRead : RdpDeviceOperation.ParallelRead, 0, default, size);
         }
-        if (major == 14 && id is Port or Card)
+        if (major == 14 && id is Port or ParallelPort or Card)
         {
             uint max = p.U32(), size = p.U32(), code = p.U32();
             p.Take(20);
-            return Defer(id == Port ? RdpDeviceOperation.SerialControl : RdpDeviceOperation.SmartCardControl,
+            return Defer(id == Port ? RdpDeviceOperation.SerialControl : id == ParallelPort ? RdpDeviceOperation.ParallelControl : RdpDeviceOperation.SmartCardControl,
                 code, p.Take(checked((int)size)), max);
         }
         return Finish(Unsupported);
