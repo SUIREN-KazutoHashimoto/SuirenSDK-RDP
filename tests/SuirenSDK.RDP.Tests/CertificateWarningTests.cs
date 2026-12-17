@@ -9,6 +9,11 @@ internal static class CertificateWarningTests
         var outputStage = new StageOutput(TextWriter.Null, null);
         var normal = CertificatePrompt.Configure(new() { RequireKerberosForDelegation = true }, outputStage, false);
         var strict = CertificatePrompt.Configure(normal, outputStage, true);
+        var udp = CertificatePrompt.Configure(new() {EnableReliableUdp=true, EnableDisplayControl=true},outputStage,false);
+        udp.Validate();
+        Check(udp.EnableReliableUdp && udp.OnSelfSignedCertificate != null && udp.OnRevocationUnavailable != null &&
+            CertificatePrompt.Configure(udp,outputStage,true).OnSelfSignedCertificate == null,
+            "Interactive CLI keeps the certificate decision for reliable UDP unless strict");
         Check(normal.OnSelfSignedCertificate is not null && normal.OnRevocationUnavailable is not null &&
             strict.OnSelfSignedCertificate is null && strict.OnRevocationUnavailable is null && strict.RequireKerberosForDelegation,
             "Strict CLI drops both interactive exceptions and preserves the Kerberos requirement");

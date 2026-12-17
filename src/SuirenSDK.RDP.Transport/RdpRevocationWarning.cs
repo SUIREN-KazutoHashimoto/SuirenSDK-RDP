@@ -30,6 +30,7 @@ internal sealed class CertificateValidation(string host, int port,
             throw new ArgumentException("Expected a SHA-256 certificate fingerprint.");
     }
 
+    internal TlsPromptStatus PromptStatus { get; private set; } = TlsPromptStatus.Strict;
     internal bool Mismatch { get; private set; }
     internal bool Declined { get; private set; }
     internal SslPolicyErrors PolicyErrors { get; private set; }
@@ -38,6 +39,8 @@ internal sealed class CertificateValidation(string host, int port,
     internal bool Validate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {
         // Retain only local flags. Never keep the peer's certificate or OS status text.
+        PromptStatus = expectedSha256 != null || (selfSigned == null && decide == null)
+            ? TlsPromptStatus.Strict : TlsPromptStatus.Ineligible;
         PolicyErrors = errors;
         ChainErrors = chain is null ? X509ChainStatusFlags.NoError : Flags(chain.ChainStatus);
         if (token.IsCancellationRequested || certificate is null) return false;
@@ -56,7 +59,12 @@ internal sealed class CertificateValidation(string host, int port,
         if (!leaf.Certificate.RawDataMemory.Span.SequenceEqual(certificate.GetRawCertData())) return false;
         if (chain.ChainElements.Count == 1)
         {
-            if (selfSigned is null || !CanPromptSelfSigned(errors, ChainErrors, Flags(leaf.ChainElementStatus)) ||
+            if (selfSigned is null)
+            {
+                if (decide != null) PromptStatus = TlsPromptStatus.SelfSignedNotConfigured;
+                return false;
+            }
+            if (!CanPromptSelfSigned(errors, ChainErrors, Flags(leaf.ChainElementStatus)) ||
                 !SelfSignedCertificate.Verify(leaf.Certificate)) return false;
 
             var server = new RdpSelfSignedWarning(host, port,
@@ -67,7 +75,11 @@ internal sealed class CertificateValidation(string host, int port,
             return Confirm(server, selfSigned);
         }
 
-        if (decide is null) return false;
+        if (decide is null)
+        {
+            if (selfSigned != null) PromptStatus = TlsPromptStatus.RevocationNotConfigured;
+            return false;
+        }
         var issuerErrors = X509ChainStatusFlags.NoError;
         for (int i = 1; i < chain.ChainElements.Count; i++)
             issuerErrors |= Flags(chain.ChainElements[i].ChainElementStatus);
@@ -90,10 +102,12 @@ internal sealed class CertificateValidation(string host, int port,
         try
         {
             Declined = callback(warning, token) != RdpCertificateDecision.ContinueOnce;
+            if (!Declined) PromptStatus = TlsPromptStatus.Approved;
             return !Declined && !token.IsCancellationRequested;
         }
         catch (Exception)
         {
+            PromptStatus = TlsPromptStatus.HandlerFailed;
             // Never let a failed UI authorize TLS or propagate arbitrary UI text.
             return false;
         }

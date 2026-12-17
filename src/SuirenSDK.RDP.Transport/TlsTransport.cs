@@ -67,7 +67,7 @@ internal static class TlsTransport
             cancellationToken.ThrowIfCancellationRequested();
             if (deadline.IsCancellationRequested) throw new TimeoutException("RDP TLS verification timed out.");
             if (prompt.Declined) throw new OperationCanceledException("Server certificate declined.");
-            throw new RdpTlsException(prompt.PolicyErrors, prompt.ChainErrors, prompt.Mismatch);
+            throw new RdpTlsException(prompt.PolicyErrors, prompt.ChainErrors, prompt.Mismatch, prompt.PromptStatus);
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         {

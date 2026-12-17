@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = RdpDisplays.Select(new RdpLocalMonitor("test",new(0,0,800,600,true)));
+}
+
+{
     _ = new RdpClientOptions { GraphicsMode = RdpGraphicsMode.Avc444V2, BitsPerPixel=32 };
 }
 

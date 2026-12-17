@@ -112,6 +112,7 @@ internal static class TlsTests
             if (calls != 2) throw new Exception("Certificate decision reused or missing.");
             Console.WriteLine($"PASS One-time TLS approval, then cancel on a new handshake (mismatch={target != "localhost"})");
         }
+        Console.WriteLine("PASS Automatic display, JIS and reliable UDP retain the initial TLS prompt with name mismatch");
         await RunCase(Scenario.RejectCertificate, certificate, selfSigned: (_, _) => throw new Exception("UI failure"));
         Console.WriteLine("PASS Failed self-signed prompt rejects before CredSSP");
     }
@@ -137,7 +138,7 @@ internal static class TlsTests
         }
         catch (RdpException error) when (error.Error == RdpError.TlsValidation &&
             error.Message.Contains("RemoteCertificateNameMismatch") && error.Message.Contains("UntrustedRoot") &&
-            !error.Message.Contains("localhost") && !error.Message.Contains("127.0.0.1"))
+            error.Message.Contains("CertificatePrompt=Strict") && !error.Message.Contains("localhost") && !error.Message.Contains("127.0.0.1"))
         {
             try { await server; }
             catch (PeerTlsException) { }
@@ -314,9 +315,15 @@ internal static class TlsTests
 
             try
             {
-                await using var tls = await TlsTransport.EstablishAsync(stream, target,
-                    scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5), token,
-                    prompt, port: 3391, onSelfSignedCertificate: selfSigned);
+                var options = new RdpClientOptions
+                {
+                    EnableReliableUdp = selfSigned != null && target == "127.0.0.1",
+                    EnableDisplayControl = true, KeyboardLayout = 0x0411,
+                    OnRevocationUnavailable = prompt, OnSelfSignedCertificate = selfSigned,
+                    ConnectTimeout = scenario == Scenario.Silent ? TimeSpan.FromMilliseconds(300) : TimeSpan.FromSeconds(5)
+                };
+                if (options.EnableReliableUdp) options.Validate();
+                await using var tls = await CredSspClient.EstablishForSessionAsync(stream,target,options,3391,token);
                 if (scenario == Scenario.ApproveCertificate && tls.IsEncrypted && tls.IsSigned &&
                     tls.RemoteCertificate?.Equals(certificate) == true)
                 {

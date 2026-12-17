@@ -11,6 +11,14 @@ namespace SuirenSDK.RDP;
 
 internal static class CredSspClient
 {
+    // The initial TCP TLS policy is independent of a later optional multitransport request.
+    internal static ValueTask<SslStream> EstablishForSessionAsync(Stream transport, string host,
+        RdpClientOptions options, int port, CancellationToken token, IProgress<RdpStage>? progress = null,
+        Action<byte>? negotiatedFlags = null) =>
+        TlsTransport.EstablishAsync(transport, host, options.ConnectTimeout, token, options.OnRevocationUnavailable,
+            port, progress, options.OnSelfSignedCertificate, negotiatedFlags, options.CollectionName,
+            options.ServerCertificateSha256);
+
     // The returned stream is ready for the RDP session handshake, not a confirmed Windows logon.
     // Credentials are supplied explicitly by the caller, never read from a cache or logged.
     internal static async ValueTask<(SslStream Stream, RdpConnectionSecurity Security)> OpenAsync(Stream transport, string host,
@@ -31,8 +39,8 @@ internal static class CredSspClient
         SslStream? tls = null;
         try
         {
-            tls = await TlsTransport.EstablishAsync(transport, host, timeout, deadline.Token,
-                options.OnRevocationUnavailable, port, progress, options.OnSelfSignedCertificate, negotiatedFlags, options.CollectionName, options.ServerCertificateSha256).ConfigureAwait(false);
+            tls = await EstablishForSessionAsync(transport, host, options, port, deadline.Token,
+                progress, negotiatedFlags).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             if (tls.RemoteCertificate is not X509Certificate certificate || !tls.IsEncrypted || !tls.IsSigned)
                 throw new AuthenticationException("CredSSP requires validated, encrypted TLS.");

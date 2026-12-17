@@ -582,6 +582,11 @@ sealed SuirenSDK.RDP.RdpDisplayControlReady : SuirenSDK.RDP.RdpEvent
   Void set_MaximumPixels(UInt64) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpDisplayControlReady, SuirenSDK.RDP.RdpDisplayControlReady) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpDisplayControlReady, SuirenSDK.RDP.RdpDisplayControlReady) [left, right]
+abstract sealed SuirenSDK.RDP.RdpDisplays : System.Object
+  static System.Collections.Generic.IAsyncEnumerable`1[System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpLocalMonitor]] WatchAsync(System.TimeSpan, System.Threading.CancellationToken) [interval, token=default]
+  static System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpLocalMonitor] Enumerate() []
+  static System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor] Select(SuirenSDK.RDP.RdpLocalMonitor[]) [monitors]
+  static Void CopyMonitor(SuirenSDK.RDP.RdpDesktopBuffer, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds], Int32, System.Span`1[System.Byte], Int32) [desktop, layout, index, destination, stride]
 sealed SuirenSDK.RDP.RdpError : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -777,6 +782,23 @@ sealed SuirenSDK.RDP.RdpLicenseOptions : System.Object
   Void set_Store(SuirenSDK.RDP.IRdpLicenseStore) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpLicenseOptions, SuirenSDK.RDP.RdpLicenseOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpLicenseOptions, SuirenSDK.RDP.RdpLicenseOptions) [left, right]
+sealed SuirenSDK.RDP.RdpLocalMonitor : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLocalMonitor]
+  Boolean Equals(SuirenSDK.RDP.RdpLocalMonitor) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpLocalMonitor <Clone>$() []
+  SuirenSDK.RDP.RdpMonitor Layout init
+  SuirenSDK.RDP.RdpMonitor get_Layout() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String, SuirenSDK.RDP.RdpMonitor) [Name, Layout]
+  Void Deconstruct(System.String ByRef, SuirenSDK.RDP.RdpMonitor ByRef) [Name, Layout]
+  Void set_Layout(SuirenSDK.RDP.RdpMonitor) [value]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLocalMonitor, SuirenSDK.RDP.RdpLocalMonitor) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLocalMonitor, SuirenSDK.RDP.RdpLocalMonitor) [left, right]
 sealed SuirenSDK.RDP.RdpLogonNotification : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpLogonNotification]
@@ -1562,6 +1584,7 @@ sealed SuirenSDK.RDP.RdpViewport : System.Object
   SuirenSDK.RDP.RdpRegion Bounds
   SuirenSDK.RDP.RdpRegion get_Bounds() []
   Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32) [desktop, clientWidth, clientHeight]
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32, Boolean) [desktop, clientWidth, clientHeight, maintainAspectRatio]
 abstract sealed SuirenSDK.RDP.SecurityNegotiation : System.Object
   static Byte[] CreateRequest() []
   static SuirenSDK.RDP.SecuritySelection ParseConfirm(System.ReadOnlySpan`1[System.Byte]) [data]

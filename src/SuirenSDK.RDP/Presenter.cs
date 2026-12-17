@@ -7,12 +7,16 @@ public sealed class RdpViewport
     private readonly int width, height;
 
     public RdpViewport(RdpSessionInfo desktop, int clientWidth, int clientHeight)
+        : this(desktop,clientWidth,clientHeight,true) { }
+
+    public RdpViewport(RdpSessionInfo desktop, int clientWidth, int clientHeight, bool maintainAspectRatio)
     {
         ArgumentNullException.ThrowIfNull(desktop);
         width = desktop.Width;
         height = desktop.Height;
         if (clientWidth <= 0 || clientHeight <= 0 || !MonitorLayout.Fits(width, height))
             throw new ArgumentOutOfRangeException(nameof(clientWidth));
+        if (!maintainAspectRatio) { Bounds = new(0,0,clientWidth,clientHeight); return; }
         long w = Math.Min(clientWidth, (long)clientHeight * width / height);
         long h = Math.Min(clientHeight, (long)clientWidth * height / width);
         int cx = (int)Math.Max(1, w), cy = (int)Math.Max(1, h);
