@@ -13,7 +13,7 @@ internal static class ClipboardTransferTests
     private static readonly byte[] Start = Message(1, 0, []);
     private static readonly byte[] Accepted = Message(3, 1, []);
 
-    private static TextClipboard Ready(RdpClientOptions options)
+    internal static TextClipboard Ready(RdpClientOptions options)
     {
         var clipboard = new TextClipboard(options);
         var events = new Queue<RdpEvent>();

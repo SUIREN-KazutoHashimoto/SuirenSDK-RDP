@@ -178,6 +178,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 get_TcpRetryCount() []
   Int32 get_Width() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
+  SuirenSDK.RDP.RdpClipboardPolicy ClipboardPolicy init
+  SuirenSDK.RDP.RdpClipboardPolicy get_ClipboardPolicy() []
   SuirenSDK.RDP.RdpDeviceOptions Devices init
   SuirenSDK.RDP.RdpDeviceOptions get_Devices() []
   SuirenSDK.RDP.RdpGatewayOptions Gateway init
@@ -214,6 +216,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_BlockWindowsKeys(Boolean) [value]
   Void set_BrokerSessionId(System.Nullable`1[System.UInt32]) [value]
   Void set_ClientName(System.String) [value]
+  Void set_ClipboardPolicy(SuirenSDK.RDP.RdpClipboardPolicy) [value]
   Void set_CollectionName(System.String) [value]
   Void set_ConnectTimeout(System.TimeSpan) [value]
   Void set_Devices(SuirenSDK.RDP.RdpDeviceOptions) [value]
@@ -358,6 +361,18 @@ sealed SuirenSDK.RDP.RdpClipboardFormatsChanged : SuirenSDK.RDP.RdpEvent
   Void set_HasUnicodeText(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFormatsChanged, SuirenSDK.RDP.RdpClipboardFormatsChanged) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFormatsChanged, SuirenSDK.RDP.RdpClipboardFormatsChanged) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardKinds : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  All = 31
+  Files = 16
+  Html = 4
+  Image = 2
+  None = 0
+  RichText = 8
+  Text = 1
 sealed SuirenSDK.RDP.RdpClipboardOfferResult : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardOfferResult]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -374,6 +389,28 @@ sealed SuirenSDK.RDP.RdpClipboardOfferResult : SuirenSDK.RDP.RdpEvent
   Void set_Accepted(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardOfferResult, SuirenSDK.RDP.RdpClipboardOfferResult) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardOfferResult, SuirenSDK.RDP.RdpClipboardOfferResult) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardPolicy : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardPolicy]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardPolicy) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 MaximumFileBytes init
+  Int64 get_MaximumFileBytes() []
+  SuirenSDK.RDP.RdpClipboardKinds Receive init
+  SuirenSDK.RDP.RdpClipboardKinds Send init
+  SuirenSDK.RDP.RdpClipboardKinds get_Receive() []
+  SuirenSDK.RDP.RdpClipboardKinds get_Send() []
+  SuirenSDK.RDP.RdpClipboardPolicy <Clone>$() []
+  System.String FileExtensions init
+  System.String ToString() []
+  System.String get_FileExtensions() []
+  Void .ctor() []
+  Void set_FileExtensions(System.String) [value]
+  Void set_MaximumFileBytes(Int64) [value]
+  Void set_Receive(SuirenSDK.RDP.RdpClipboardKinds) [value]
+  Void set_Send(SuirenSDK.RDP.RdpClipboardKinds) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardPolicy, SuirenSDK.RDP.RdpClipboardPolicy) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardPolicy, SuirenSDK.RDP.RdpClipboardPolicy) [left, right]
 sealed SuirenSDK.RDP.RdpClipboardReady : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardReady]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]

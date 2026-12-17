@@ -62,8 +62,9 @@ internal sealed partial class TextClipboard
     internal byte[] OfferFile(string name, ReadOnlyMemory<byte> data)
     {
         EnsureOffer();
-        if (!streamFiles) throw new RdpException(RdpError.Unsupported);
+        if (!streamFiles || !CanSend(RdpClipboardKinds.Files)) throw new RdpException(RdpError.Unsupported);
         if (!SafeName(name)) throw new ArgumentException("Expected a single display name.", nameof(name));
+        if (!options.ClipboardPolicy.Allows(name,data.Length)) throw new ArgumentException("Clipboard policy denied the file.");
         if (data.Length > MaxOffer) throw new ArgumentOutOfRangeException(nameof(data));
         var bytes = Utf16.GetBytes(name);
         var descriptor = RdpWire.Build(w =>

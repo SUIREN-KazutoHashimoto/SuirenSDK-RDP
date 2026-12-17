@@ -1,6 +1,6 @@
 {
-  "version": "3.9.0",
-  "previousVersion": "3.8.0",
-  "baseCommit": "44a4dcf9f50b40b78712e6f06157f6a90e2d5550d307a6759d01fa4221f939d2",
-  "notes": "## SuirenSDK.RDP 3.9.0　マルチタッチ、筆圧、IME と 1080p AVC の余白処理\n\n`EnableTouchInput` を明示して `RdpTouchReady` を受信後に `SendTouchFrameAsync` を使えます。各フレームには継続中の全指を含めます。最大 10 点、RDPEI 2.0 では `SendPenAsync` で 1 本のペンの筆圧・傾き・回転・ボタン・消しゴムを転送できます。`RdpImeComposition` で未確定入力をローカルに保ち、確定結果だけを Unicode で送信できます。試験機能で、実際のタッチデバイスとの相互運用は未確認です。\n\n1920×1080 の映像を 1920×1088 で符号化した場合など、H.264 の最終マクロブロック内の右端・下端の余白を扱います。セッション確立後の `InvalidMessage` に、`Receive=FastPath` や `Receive=Graphics` といった受信箇所と、判別できた場合はコマンドやコーデックの番号が付きます。画面内容は含みません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.10.0",
+  "previousVersion": "3.9.0",
+  "baseCommit": "89d8f8580294a5da96060058da07b70e8213b673235fa7da3efcc0b1c9dc76f5",
+  "notes": "## SuirenSDK.RDP 3.10.0　クリップボードの方向と形式の制限\n\n`ClipboardPolicy` の `Send` と `Receive` を別々に設定できます。テキスト・画像・HTML・RTF・ファイルの各形式は、従来の有効化設定と方向別の許可が両方ある場合だけ使えます。`MaximumFileBytes` と `FileExtensions` で送受信を制限できます。ローカルのクリップボードを自動で読み書きしません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

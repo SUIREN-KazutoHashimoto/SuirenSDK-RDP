@@ -33,6 +33,7 @@ public sealed record RdpClientOptions
     public bool EnableClipboardImages { get; init; }
     public bool EnableClipboardRichText { get; init; }
     public bool EnableClipboardFiles { get; init; }
+    public RdpClipboardPolicy ClipboardPolicy { get; init; } = new();
     internal bool ComplexClipboard => EnableClipboardImages || EnableClipboardRichText || EnableClipboardFiles;
     /// <summary>Expose received PCM via events. No device access. Confirm each played or discarded block.</summary>
     public bool EnableAudioOutput { get; init; }
@@ -123,6 +124,8 @@ public sealed record RdpClientOptions
         if ((KerberosOnly || ServerCertificateSha256 is not null) &&
             (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
             throw new ArgumentException("Kerberos-only and certificate pinning require strict TLS.");
+        ArgumentNullException.ThrowIfNull(ClipboardPolicy);
+        ClipboardPolicy.Validate();
         Licensing?.Validate();
         if (Licensing is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
             throw new ArgumentException("Licensing requires strict TLS.");

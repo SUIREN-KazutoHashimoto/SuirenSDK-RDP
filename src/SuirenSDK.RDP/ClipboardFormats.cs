@@ -76,12 +76,12 @@ internal sealed partial class TextClipboard
                 var data = p.Take(32).Span;
                 name = (flags == 4 ? Encoding.ASCII : Encoding.Unicode).GetString(data).TrimEnd('\0');
             }
-            if (id == 13 && options.EnableClipboardText) hasRemote = true;
-            if (id == 8 && options.EnableClipboardImages) dib = true;
+            if (id == 13 && options.EnableClipboardText && CanReceive(RdpClipboardKinds.Text)) hasRemote = true;
+            if (id == 8 && options.EnableClipboardImages && CanReceive(RdpClipboardKinds.Image)) dib = true;
             if (id < 0xc000 || id > 0xffff || !longNames) continue;
-            if (name == "HTML Format" && options.EnableClipboardRichText) html = id;
-            if (name == "Rich Text Format" && options.EnableClipboardRichText) rich = id;
-            if (name == "FileGroupDescriptorW" && streamFiles) list = id;
+            if (name == "HTML Format" && CanReceive(RdpClipboardKinds.Html) && options.EnableClipboardRichText) html = id;
+            if (name == "Rich Text Format" && CanReceive(RdpClipboardKinds.RichText) && options.EnableClipboardRichText) rich = id;
+            if (name == "FileGroupDescriptorW" && streamFiles && CanReceive(RdpClipboardKinds.Files)) list = id;
         }
         if ((html != 0 && (html == rich || html == list)) || (rich != 0 && rich == list))
             throw new InvalidDataException("Ambiguous clipboard format.");
@@ -94,9 +94,9 @@ internal sealed partial class TextClipboard
         EnsureOffer();
         var (id, name) = format switch
         {
-            RdpClipboardFormat.Dib when options.EnableClipboardImages => (8u, ""),
-            RdpClipboardFormat.Html when options.EnableClipboardRichText && longNames => (HtmlId, "HTML Format"),
-            RdpClipboardFormat.RichText when options.EnableClipboardRichText && longNames => (RichId, "Rich Text Format"),
+            RdpClipboardFormat.Dib when CanSend(RdpClipboardKinds.Image) && options.EnableClipboardImages => (8u, ""),
+            RdpClipboardFormat.Html when CanSend(RdpClipboardKinds.Html) && options.EnableClipboardRichText && longNames => (HtmlId, "HTML Format"),
+            RdpClipboardFormat.RichText when CanSend(RdpClipboardKinds.RichText) && options.EnableClipboardRichText && longNames => (RichId, "Rich Text Format"),
             _ => throw new RdpException(RdpError.Unsupported)
         };
         if (!ValidSize(format, data.Length)) throw new ArgumentOutOfRangeException(nameof(data));
@@ -137,6 +137,12 @@ internal sealed partial class TextClipboard
         {
             requestingList = false;
             descriptors = ok ? ParseFiles(p) : [];
+            if (descriptors.Any(f => !options.ClipboardPolicy.Allows(f.Name,f.Size)))
+            {
+                // Never filter individual indices: the server indexes the original list.
+                descriptors = [];
+                ok = false;
+            }
             events.Enqueue(new RdpClipboardFileList(ok, Array.AsReadOnly(descriptors)));
             return;
         }

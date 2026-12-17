@@ -53,7 +53,7 @@ internal sealed partial class TextClipboard
     internal byte[] Offer(string? value)
     {
         EnsureOffer();
-        if (value is not null && !options.EnableClipboardText) throw new RdpException(RdpError.Unsupported);
+        if (value is not null && (!options.EnableClipboardText || !CanSend(RdpClipboardKinds.Text))) throw new RdpException(RdpError.Unsupported);
         if (value is not null)
         {
             if (value.Length > Limit || value.Contains('\0')) throw new ArgumentException("Invalid clipboard length or NUL.");
@@ -69,7 +69,7 @@ internal sealed partial class TextClipboard
 
     internal byte[] Request()
     {
-        if (!options.EnableClipboardText || !ready || !hasRemote || awaitingData || awaitingAcceptance || pendingChunk is not null)
+        if (!CanReceive(RdpClipboardKinds.Text) || !options.EnableClipboardText || !ready || !hasRemote || awaitingData || awaitingAcceptance || pendingChunk is not null)
             throw new InvalidOperationException("No available Unicode clipboard offer.");
         awaitingData = true;
         invalidated = false;

@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpClipboardPolicy { Send=RdpClipboardKinds.None, Receive=RdpClipboardKinds.Text };
+}
+
+{
     _ = new RdpContact(0,0,0,RdpContactPhase.Down,512);
 }
 
