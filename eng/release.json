@@ -1,6 +1,6 @@
 {
-  "version": "3.0.0",
-  "previousVersion": "3.0.0-rc.1",
-  "baseCommit": "13c1fbd0c325dec3bb43b315093c46948f373dee012e9f2b4d6ecdaa97072fa0",
-  "notes": "## SuirenSDK.RDP 3.0.0\n\nWindows 向けの .NET 10 RDP クライアント SDK です。UI は含みません。NuGet のパッケージ名と DLL は従来と同じ SuirenSDK.RDP です。Windows ZIP は確認用 CLI とテストビューアーです。\n\n* 2.0 以降に追加した通信と画像復号を機能別に分け、セッション統計、切断時の処理、TLS 証明書の追加照合と Kerberos 限定モードを整備しました。\n* 1.8.0 と 2.8.0 のサンプルで既存アプリのバイナリ互換性を検査します。移行方法と配布物の確認手順は docs/validation-3.0.md にあります。\n* RDP 8 描画、H.264、UDP 転送、RD Gateway、RDS、RemoteApp、機器転送、Remote Credential Guard 連携は明示的に選択する試験機能です。Remote Credential Guard は別途プロバイダーが必要です。\n\n実機の基本操作を確認した版は 2.0.0-rc.1 です。今回の自動テストには2 分間の合成連続試験、ループバック、Windows 上の表示と配布物の検証を含めています。3.0.0 での実機接続と試験機能の相互運用は未確認です。72 時間の連続試験は実施していません。"
+  "version": "3.1.0",
+  "previousVersion": "3.0.0",
+  "baseCommit": "5c6ce700009cee6ea6ddecde7675b5ece73a41cbcf5c0776766bdc25dc33e54c",
+  "notes": "## SuirenSDK.RDP 3.1.0　接続プロファイル\n\n`RdpProfile.Load` は Windows の .rdp と JSON の接続先、ポート、解像度、色深度を読み込みます。テンプレートは第 2 引数で指定できます。クライアント名とキーボード配列は JSON で保存できます。`ToOptions()` で設定を検証し、接続前に `Host` と `Port` を利用者が確認してください。対象外の .rdp 項目は破棄し、ゲートウェイ必須や署名付きのファイルは直接接続に変換しません。資格情報、転送設定、証明書例外を取り込みません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

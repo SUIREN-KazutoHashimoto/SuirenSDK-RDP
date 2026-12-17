@@ -1,10 +1,14 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 3.0.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v3.0.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 3.1.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v3.1.0) では、SDK と Windows x64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 3.0.0 の検証範囲
+## 3.1.0 の検証範囲
 
-3.0 の正式版です。[移行と確認手順](docs/validation-3.0.md) に、2.8.0 からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
+### 3.1.0　接続プロファイル
+
+`RdpProfile.Load` は Windows の .rdp と JSON の接続先、ポート、解像度、色深度を読み込みます。テンプレートは第 2 引数で指定できます。クライアント名とキーボード配列は JSON で保存できます。`ToOptions()` で設定を検証し、接続前に `Host` と `Port` を利用者が確認してください。対象外の .rdp 項目は破棄し、ゲートウェイ必須や署名付きのファイルは直接接続に変換しません。資格情報、転送設定、証明書例外を取り込みません。
+
+[移行と確認手順](docs/validation-3.0.md) に、2.8.0 からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
 
 初版の直接接続に加えて、表示・入力・セッション管理・画面サイズ変更・テキストのクリップボード・認証方式の確認・GUI 向け API を段階的に追加しました。既定は単一画面 16 bpp、Windows Negotiate、オンライン失効確認あり、仮想チャネル無効です。セッションは `await using` で閉じてください。ログオンの判断には画面描画や送信完了だけを使用しません。
 
@@ -13,7 +17,7 @@ C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クラ
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 3.0.0 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 3.1.0 で実機未検証の項目 | 証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
@@ -191,7 +195,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 3.0.0 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 3.1.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -213,7 +217,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[3.0.0]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[3.1.0]" />
 </ItemGroup>
 ```
 

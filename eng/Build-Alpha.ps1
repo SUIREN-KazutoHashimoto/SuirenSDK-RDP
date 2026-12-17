@@ -94,6 +94,7 @@ try {
     # Build the original consumers with their original SDK before substituting the candidate binary.
     $baselines = [ordered]@{
         '1.8.0' = 'a5e05b21ce31f05e87b6b49c0742c3c9803463693149f70f7ed906db14f54d23'
+        '3.0.0' = 'a8b99bfb5ed7f83da266eb0775b113bc79ceb54e2e807e73c73e4db7a6b65ec2'
         '2.8.0' = '1de3d2a1abc36190edc26d9a8e1e11781fef06df0cb0fbbe6730ceb2592f112b'
     }
     foreach ($baseline in $baselines.Keys) {

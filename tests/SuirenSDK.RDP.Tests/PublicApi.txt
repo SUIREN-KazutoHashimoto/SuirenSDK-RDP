@@ -956,6 +956,44 @@ sealed SuirenSDK.RDP.RdpPrintJob : SuirenSDK.RDP.RdpEvent
   Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpPrintJob, SuirenSDK.RDP.RdpPrintJob) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpPrintJob, SuirenSDK.RDP.RdpPrintJob) [left, right]
+sealed SuirenSDK.RDP.RdpProfile : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpProfile]
+  Boolean Equals(SuirenSDK.RDP.RdpProfile) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 BitsPerPixel init
+  Int32 DesktopHeight init
+  Int32 DesktopWidth init
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_BitsPerPixel() []
+  Int32 get_DesktopHeight() []
+  Int32 get_DesktopWidth() []
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpClientOptions ToOptions() []
+  SuirenSDK.RDP.RdpProfile <Clone>$() []
+  System.String ClientName init
+  System.String Host init
+  System.String ToJson() []
+  System.String ToRdp() []
+  System.String ToString() []
+  System.String get_ClientName() []
+  System.String get_Host() []
+  UInt32 KeyboardLayout init
+  UInt32 get_KeyboardLayout() []
+  Void .ctor() []
+  Void Save(System.String) [path]
+  Void set_BitsPerPixel(Int32) [value]
+  Void set_ClientName(System.String) [value]
+  Void set_DesktopHeight(Int32) [value]
+  Void set_DesktopWidth(Int32) [value]
+  Void set_Host(System.String) [value]
+  Void set_KeyboardLayout(UInt32) [value]
+  Void set_Port(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpProfile, SuirenSDK.RDP.RdpProfile) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpProfile, SuirenSDK.RDP.RdpProfile) [left, right]
+  static SuirenSDK.RDP.RdpProfile FromJson(System.String, SuirenSDK.RDP.RdpProfile) [text, template=default]
+  static SuirenSDK.RDP.RdpProfile Load(System.String, SuirenSDK.RDP.RdpProfile) [path, template=default]
+  static SuirenSDK.RDP.RdpProfile Parse(System.String, SuirenSDK.RDP.RdpProfile) [text, template=default]
 sealed SuirenSDK.RDP.RdpReadOnlyDrive : System.Object
   Void .ctor(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.Byte[]]) [files]
 sealed SuirenSDK.RDP.RdpRegion : System.ValueType

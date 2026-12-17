@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>3.0.0</Version>
+    <Version>3.1.0</Version>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for direct Windows connections with TLS, NLA, bitmap updates, keyboard and mouse input.</Description>
     <PackageTags>rdp;windows;remote-desktop;client</PackageTags>

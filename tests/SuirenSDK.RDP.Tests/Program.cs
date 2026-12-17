@@ -18,6 +18,7 @@ if (args is not ([] or ["--viewer-smoke"] or ["--benchmark"] or ["--soak"] or
     return;
 }
 PublicApi.Verify();
+Feature310Tests.Run();
 static void Check(bool pass, string name)
 {
     if (!pass) throw new Exception("Failed: " + name);

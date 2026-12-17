@@ -1,6 +1,12 @@
 using System.Net;
 using SuirenSDK.RDP;
 
+{
+    var profile = RdpProfile.Parse("full address:s:server.example.org:3391");
+    if (RdpProfile.FromJson(profile.ToJson()) != profile || profile.ToOptions().EnableClipboardFiles)
+        throw new Exception("Invalid profile isolation.");
+}
+
 Func<RdpSession,RdpSessionSample> sample = s => s.Sample();
 _ = sample;
 if (typeof(RdpClient).Assembly != typeof(RdpStage).Assembly ||
