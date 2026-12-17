@@ -816,6 +816,12 @@ sealed SuirenSDK.RDP.RdpDeviceStatus : SuirenSDK.RDP.RdpEvent
   Void set_Status(UInt32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
+sealed SuirenSDK.RDP.RdpDiagnostics : System.Object
+  implements System.IProgress`1[SuirenSDK.RDP.RdpStage]
+  SourceName = SuirenSDK.RDP
+  System.Nullable`1[SuirenSDK.RDP.RdpSessionRates] Observe(SuirenSDK.RDP.RdpSessionSample) [sample]
+  Void .ctor() []
+  Void Report(SuirenSDK.RDP.RdpStage) [value]
 sealed SuirenSDK.RDP.RdpDisconnectReason : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -1133,6 +1139,29 @@ sealed SuirenSDK.RDP.RdpLogonNotification : SuirenSDK.RDP.RdpEvent
   Void .ctor() []
   static Boolean op_Equality(SuirenSDK.RDP.RdpLogonNotification, SuirenSDK.RDP.RdpLogonNotification) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpLogonNotification, SuirenSDK.RDP.RdpLogonNotification) [left, right]
+sealed SuirenSDK.RDP.RdpMockSession : System.Object
+  SuirenSDK.RDP.RdpSessionInfo Info
+  SuirenSDK.RDP.RdpSessionInfo get_Info() []
+  System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.Task PresentAsync(System.Func`3[SuirenSDK.RDP.RdpPresentation,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Boolean]], System.Threading.CancellationToken) [present, token=default]
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpMockStep[]) [info, script]
+sealed SuirenSDK.RDP.RdpMockStep : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpMockStep]
+  Boolean Equals(SuirenSDK.RDP.RdpMockStep) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpEvent Update init
+  SuirenSDK.RDP.RdpEvent get_Update() []
+  SuirenSDK.RDP.RdpMockStep <Clone>$() []
+  System.String ToString() []
+  System.TimeSpan Delay init
+  System.TimeSpan get_Delay() []
+  Void .ctor(System.TimeSpan, SuirenSDK.RDP.RdpEvent) [Delay, Update]
+  Void Deconstruct(System.TimeSpan ByRef, SuirenSDK.RDP.RdpEvent ByRef) [Delay, Update]
+  Void set_Delay(System.TimeSpan) [value]
+  Void set_Update(SuirenSDK.RDP.RdpEvent) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpMockStep, SuirenSDK.RDP.RdpMockStep) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpMockStep, SuirenSDK.RDP.RdpMockStep) [left, right]
 sealed SuirenSDK.RDP.RdpMonitor : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpMonitor]
   Boolean Equals(SuirenSDK.RDP.RdpMonitor) [other]

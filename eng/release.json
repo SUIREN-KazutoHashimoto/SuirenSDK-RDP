@@ -1,6 +1,6 @@
 {
-  "version": "3.19.0",
-  "previousVersion": "3.18.0",
-  "baseCommit": "fcf773c83e5b51a1f6ed2c2e6c56008f866f7a8986d631e988da809083dde145",
-  "notes": "## SuirenSDK.RDP 3.19.0　静止画の切り出しと同意に基づくフレーム記録\n\n`RdpScreenCapture.Copy` で選択領域の BGRA32 コピーや縮小画像を作成できます。`RdpFrameRecorder` は利用者の同意を受けてアプリが指定した空のストリームに、明示的に渡した画像だけを書き込みます。`RdpFramePlayback` は時刻指定・速度変更・破損検出に対応します。無圧縮の独自形式です。入力イベント・音声は含みません。画像には機密情報が映る可能性があります。保存先の暗号化、記録中の表示、保持期間はアプリで管理してください。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.20.0",
+  "previousVersion": "3.19.0",
+  "baseCommit": "4c540926fdaa5abc41414a8b3f24adc5396da5a61cf09a0faedab943fd5cb941",
+  "notes": "## SuirenSDK.RDP 3.20.0　アプリ向けの診断とオフライン試験\n\n`RdpDiagnostics` を進捗コールバックに指定し、任意の間隔で `Observe(session.Sample())` を呼ぶと、.NET の Meter・ActivitySource・EventSource に段階名と転送量・描画量の集計値を記録できます。外部サービスへの送信やログ保存は行いません。`RdpMockSession` ではアプリが用意したイベント列を同じ描画コールバックに渡せます。ネットワーク接続や資格情報を使わず、画面の切替・受信待ち・中断を試せます。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

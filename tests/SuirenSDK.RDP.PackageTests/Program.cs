@@ -2,6 +2,11 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpDiagnostics();
+    _ = new RdpMockSession(new(800,600,16));
+}
+
+{
     using var framesOutput = new MemoryStream();
     _ = new RdpFrameRecorder(framesOutput,true);
 }
