@@ -2,7 +2,11 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 3.15.0 の対応範囲
+## 3.16.0 の対応範囲
+
+### 3.16.0　接続ポリシーと証明書情報
+
+`RdpConnectionPolicy` と `ConnectAuthorizedAsync` で接続先とポート、Kerberos、デバイス転送を資格情報の取得前に検証できます。資格情報はアプリのプロバイダーから接続時だけ受け取ります。`PeerCertificate` で接続後に証明書の有効期間と SHA-256 を参照できます。RD Gateway は `ClientCertificate` でクライアント証明書を選べます。Windows 資格情報ストアの自動読み取り、署名付き .rdp の検証、自動 SSO は含みません。Remote Credential Guard には別途 OS 側のプロバイダーが必要です。
 
 ### 3.15.0　プロキシと接続アドレスの選択
 
@@ -223,4 +227,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.15.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.16.0)

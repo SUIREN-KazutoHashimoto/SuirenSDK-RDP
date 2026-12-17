@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    new RdpConnectionPolicy("server.example.org").Validate("server.example.org",3389,new(){KerberosOnly=true});
+}
+
+{
     _ = new RdpClientOptions { AddressMode=RdpAddressMode.IPv4Only };
 }
 

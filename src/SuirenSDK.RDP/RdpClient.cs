@@ -143,7 +143,7 @@ public static partial class RdpClient
                 }
                 else progress?.Report(RdpStage.ReliableUdpUnavailable);
             }
-            mcs = mcs with { DirectSocket = direct, Security = secured.Security, Tunnel = tunnel, Guard = guard };
+            mcs = mcs with { Peer = RdpPeerCertificate.Read(secured.Stream.RemoteCertificate!), DirectSocket = direct, Security = secured.Security, Tunnel = tunnel, Guard = guard };
             progress?.Report(RdpStage.ChannelsJoined);
             var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
             tunnel = null;

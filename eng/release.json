@@ -1,6 +1,6 @@
 {
-  "version": "3.15.0",
-  "previousVersion": "3.14.0",
-  "baseCommit": "b38eb2937c33c334503c1e2d61c3f1716e06d651eee75d5024f25dada23de0c9",
-  "notes": "## SuirenSDK.RDP 3.15.0　プロキシと接続アドレスの選択\n\n`RdpGatewayOptions.Proxy` から HTTP CONNECT、HTTPS、SOCKS5 の各プロキシを指定できます。プロキシの URI 内の資格情報や自動的な直接接続への切り替えは許可しません。`AddressMode` は直接接続時に IPv4 専用・IPv6 専用を選べます。`Gateway.ServerCertificateSha256` は標準 TLS 検証に加えてゲートウェイ側証明書を照合します。接続先の証明書の設定とは独立しています。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.16.0",
+  "previousVersion": "3.15.0",
+  "baseCommit": "7a8a0b3a8dc62b90e79e29e02df526885198877373f4f209346e8c4c36762caa",
+  "notes": "## SuirenSDK.RDP 3.16.0　接続ポリシーと証明書情報\n\n`RdpConnectionPolicy` と `ConnectAuthorizedAsync` で接続先とポート、Kerberos、デバイス転送を資格情報の取得前に検証できます。資格情報はアプリのプロバイダーから接続時だけ受け取ります。`PeerCertificate` で接続後に証明書の有効期間と SHA-256 を参照できます。RD Gateway は `ClientCertificate` でクライアント証明書を選べます。Windows 資格情報ストアの自動読み取り、署名付き .rdp の検証、自動 SSO は含みません。Remote Credential Guard には別途 OS 側のプロバイダーが必要です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
