@@ -43,8 +43,16 @@ internal static class AvcTests
         catch (InvalidDataException) { McsTests.Check(true, message); }
     }
 
+    // Locally generated solid black 1920 x 1080 IDR, 1920 x 1088 coded,
+    // high profile, no B frames, no SEI. Contains no captured desktop.
+    private static readonly byte[] FullHd = Convert.FromBase64String(
+        "AAAAAWdkECisuA8ARPy4CIAAAAMAgAAAAwECAAAAAWjuDyyLAAABZYiEBL/+963fgU3DKzVrulc4tMurlDQ9UfaUpni2SAAAAwAAAwAAAwAAAwAAMumtDm1EcOH+g8AAAAMAAAMAH4AAAAZcAAADAioAAAMBCwAAAwDUAAADAMkAAAMA4gAAAwD+AAADATIAAAMCGgAABAQAAAYoAAAOwAAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAAwAAQEE=");
+
     internal static void Run()
     {
+        AvcStream.Validate(FullHd,1920,1088,true);
+        McsTests.Check(true,"H.264 admits 1080p inside 1088 coded lines");
+        Invalid(() => AvcStream.Validate(FullHd,1920,1072,true),"H.264 cropping cannot override the coded dimensions");
         AvcStream.Validate(Black, 64, 64, true);
         McsTests.Check(true, "H.264 accepts a 64x64 constrained baseline SPS with emulation prevention");
         Invalid(() => AvcStream.Validate(Black, 32, 64, true), "H.264 rejects unexpected coded dimensions");
@@ -70,6 +78,12 @@ internal static class AvcTests
         {
             Console.WriteLine("SKIP Windows AVC, H.264 transform not installed");
             return;
+        }
+        using (var fullDecoder = new MediaFoundationAvc(1920,1088,false))
+        {
+            var frame = fullDecoder.Decode(FullHd);
+            McsTests.Check(frame.Length == 1920*1088*3/2 && frame[0]==16 && frame[1079*1920+1919]==16,
+                "Media Foundation decodes the first and last visible lines of a 1080p IDR");
         }
         foreach (bool preferHardware in new[] { false, true })
         {

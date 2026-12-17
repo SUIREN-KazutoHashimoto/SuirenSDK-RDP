@@ -18,6 +18,7 @@ internal sealed class PacketReader(ReadOnlyMemory<byte> data)
         return slice;
     }
 
+    internal int PeekByte() => Remaining > 0 ? data.Span[position] : throw new InvalidDataException("Truncated RDP field.");
     internal int Byte() => Take(1).Span[0];
     internal int U16() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2).Span);
     internal int Big16() => BinaryPrimitives.ReadUInt16BigEndian(Take(2).Span);

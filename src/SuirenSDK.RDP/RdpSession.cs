@@ -53,6 +53,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         }
         clipboard = new(this.options);
         display = new(this.options.EnableDisplayControl);
+        if (this.options.EnableTouchInput) touch = new();
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);
         if (this.options.EnableAudioInput) inputAudio = new();
         if (this.options.EnableAudioOutput) outputAudio = new();
@@ -73,6 +74,8 @@ public sealed partial class RdpSession : IAsyncDisposable
     public async ValueTask<RdpEvent> ReadEventAsync(CancellationToken token = default)
     {
         await readGate.WaitAsync(token).ConfigureAwait(false);
+        string receive = "Session";
+        int? messageType = null;
         try
         {
             ThrowIfClosed();
@@ -82,8 +85,12 @@ public sealed partial class RdpSession : IAsyncDisposable
                 token.ThrowIfCancellationRequested();
                 ThrowIfClosed();
                 // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
+                receive = "Frame";
+                messageType = null;
                 if (fastUpdates is { Remaining: > 0 })
                 {
+                    receive = "FastPath";
+                    messageType = fastUpdates.PeekByte() & 15;
                     if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending, fragments, readOrders) is { } bitmap) DecodeBitmap(bitmap);
                     continue;
                 }
@@ -98,6 +105,7 @@ public sealed partial class RdpSession : IAsyncDisposable
                 }
                 if (channel != 0)
                 {
+                    receive = "VirtualChannel";
                     await HandleChannelAsync(channel, payload, token).ConfigureAwait(false);
                     continue;
                 }
@@ -112,6 +120,7 @@ public sealed partial class RdpSession : IAsyncDisposable
                     continue;
                 }
 
+                receive = "ShareHeader";
                 if (ConnectionBroker.IsReferral(payload))
                 {
                     ConnectionBroker.Parse(payload);
@@ -120,6 +129,8 @@ public sealed partial class RdpSession : IAsyncDisposable
                 if (payload.Span[2] == 0x16 && payload.Span[3] == 0)
                     return await DeactivateAsync(payload, token).ConfigureAwait(false);
                 var (type, body) = share.ReadData(payload);
+                receive = "SlowPath";
+                messageType = type;
                 switch (type)
                 {
                     case 2:
@@ -154,7 +165,14 @@ public sealed partial class RdpSession : IAsyncDisposable
         catch (Exception error)
         {
             Abort(error);
-            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, RdpClient.SafeDetail(error));
+            if (RdpClient.Classify(error) is RdpError category)
+            {
+                string? detail = RdpClient.SafeDetail(error);
+                if (category == RdpError.InvalidMessage && detail == null)
+                    detail = GraphicsChannel.Diagnostic(error) ?? (messageType.HasValue
+                        ? $"Receive={receive} Type={messageType}." : $"Receive={receive}.");
+                throw new RdpException(category, detail);
+            }
             throw;
         }
         finally { readGate.Release(); ReleaseReceivedData(); }

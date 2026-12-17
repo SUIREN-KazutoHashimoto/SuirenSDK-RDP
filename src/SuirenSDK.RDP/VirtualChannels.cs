@@ -85,6 +85,11 @@ public sealed partial class RdpSession
                     return;
                 }
                 if (display.Negotiated) deviceDynamic?.CheckCreate(data);
+                if (display.Negotiated && touch?.Route(data,pending,display.Channel,inputAudio?.Channel,graphicsChannel?.Channel) is { } touchReplies)
+                {
+                    foreach (var reply in touchReplies) await WriteChannelAsync(id,reply,token).ConfigureAwait(false);
+                    return;
+                }
                 if (graphicsChannel is not null && display.Negotiated &&
                     graphicsChannel.Route(data, display.Channel, inputAudio?.Channel, Info, pending, EmitRectangles) is { } graphicsReplies)
                 {

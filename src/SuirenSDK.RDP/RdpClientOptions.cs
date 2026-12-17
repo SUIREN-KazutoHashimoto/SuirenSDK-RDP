@@ -49,7 +49,7 @@ public sealed record RdpClientOptions
         get
         {
             var channels = new List<string>();
-            if (RemoteGuard || EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp || Devices?.Dynamic == true) channels.Add("drdynvc");
+            if (RemoteGuard || EnableTouchInput || EnableDisplayControl || EnableAudioInput || EnableGraphicsPipeline || EnableReliableUdp || Devices?.Dynamic == true) channels.Add("drdynvc");
             if (Devices?.Static == true) channels.Add("rdpdr");
             if (EnableClipboardText || ComplexClipboard) channels.Add("cliprdr");
             if (EnableAudioOutput) channels.Add("rdpsnd");
@@ -62,6 +62,7 @@ public sealed record RdpClientOptions
     public bool EnableMultifragmentUpdates { get; init; }
     /// <summary>Request OpaqueRect and cached MemBlt drawing on 24/32 bpp desktops.</summary>
     public bool EnableDrawingOrders { get; init; }
+    public bool EnableTouchInput { get; init; }
     public bool ViewOnly { get; init; }
     public bool BlockWindowsKeys { get; init; }
     public bool ReceivePointerUpdates { get; init; }
@@ -107,7 +108,9 @@ public sealed record RdpClientOptions
 
     internal string Validate()
     {
-        if (ViewOnly && (EnableAudioInput || Devices != null || EnableClipboardText || ComplexClipboard || RemoteAppAlias != null))
+        if (EnableTouchInput && (RemoteGuard || OnRevocationUnavailable != null || OnSelfSignedCertificate != null))
+            throw new ArgumentException("Touch requires strict TLS and a compatible dynamic channel.");
+        if (ViewOnly && (EnableTouchInput || EnableAudioInput || Devices != null || EnableClipboardText || ComplexClipboard || RemoteAppAlias != null))
             throw new ArgumentException("Interactive redirection disabled in view-only mode.");
         if (Devices is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null ||
             Devices.Dynamic && EnableReliableUdp))

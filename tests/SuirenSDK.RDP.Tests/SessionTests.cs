@@ -403,7 +403,11 @@ internal static class SessionTests
             var wire = new McsConnection(new ScriptedStream(frame), User, Io);
             await using var viewer = new RdpSession(share with { Mcs = wire }, new(wire));
             try { await viewer.ReadEventAsync(); throw new Exception("Unexpected frame accepted."); }
-            catch (RdpException e) when (e.Error == expected) { }
+            catch (RdpException e) when (e.Error == expected)
+            {
+                if (frame.AsSpan().SequenceEqual(new byte[]{0,5,1,8,0}))
+                    McsTests.Check(e.Message.EndsWith("Receive=FastPath Type=1."),"Fast-path diagnostics identify only the update type");
+            }
         }
         await Reject([0, 4], RdpError.InvalidMessage);
         await Reject([0, 0x80, 5], RdpError.InvalidMessage);

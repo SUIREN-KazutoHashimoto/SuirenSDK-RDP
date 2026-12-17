@@ -12,6 +12,7 @@ public sealed record RdpGraphicsPipelineClosed : RdpEvent;
 internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecode = null)
 {
     private uint? id;
+    internal uint? Channel => id;
     private GraphicsCompression? bulk;
     private GraphicsSurfaces? graphics;
     private byte[]? assembly;
@@ -98,49 +99,83 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
             p = new PacketReader(assembly);
             assembly = null;
         }
-        int size = p.Remaining;
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var stream = new PacketReader(bulk!.Decode(p));
-        var send = new List<byte[]>();
-        int countPdu = 0, pixels = 0;
-        while (stream.Remaining > 0)
+        string check = "ZGFX";
+        int? commandId = null, codecId = null;
+        try
         {
-            int type = stream.U16();
-            int flags = stream.U16();
-            uint bytes = stream.U32();
-            if (flags != 0 || bytes < 8 || bytes - 8 > stream.Remaining || ++countPdu > 8192)
-                throw new InvalidDataException("Invalid graphics command header.");
-            var body = new PacketReader(stream.Take((int)bytes - 8));
-            if (graphics is null)
+            int size = p.Remaining;
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var stream = new PacketReader(bulk!.Decode(p));
+            check = "Header";
+            var send = new List<byte[]>();
+            int countPdu = 0, pixels = 0;
+            while (stream.Remaining > 0)
             {
-                if (type != 0x13 || body.Remaining is not (12 or 24)) throw new InvalidDataException("Expected graphics capabilities.");
-                uint version = body.U32(), length = body.U32();
-                if (length != body.Remaining || length != (version == 0xa0100 ? 16 : 4))
-                    throw new InvalidDataException("Invalid capability size.");
-                uint bits = body.U32();
-                if (length == 16 && body.Take(12).Span.IndexOfAnyExcept((byte)0) >= 0)
-                    throw new InvalidDataException("Reserved capability data.");
-                int index = offered.FindIndex(c => c.Version == version && c.Flags == bits);
-                if (index < 0)
-                    throw new RdpUnsupportedException("Unexpected graphics capability selection.");
-                var selected = offered[index].Mode;
-                graphics = new(selected);
-                events.Enqueue(new RdpGraphicsPipelineReady(version) { Mode = selected });
+                check = "Header";
+                commandId = null;
+                codecId = null;
+                int type = stream.U16();
+                commandId = type;
+                int flags = stream.U16();
+                uint bytes = stream.U32();
+                if (flags != 0 || bytes < 8 || bytes - 8 > stream.Remaining || ++countPdu > 8192)
+                    throw new InvalidDataException("Invalid graphics command header.");
+                check = "Command";
+                var content = stream.Take((int)bytes - 8);
+                if (type is 1 or 2 && content.Length >= 4)
+                    codecId = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(content.Span[2..]);
+                var body = new PacketReader(content);
+                if (graphics is null)
+                {
+                    if (type != 0x13 || body.Remaining is not (12 or 24)) throw new InvalidDataException("Expected graphics capabilities.");
+                    uint version = body.U32(), length = body.U32();
+                    if (length != body.Remaining || length != (version == 0xa0100 ? 16 : 4))
+                        throw new InvalidDataException("Invalid capability size.");
+                    uint bits = body.U32();
+                    if (length == 16 && body.Take(12).Span.IndexOfAnyExcept((byte)0) >= 0)
+                        throw new InvalidDataException("Reserved capability data.");
+                    int index = offered.FindIndex(c => c.Version == version && c.Flags == bits);
+                    if (index < 0)
+                        throw new RdpUnsupportedException("Unexpected graphics capability selection.");
+                    var selected = offered[index].Mode;
+                    graphics = new(selected);
+                    events.Enqueue(new RdpGraphicsPipelineReady(version) { Mode = selected });
+                }
+                else if (graphics.Process(type, body, info, ref pixels) is { } frame)
+                {
+                    if (send.Count >= 256) throw new InvalidDataException("Too many graphics frames.");
+                    emit(frame.Pixels, size, start);
+                    size = 0;
+                    start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    send.Add(Send(0x0d, 12, w => { w.Write(0u); w.Write(frame.Id); w.Write(frame.Count); }));
+                }
+                body.End();
             }
-            else if (graphics.Process(type, body, info, ref pixels) is { } frame)
-            {
-                if (send.Count >= 256) throw new InvalidDataException("Too many graphics frames.");
-                emit(frame.Pixels, size, start);
-                size = 0;
-                start = System.Diagnostics.Stopwatch.GetTimestamp();
-                send.Add(Send(0x0d, 12, w => { w.Write(0u); w.Write(frame.Id); w.Write(frame.Count); }));
-            }
-            body.End();
+            if (countPdu == 0) throw new InvalidDataException("Empty graphics stream.");
+            if (size != 0) emit(Array.Empty<RdpBitmap>(), size, start);
+            return send;
         }
-        if (countPdu == 0) throw new InvalidDataException("Empty graphics stream.");
-        if (size != 0) emit(Array.Empty<RdpBitmap>(), size, start);
-        return send;
+        catch (InvalidDataException error)
+        {
+            // Map only fixed local categories and protocol identifiers. Never
+            // forward a decoder exception message, packet bytes or coordinates.
+            check = error.Message switch
+            {
+                "Invalid AVC picture header." => "H264",
+                "Invalid AVC graphics update." => "AvcRegions",
+                "Invalid graphics surface operation." => "Surface",
+                "Unexpected trailing RDP data." => "TrailingData",
+                _ => check
+            };
+            error.Data[detailKey] = $"Receive=Graphics Check={check}" +
+                (commandId.HasValue ? $" Command={commandId}" : "") +
+                (codecId.HasValue ? $" Codec={codecId}" : "") + ".";
+            throw;
+        }
     }
+
+    private static readonly object detailKey = new();
+    internal static string? Diagnostic(Exception error) => error.Data[detailKey] as string;
 
     private byte[] Send(int type, int length, Action<BinaryWriter> write) => RdpWire.Build(w =>
     {

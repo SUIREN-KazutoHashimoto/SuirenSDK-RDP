@@ -144,6 +144,23 @@ internal static class GraphicsChannelTests
         catch (ArgumentException) { McsTests.Check(true, "Reject ambiguous graphics pipeline depth"); }
         var confirm = Cmd(0x13, "040008000400000001000000");
         var start = Cmd(0x0b, "000000002A000000");
+        var broken = new ScriptedStream([
+            .. Indication(1008,[0x50,0,1,0]),
+            .. Indication(1008,[0x10,1,.."Microsoft::Windows::RDS::Graphics\0"u8]),
+            .. Indication(1008,[0x30,1,0xe0,4,..confirm]),
+            0,5,3,0,0, // fast-path synchronize precedes a malformed graphics command
+            .. Indication(1008,[0x30,1,0xe0,4,..Cmd(1,"01000f0020")])]);
+        var source = new McsConnection(broken,1010,1007) { Channels=new Dictionary<string,int>{{"drdynvc",1008}} };
+        await using (var bad = new RdpSession(new(source,1,1002,new(1920,1080,32)),new(source),options:options))
+        {
+            _ = await bad.ReadEventAsync();
+            try { await bad.ReadEventAsync(); throw new Exception("Bad surface accepted."); }
+            catch(RdpException e) when(e.Error == RdpError.InvalidMessage)
+            {
+                McsTests.Check(e.Message.EndsWith("Receive=Graphics Check=Surface Command=1 Codec=15."),
+                    "Graphics error is distinguished from an earlier fast-path packet");
+            }
+        }
         byte[] message = [0xe0,4, .. Cmd(9,"01000300020020"), .. Cmd(15,"010000000A00000014000000"),
             .. start, .. Cmd(4, "01001122330001000000000003000200"),
             .. Cmd(1, "010000002000000000010001000400000044556600"),

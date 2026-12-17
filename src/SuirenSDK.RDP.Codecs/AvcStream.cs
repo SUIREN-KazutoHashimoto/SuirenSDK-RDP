@@ -73,7 +73,14 @@ internal static class AvcStream
         b.Read(1);
         if (b.Ue() != width / 16 - 1 || b.Ue() != height / 16 - 1 || b.Read(1) != 1) throw Invalid();
         b.Read(1);
-        if (b.Read(1) != 0) throw Invalid();
+        // frame_cropping_flag. Progressive 4:2:0 offsets are measured in two-pixel
+        // units. Permit only trailing padding within the final coded macroblock.
+        // E.g. a 1920x1080 picture is stored as 120 x 68 macroblocks.
+        if (b.Read(1) != 0)
+        {
+            int left = b.Ue(), right = b.Ue(), top = b.Ue(), bottom = b.Ue();
+            if (left != 0 || top != 0 || right > 7 || bottom > 7) throw Invalid();
+        }
     }
 
     private ref struct Bits(ReadOnlySpan<byte> source)

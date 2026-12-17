@@ -145,6 +145,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean EnableDrawingOrders init
   Boolean EnableMultifragmentUpdates init
   Boolean EnableReliableUdp init
+  Boolean EnableTouchInput init
   Boolean Equals(SuirenSDK.RDP.RdpClientOptions) [other]
   Boolean Equals(System.Object) [obj]
   Boolean KerberosOnly init
@@ -162,6 +163,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean get_EnableDrawingOrders() []
   Boolean get_EnableMultifragmentUpdates() []
   Boolean get_EnableReliableUdp() []
+  Boolean get_EnableTouchInput() []
   Boolean get_KerberosOnly() []
   Boolean get_ReceivePointerUpdates() []
   Boolean get_RequireKerberosForDelegation() []
@@ -225,6 +227,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_EnableDrawingOrders(Boolean) [value]
   Void set_EnableMultifragmentUpdates(Boolean) [value]
   Void set_EnableReliableUdp(Boolean) [value]
+  Void set_EnableTouchInput(Boolean) [value]
   Void set_Gateway(SuirenSDK.RDP.RdpGatewayOptions) [value]
   Void set_GraphicsMode(SuirenSDK.RDP.RdpGraphicsMode) [value]
   Void set_Height(Int32) [value]
@@ -445,6 +448,52 @@ sealed SuirenSDK.RDP.RdpConnectionSecurity : System.Object
   Void set_TlsProtocol(System.Security.Authentication.SslProtocols) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpConnectionSecurity, SuirenSDK.RDP.RdpConnectionSecurity) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpConnectionSecurity, SuirenSDK.RDP.RdpConnectionSecurity) [left, right]
+sealed SuirenSDK.RDP.RdpContact : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpContact]
+  Boolean Equals(SuirenSDK.RDP.RdpContact) [other]
+  Boolean Equals(System.Object) [obj]
+  Byte Id init
+  Byte get_Id() []
+  Int32 GetHashCode() []
+  Int32 X init
+  Int32 Y init
+  Int32 get_X() []
+  Int32 get_Y() []
+  SuirenSDK.RDP.RdpContactPhase Phase init
+  SuirenSDK.RDP.RdpContactPhase get_Phase() []
+  System.Nullable`1[SuirenSDK.RDP.RdpPenButtons] Buttons init
+  System.Nullable`1[SuirenSDK.RDP.RdpPenButtons] get_Buttons() []
+  System.Nullable`1[System.Int32] Pressure init
+  System.Nullable`1[System.Int32] Rotation init
+  System.Nullable`1[System.Int32] TiltX init
+  System.Nullable`1[System.Int32] TiltY init
+  System.Nullable`1[System.Int32] get_Pressure() []
+  System.Nullable`1[System.Int32] get_Rotation() []
+  System.Nullable`1[System.Int32] get_TiltX() []
+  System.Nullable`1[System.Int32] get_TiltY() []
+  System.String ToString() []
+  Void .ctor(Byte, Int32, Int32, SuirenSDK.RDP.RdpContactPhase, System.Nullable`1[System.Int32]) [Id, X, Y, Phase, Pressure=default]
+  Void Deconstruct(Byte ByRef, Int32 ByRef, Int32 ByRef, SuirenSDK.RDP.RdpContactPhase ByRef, System.Nullable`1[System.Int32] ByRef) [Id, X, Y, Phase, Pressure]
+  Void set_Buttons(System.Nullable`1[SuirenSDK.RDP.RdpPenButtons]) [value]
+  Void set_Id(Byte) [value]
+  Void set_Phase(SuirenSDK.RDP.RdpContactPhase) [value]
+  Void set_Pressure(System.Nullable`1[System.Int32]) [value]
+  Void set_Rotation(System.Nullable`1[System.Int32]) [value]
+  Void set_TiltX(System.Nullable`1[System.Int32]) [value]
+  Void set_TiltY(System.Nullable`1[System.Int32]) [value]
+  Void set_X(Int32) [value]
+  Void set_Y(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpContact, SuirenSDK.RDP.RdpContact) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpContact, SuirenSDK.RDP.RdpContact) [left, right]
+sealed SuirenSDK.RDP.RdpContactPhase : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Cancel = 3
+  Down = 0
+  Up = 2
+  Update = 1
 sealed SuirenSDK.RDP.RdpDesktopBuffer : System.Object
   implements System.IDisposable
   Boolean Apply(SuirenSDK.RDP.RdpEvent) [update]
@@ -729,6 +778,13 @@ sealed SuirenSDK.RDP.RdpGraphicsStatistics : System.ValueType
   Void set_Rectangles(Int64) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
+sealed SuirenSDK.RDP.RdpImeComposition : System.Object
+  Boolean IsComposing
+  Boolean get_IsComposing() []
+  System.Threading.Tasks.ValueTask CommitAsync(SuirenSDK.RDP.RdpSession, System.String, System.Threading.CancellationToken) [session, result, token=default]
+  Void .ctor() []
+  Void Begin() []
+  Void Cancel() []
 abstract sealed SuirenSDK.RDP.RdpJapaneseKeys : System.Object
   SuirenSDK.RDP.RdpScanKey Backslash
   SuirenSDK.RDP.RdpScanKey Convert
@@ -925,6 +981,15 @@ sealed SuirenSDK.RDP.RdpPcmFormat : System.Object
   Void set_SampleRate(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
+sealed SuirenSDK.RDP.RdpPenButtons : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Barrel = 1
+  Eraser = 2
+  Inverted = 4
+  None = 0
 sealed SuirenSDK.RDP.RdpPointerAction : System.Enum
   implements System.IComparable
   implements System.IConvertible
@@ -1308,9 +1373,11 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask SendKeyAsync(Byte, Boolean, Boolean, System.Threading.CancellationToken) [scanCode, pressed, extended=False, token=default]
   System.Threading.Tasks.ValueTask SendKeyChordAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpScanKey], System.Threading.CancellationToken) [keys, token=default]
   System.Threading.Tasks.ValueTask SendPauseAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask SendPenAsync(SuirenSDK.RDP.RdpContact, System.Threading.CancellationToken) [contact, token=default]
   System.Threading.Tasks.ValueTask SendPointerAsync(Int32, Int32, SuirenSDK.RDP.RdpPointerAction, System.Threading.CancellationToken) [x, y, action, token=default]
   System.Threading.Tasks.ValueTask SendScrollAsync(Int32, Int32, Int16, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
   System.Threading.Tasks.ValueTask SendTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
+  System.Threading.Tasks.ValueTask SendTouchFrameAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpContact], System.Threading.CancellationToken) [contacts, token=default]
   System.Threading.Tasks.ValueTask SendWheelAsync(Int32, Int32, Int32, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
   System.Threading.Tasks.ValueTask SynchronizeKeyboardAsync(SuirenSDK.RDP.RdpToggleKeys, System.Threading.CancellationToken) [toggles, token=default]
   System.Threading.Tasks.ValueTask`1[SuirenSDK.RDP.RdpEvent] ReadEventAsync(System.Threading.CancellationToken) [token=default]
@@ -1566,6 +1633,37 @@ sealed SuirenSDK.RDP.RdpToggleKeys : System.Enum
   None = 0
   NumLock = 2
   ScrollLock = 1
+sealed SuirenSDK.RDP.RdpTouchReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTouchReady]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpTouchReady) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean SupportsPen init
+  Boolean get_SupportsPen() []
+  Int32 GetHashCode() []
+  Int32 MaximumContacts init
+  Int32 get_MaximumContacts() []
+  SuirenSDK.RDP.RdpTouchReady <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Boolean, Int32) [SupportsPen, MaximumContacts]
+  Void Deconstruct(Boolean ByRef, Int32 ByRef) [SupportsPen, MaximumContacts]
+  Void set_MaximumContacts(Int32) [value]
+  Void set_SupportsPen(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTouchReady, SuirenSDK.RDP.RdpTouchReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTouchReady, SuirenSDK.RDP.RdpTouchReady) [left, right]
+sealed SuirenSDK.RDP.RdpTouchSuspended : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTouchSuspended]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpTouchSuspended) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpTouchSuspended <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTouchSuspended, SuirenSDK.RDP.RdpTouchSuspended) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTouchSuspended, SuirenSDK.RDP.RdpTouchSuspended) [left, right]
 sealed SuirenSDK.RDP.RdpTrafficStatistics : System.ValueType
   implements System.IEquatable`1[SuirenSDK.RDP.RdpTrafficStatistics]
   Boolean Equals(SuirenSDK.RDP.RdpTrafficStatistics) [other]

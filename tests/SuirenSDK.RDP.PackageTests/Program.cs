@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpContact(0,0,0,RdpContactPhase.Down,512);
+}
+
+{
     if (new RdpClientOptions().ViewOnly) throw new Exception();
 }
 
