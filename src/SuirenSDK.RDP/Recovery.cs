@@ -73,6 +73,7 @@ public sealed partial class RdpSession
     internal void ValidateRecovery(RdpClientOptions next)
     {
         if (!IsClosed || host is null || options.RemoteGuard ||
+            options.ViewOnly && !next.ViewOnly || options.BlockWindowsKeys && !next.BlockWindowsKeys ||
             options.KerberosOnly && !next.KerberosOnly ||
             options.RequireKerberosForDelegation && !next.RequireKerberosForDelegation ||
             options.ServerCertificateSha256 is not null &&

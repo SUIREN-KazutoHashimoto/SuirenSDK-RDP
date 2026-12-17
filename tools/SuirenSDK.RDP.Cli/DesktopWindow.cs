@@ -216,7 +216,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
         {
             if (finished) return DefWindowProcW(hwnd, message, key, coordinates);
             // Never forward blind clicks or typing into a session with no visible image.
-            if ((!painted || !session.IsActive) && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20e or 0x10f or 0x286))
+            if ((session.ViewOnly || !painted || !session.IsActive) && (message is 0x100 or 0x101 or 0x104 or 0x105 or >= 0x200 and <= 0x20e or 0x10f or 0x286))
                 return DefWindowProcW(hwnd, message, key, coordinates);
             switch (message)
             {
@@ -333,6 +333,7 @@ internal sealed class DesktopWindow(RdpSession session, StageOutput progress,
 
     private void SynchronizeKeyboard()
     {
+        if (session.ViewOnly) return;
         var toggles = RdpToggleKeys.None;
         if ((GetKeyState(0x91) & 1) != 0) toggles |= RdpToggleKeys.ScrollLock;
         if ((GetKeyState(0x90) & 1) != 0) toggles |= RdpToggleKeys.NumLock;

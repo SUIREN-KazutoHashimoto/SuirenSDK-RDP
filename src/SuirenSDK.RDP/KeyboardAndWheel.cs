@@ -24,6 +24,7 @@ public sealed partial class RdpSession
         for (int i = 0; i < codes.Length; i++)
         {
             var key = keys[i];
+            CheckScan(key.Code,key.Extended);
             if (key.Code is 0 or > 127) throw new ArgumentOutOfRangeException(nameof(keys));
             codes[i] = key.Code | (key.Extended ? 0x100 : 0);
             if (codes.AsSpan(0, i).Contains(codes[i])) throw new ArgumentException("Duplicate key.", nameof(keys));

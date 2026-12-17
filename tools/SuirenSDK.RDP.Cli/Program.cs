@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444 | --gfx-avc444v2] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444 | --gfx-avc444v2] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--view-only | --local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
 if (args is ["--help"] or ["-h"])
 {
     Console.WriteLine(Usage);
@@ -44,7 +44,7 @@ for (int i = 0; i < args.Length; i++)
     if (option is "--require-kerberos-for-delegation" or "--strict-tls" or "--kerberos-only") continue;
     if (option is "--fit-window" or "--reliable-udp") continue;
     if (option == "--check-audio") continue;
-    if (option == "--local-ime") continue;
+    if (option is "--local-ime" or "--view-only") continue;
     if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive" or "--gfx-avc420" or "--gfx-avc444" or "--gfx-avc444v2") continue;
     if (option == "--debug") { debug = true; continue; }
     if (option == "--check-tls") { checkTls = true; continue; }
@@ -106,6 +106,7 @@ if (gfx || progressive || avc420 || avc444 || avcV2)
 if (fitWindow && (!view || resizeWidth != 0)) return Invalid();
 if ((seen.Contains("--monitors") && resizeWidth == 0) || monitorCount * resizeWidth > 8192 ||
     (long)monitorCount * resizeWidth * resizeHeight > 16588800) return Invalid();
+if (seen.Contains("--view-only") && (!view || seen.Contains("--local-ime") || remoteApp != null)) return Invalid();
 if (seen.Contains("--local-ime") && !view) return Invalid();
 if (seen.Contains("--graphics-extensions") && (checkTls || mcsOnly)) return Invalid();
 if (observeMinutes != 0 && (checkTls || mcsOnly || view)) return Invalid();
@@ -159,6 +160,7 @@ try
         RequireKerberosForDelegation = seen.Contains("--require-kerberos-for-delegation"),
         BitsPerPixel = bpp,
         ReceivePointerUpdates = view,
+        ViewOnly = seen.Contains("--view-only"),
         EnableAudioOutput = checkAudio,
         EnableReliableUdp = seen.Contains("--reliable-udp"),
         GraphicsMode = avcV2 ? RdpGraphicsMode.Avc444V2 : avc444 ? RdpGraphicsMode.Avc444 : avc420 ? RdpGraphicsMode.Avc420 :

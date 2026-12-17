@@ -62,6 +62,8 @@ public sealed record RdpClientOptions
     public bool EnableMultifragmentUpdates { get; init; }
     /// <summary>Request OpaqueRect and cached MemBlt drawing on 24/32 bpp desktops.</summary>
     public bool EnableDrawingOrders { get; init; }
+    public bool ViewOnly { get; init; }
+    public bool BlockWindowsKeys { get; init; }
     public bool ReceivePointerUpdates { get; init; }
     // Japanese 106/109 (type 7, subtype 2) for Japanese HKLs, enhanced 101/102 elsewhere.
     internal bool IsJapanese => (KeyboardLayout & 0xffff) == 0x0411;
@@ -105,6 +107,8 @@ public sealed record RdpClientOptions
 
     internal string Validate()
     {
+        if (ViewOnly && (EnableAudioInput || Devices != null || EnableClipboardText || ComplexClipboard || RemoteAppAlias != null))
+            throw new ArgumentException("Interactive redirection disabled in view-only mode.");
         if (Devices is not null && (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null ||
             Devices.Dynamic && EnableReliableUdp))
             throw new ArgumentException("Device redirection requires strict TLS and reliable device channels.");

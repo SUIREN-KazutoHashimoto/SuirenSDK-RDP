@@ -266,6 +266,7 @@ public sealed partial class RdpSession : IAsyncDisposable
     public ValueTask SendKeyAsync(byte scanCode, bool pressed, bool extended = false, CancellationToken token = default)
     {
         if (scanCode is 0 or > 0x7f) throw new ArgumentOutOfRangeException(nameof(scanCode));
+        CheckScan(scanCode,extended);
         return InputAsync(4, (pressed ? 0 : 0x8000) | (extended ? 0x100 : 0), scanCode, 0, token);
     }
 
@@ -304,6 +305,7 @@ public sealed partial class RdpSession : IAsyncDisposable
 
     private async ValueTask WriteDataAsync(byte type, Func<byte[]> encode, CancellationToken token)
     {
+        if (type == 28 && ViewOnly) throw new InvalidOperationException("Input disabled.");
         var expected = share;
         if (deactivated) throw new InvalidOperationException("Session is inactive.");
         await writeGate.WaitAsync(token).ConfigureAwait(false);

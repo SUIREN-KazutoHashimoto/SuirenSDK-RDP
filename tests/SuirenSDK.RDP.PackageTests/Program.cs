@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    if (new RdpClientOptions().ViewOnly) throw new Exception();
+}
+
+{
     _ = RdpDisplays.Select(new RdpLocalMonitor("test",new(0,0,800,600,true)));
 }
 

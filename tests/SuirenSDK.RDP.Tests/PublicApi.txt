@@ -134,6 +134,7 @@ abstract sealed SuirenSDK.RDP.RdpClient : System.Object
   static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectWithRemoteGuardAsync(System.String, SuirenSDK.RDP.IRdpRemoteGuardProvider, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, provider, options, port=3389, progress=default, cancellationToken=default]
 sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClientOptions]
+  Boolean BlockWindowsKeys init
   Boolean EnableAudioInput init
   Boolean EnableAudioOutput init
   Boolean EnableClipboardFiles init
@@ -149,6 +150,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean KerberosOnly init
   Boolean ReceivePointerUpdates init
   Boolean RequireKerberosForDelegation init
+  Boolean ViewOnly init
+  Boolean get_BlockWindowsKeys() []
   Boolean get_EnableAudioInput() []
   Boolean get_EnableAudioOutput() []
   Boolean get_EnableClipboardFiles() []
@@ -162,6 +165,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Boolean get_KerberosOnly() []
   Boolean get_ReceivePointerUpdates() []
   Boolean get_RequireKerberosForDelegation() []
+  Boolean get_ViewOnly() []
   Int32 BitsPerPixel init
   Int32 GetHashCode() []
   Int32 Height init
@@ -205,6 +209,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   UInt32 get_KeyboardLayout() []
   Void .ctor() []
   Void set_BitsPerPixel(Int32) [value]
+  Void set_BlockWindowsKeys(Boolean) [value]
   Void set_BrokerSessionId(System.Nullable`1[System.UInt32]) [value]
   Void set_ClientName(System.String) [value]
   Void set_CollectionName(System.String) [value]
@@ -235,6 +240,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_ServerCertificateSha256(System.String) [value]
   Void set_TcpRetryCount(Int32) [value]
   Void set_TcpRetryDelay(System.TimeSpan) [value]
+  Void set_ViewOnly(Boolean) [value]
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
@@ -987,6 +993,13 @@ sealed SuirenSDK.RDP.RdpPointerShape : SuirenSDK.RDP.RdpPointerUpdate
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpPointerShape, SuirenSDK.RDP.RdpPointerShape) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpPointerShape, SuirenSDK.RDP.RdpPointerShape) [left, right]
+sealed SuirenSDK.RDP.RdpPointerTracker : System.Object
+  Int16 AccumulateScroll(Double, Boolean) [units, horizontalAxis=False]
+  SuirenSDK.RDP.RdpPointerPosition Move(Double, Double, SuirenSDK.RDP.RdpSessionInfo) [deltaX, deltaY, desktop]
+  SuirenSDK.RDP.RdpPointerPosition Position
+  SuirenSDK.RDP.RdpPointerPosition get_Position() []
+  Void .ctor() []
+  Void Reset(SuirenSDK.RDP.RdpPointerPosition, SuirenSDK.RDP.RdpSessionInfo) [position, desktop]
 abstract SuirenSDK.RDP.RdpPointerUpdate : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerUpdate]
@@ -1253,8 +1266,10 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   implements System.IAsyncDisposable
   Boolean IsActive
   Boolean IsClosed
+  Boolean ViewOnly
   Boolean get_IsActive() []
   Boolean get_IsClosed() []
+  Boolean get_ViewOnly() []
   SuirenSDK.RDP.RdpConnectionQuality ConnectionQuality
   SuirenSDK.RDP.RdpConnectionQuality get_ConnectionQuality() []
   SuirenSDK.RDP.RdpConnectionSecurity Security

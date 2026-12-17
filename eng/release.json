@@ -1,6 +1,6 @@
 {
-  "version": "3.7.0",
-  "previousVersion": "3.6.0",
-  "baseCommit": "0f239f063e878cd5afd38d8e9e0c79cba8cdfd982ab0eb27fec4b2cee68d5e06",
-  "notes": "## SuirenSDK.RDP 3.7.0　モニター選択と証明書確認の診断\n\n`RdpDisplays.Enumerate()` は Windows のモニター配置、回転、拡大率を取得します。`WatchAsync` は初回と変更時に通知します。`Select` に使用するモニターを主画面から順に渡すと、座標を補正した配置を `RequestMonitorLayoutAsync` に渡せます。`RdpDisplays.CopyMonitor` ではサーバーが確定した配置から画面を切り出せます。自動送信や OS の設定変更は行いません。`RdpViewport` には縦横比を固定しない表示を追加しました。\n\n`EnableReliableUdp` を選んでも最初の TCP 接続で `OnSelfSignedCertificate` を登録できます。追加の UDP 経路では標準の証明書検証と元の証明書の一致が必要です。証明書エラーには `CertificatePrompt` が付きます。`Strict` は例外確認なし、`Ineligible` は確認条件を満たさない場合、`HandlerFailed` はアプリの確認処理の失敗です。確認処理の例外やアカウント名は含めません。 署名、期限、証明書の用途などの確認を省略しません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.8.0",
+  "previousVersion": "3.7.0",
+  "baseCommit": "b971a2ed7a26b87a9a1c044c1ff82562c492c8633084ec7321b8ba0c80ffa87e",
+  "notes": "## SuirenSDK.RDP 3.8.0　閲覧専用モードと入力制御\n\n`ViewOnly = true` またはテスト CLI の `--view --view-only` で接続するとキーボードとマウスを送りません。`BlockWindowsKeys` は拡張スキャンコードの左右 Windows キーを遮断します。`RdpPointerTracker` は相対移動と高精度スクロールの端数を蓄積して RDP 座標に変換します。相対移動はクライアント側で絶対座標に変換する方式です。閲覧専用モードではクリップボード、機器転送、マイク、RemoteApp は利用できません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

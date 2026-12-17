@@ -21,7 +21,8 @@ public sealed partial class RdpSession
         IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default)
     {
         if (!IsClosed || host is null) throw new InvalidOperationException("Close the original connection first.");
-        if (this.options.RemoteGuard || this.options.KerberosOnly && !options.KerberosOnly ||
+        if (this.options.ViewOnly && !options.ViewOnly || this.options.BlockWindowsKeys && !options.BlockWindowsKeys ||
+            this.options.RemoteGuard || this.options.KerberosOnly && !options.KerberosOnly ||
             this.options.ServerCertificateSha256 is not null && options.ServerCertificateSha256 is null)
             throw new InvalidOperationException("A reconnect cannot remove the original connection protections.");
         return RdpClient.ConnectAsync(host, credential, options, port, progress, cancellationToken);
