@@ -125,7 +125,38 @@ try {
         "PASS $baseline consumer with the candidate SDK and no recompile"
     }
 
-    $checksums = foreach ($file in $zip,$package) {
+    # Isolate the apphost build to avoid an incremental build reusing the x64 executable.
+    $armBuild = Join-Path $root 'arm-build'
+    $armStage = Join-Path $root 'arm-stage'
+    $armOutput = Join-Path $root 'arm-output'
+    dotnet publish tools/SuirenSDK.RDP.Cli -c Release @properties "-p:Version=$version" --no-self-contained --artifacts-path $armBuild -p:DefaultAppHostRuntimeIdentifier=win-arm64 -p:UseAppHost=true -o $armOutput
+    Copy-Item -LiteralPath $stage -Destination $armStage -Recurse
+    $entry = 'SuirenSDK.RDP.Cli.exe'
+    Copy-Item -LiteralPath (Join-Path $armOutput $entry) -Destination (Join-Path $armStage $entry) -Force
+    $armZip = Join-Path $dist "SuirenSDK-RDP-v$version-win-arm64.zip"
+    [IO.Compression.ZipFile]::CreateFromDirectory($armStage, $armZip)
+    $armCheck = Join-Path $root 'arm-check'
+    [IO.Compression.ZipFile]::ExtractToDirectory($armZip, $armCheck)
+    $armNames = Get-ChildItem $armCheck -Recurse -File | ForEach-Object {
+        [IO.Path]::GetRelativePath($armCheck, $_.FullName).Replace('\','/')
+    }
+    if (Compare-Object $expected $armNames) { throw 'Unexpected ARM64 archive contents.' }
+    foreach ($name in $expected) {
+        $source = if ($name -eq $entry) { $armOutput } else { $stage }
+        if ((Get-FileHash (Join-Path $source $name)).Hash -ne (Get-FileHash (Join-Path $armCheck $name)).Hash) {
+            throw 'ARM64 archive mismatch.'
+        }
+    }
+    $hostBytes = [IO.File]::ReadAllBytes((Join-Path $armCheck $entry))
+    if ([BitConverter]::ToUInt16($hostBytes,[BitConverter]::ToInt32($hostBytes,60)+4) -ne 0xaa64) { throw 'Unexpected ARM64 architecture.' }
+    $hostText = [Text.Encoding]::UTF8.GetString($hostBytes)
+    if (!$hostText.Contains('SuirenSDK.RDP.Cli.dll') -or $hostText.Contains($PWD.Path) -or $hostText -match '[A-Za-z]:[\\/]Users[\\/]') {
+        throw 'Unexpected ARM64 apphost binding.'
+    }
+    dotnet (Join-Path $armCheck 'SuirenSDK.RDP.Cli.dll') --self-test
+    'PASS ARM64 apphost architecture, identical managed files and offline check on x64'
+
+    $checksums = foreach ($file in $zip,$armZip,$package) {
         (Get-FileHash $file).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($file)
     }
     $checksums | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding ascii

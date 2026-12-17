@@ -98,7 +98,7 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
           if (git -C source ls-remote --tags origin "refs/tags/$env:TAG") { throw 'Tag already exists' }
           $assets = @(Get-ChildItem .\artifacts\dist -File | ForEach-Object FullName)
-          if ($assets.Count -ne 3) { throw 'Unexpected asset count' }
+          if ($assets.Count -ne 4) { throw 'Unexpected asset count' }
           $flag = if ($env:VERSION -notmatch '-') { '--prerelease=false' } else { '--prerelease' }
           gh release create $env:TAG @assets --repo $repo --target $env:SOURCE $flag --draft --latest=false --title "SuirenSDK.RDP $env:VERSION" --notes-file notes.md
 
@@ -137,7 +137,7 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
           $release = gh release view $env:TAG --repo $repo --json isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
           $stable = $env:VERSION -notmatch '-'
-          if (!$release.isDraft -or $release.isPrerelease -eq $stable -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 3) { throw 'Unexpected draft' }
+          if (!$release.isDraft -or $release.isPrerelease -eq $stable -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 4) { throw 'Unexpected draft' }
           gh release download $env:TAG --repo $repo --dir received
           foreach ($file in Get-ChildItem .\artifacts\dist -File) {
               if ((Get-FileHash $file).Hash -ne (Get-FileHash (Join-Path received $file.Name)).Hash) { throw 'Release asset mismatch' }

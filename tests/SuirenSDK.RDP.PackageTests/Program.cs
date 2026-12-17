@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    if (typeof(RdpSession).Assembly!=typeof(RdpDiagnostics).Assembly) throw new Exception();
+}
+
+{
     _ = new RdpDiagnostics();
     _ = new RdpMockSession(new(800,600,16));
 }

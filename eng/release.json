@@ -1,6 +1,6 @@
 {
-  "version": "3.20.0",
-  "previousVersion": "3.19.0",
-  "baseCommit": "4c540926fdaa5abc41414a8b3f24adc5396da5a61cf09a0faedab943fd5cb941",
-  "notes": "## SuirenSDK.RDP 3.20.0　アプリ向けの診断とオフライン試験\n\n`RdpDiagnostics` を進捗コールバックに指定し、任意の間隔で `Observe(session.Sample())` を呼ぶと、.NET の Meter・ActivitySource・EventSource に段階名と転送量・描画量の集計値を記録できます。外部サービスへの送信やログ保存は行いません。`RdpMockSession` ではアプリが用意したイベント列を同じ描画コールバックに渡せます。ネットワーク接続や資格情報を使わず、画面の切替・受信待ち・中断を試せます。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "4.0.0-beta.1",
+  "previousVersion": "3.20.0",
+  "baseCommit": "491349f616264b7e283bbbb27f4bad02b7480454c7ece0afe5f65e85dee5f983",
+  "notes": "## SuirenSDK.RDP 4.0.0-beta.1　Windows ARM64 用の検証 CLI と統合確認\n\n検証用 ZIP に `win-arm64` を追加しました。`win-x64` と同じマネージド DLL を使い、CPU に合わせて起動ファイルを分けています。NuGet は引き続き `SuirenSDK.RDP` 1 パッケージです。ARM64 版はクロスビルド、PE のアーキテクチャ検査、共通 DLL のハッシュ比較までです。ARM64 実機の動作は未検証です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
