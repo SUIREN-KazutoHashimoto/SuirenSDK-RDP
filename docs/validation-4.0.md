@@ -10,12 +10,12 @@
 4. 問題が起きた場合は接続を閉じ、以前の参照とロックファイルを一緒に戻して復元します。SDK は接続プロファイルや証明書ストアを自動で変更しません。
 
 ```powershell
-$version = '4.0.0-rc.1'
+$version = '4.0.0'
 dotnet add package SuirenSDK.RDP --version $version --source https://api.nuget.org/v3/index.json
 dotnet build -c Release
 ```
 
-バージョンを固定する場合はプロジェクト内の参照に `Version="[4.0.0-rc.1]"` と指定します。nuget.org からの取得に GitHub のトークンは不要です。GitHub Packages を使う場合の認証は別です。
+バージョンを固定する場合はプロジェクト内の参照に `Version="[4.0.0]"` と指定します。nuget.org からの取得に GitHub のトークンは不要です。GitHub Packages を使う場合の認証は別です。
 
 ## 機能を選ぶ
 
@@ -53,7 +53,7 @@ await mock.PresentAsync((frame, token) =>
 Release の `SHA256SUMS.txt` と ZIP を同じフォルダーに保存します。PowerShell で次を実行します。ARM64 の場合は `win-arm64` に変更します。ZIP は .NET 10 ランタイムが必要です。nuget.org の署名後にはパッケージ全体のバイト列が変わることがあります。配布工程では署名前の nupkg と復元後の SDK DLL を別々に照合します。
 
 ```powershell
-$version = '4.0.0-rc.1'
+$version = '4.0.0'
 $rid = 'win-x64'
 $file = "SuirenSDK-RDP-v$version-$rid.zip"
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()

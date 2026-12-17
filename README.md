@@ -1,14 +1,18 @@
 # SuirenSDK-RDP
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[プレビュー版 4.0.0-rc.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v4.0.0-rc.1) では、SDK と Windows x64・ARM64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 4.0.0](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v4.0.0) では、SDK と Windows x64・ARM64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 4.0.0-rc.1 の検証範囲
+## 4.0.0 の検証範囲
+
+### 4.0.0　Windows 向け RDP クライアント SDK 4.0
+
+3.0 から、接続プロファイル、複数セッションと復旧、回線品質、GPU への転送、モニター選択、閲覧専用、ペン・タッチ、ファイル転送、PCM 変換、RemoteApp のウィンドウ操作、アプリ専用チャネル、記録とオフライン試験を追加しました。SDK は GUI 非依存で、NuGet は 1 パッケージです。テスト用 CLI は Windows x64・ARM64 向けに分けています。ARM64 はクロスビルドまで、RDS・GPU 実機などは未検証です。[導入と検証の範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) をご確認ください。
 
 ### 4.0.0-rc.1　4.0 の移行手順と最終互換性検査
 
 ClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。
 
-[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0-rc.1/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。
+[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。
 
 ### 4.0.0-beta.2　描画待ちの集約と連続動作の確認
 
@@ -117,7 +121,7 @@ Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA �
 | SDK の公開 API | `tests/SuirenSDK.RDP.Tests/PublicApi.txt` に型・メンバー・引数名・既定値を固定し、通常テストで差分を検出します。 |
 | 配布物 | Windows CI で CLI の展開、合成画像の描画、パッケージだけを参照するコンシューマーを検証します。GitHub Packages と nuget.org から復元した SDK をリリース版と照合します。 |
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
-| 4.0.0-rc.1 で実機未検証の項目 | 基本接続とログオン、ARM64、ペンとタッチ、証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
+| 4.0.0 で実機未検証の項目 | 基本接続とログオン、ARM64、ペンとタッチ、証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
 ## 機能別の利用方法
 
@@ -299,7 +303,7 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 .NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
 
 ```sh
-dotnet add package SuirenSDK.RDP --version 4.0.0-rc.1 --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version 4.0.0 --source https://api.nuget.org/v3/index.json
 ```
 
 GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
@@ -321,7 +325,7 @@ GitHub Packages で読み取り権限を持つアカウントで認証してく�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[4.0.0-rc.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[4.0.0]" />
 </ItemGroup>
 ```
 

@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0-rc.1",
-  "previousVersion": "4.0.0-beta.2",
-  "baseCommit": "327fa4902bf7edb934cbef889b3d7bbfd6abf2b21e9cab49085793541a438e0e",
-  "notes": "## SuirenSDK.RDP 4.0.0-rc.1　4.0 の移行手順と最終互換性検査\n\n[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0-rc.1/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。\n\nClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "4.0.0",
+  "previousVersion": "4.0.0-rc.1",
+  "baseCommit": "950c46afd2e0a3988daca80889662a8c56c2adafe647dcb9e771941c0beedbfe",
+  "notes": "## SuirenSDK.RDP 4.0.0　Windows 向け RDP クライアント SDK 4.0\n\n3.0 から、接続プロファイル、複数セッションと復旧、回線品質、GPU への転送、モニター選択、閲覧専用、ペン・タッチ、ファイル転送、PCM 変換、RemoteApp のウィンドウ操作、アプリ専用チャネル、記録とオフライン試験を追加しました。SDK は GUI 非依存で、NuGet は 1 パッケージです。テスト用 CLI は Windows x64・ARM64 向けに分けています。ARM64 はクロスビルドまで、RDS・GPU 実機などは未検証です。[導入と検証の範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) をご確認ください。\n\nClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
