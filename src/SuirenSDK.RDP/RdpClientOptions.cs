@@ -19,6 +19,7 @@ public sealed record RdpClientOptions
     public RdpLicenseOptions? Licensing { get; init; }
     /// <summary>For a new, explicitly authorized connection to a verified broker target.</summary>
     public uint? BrokerSessionId { get; init; }
+    public int? ReceiveBytesPerSecond { get; init; }
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 768;
     /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>
@@ -132,6 +133,8 @@ public sealed record RdpClientOptions
             if (EnableReliableUdp || TcpRetryCount != 0 || OnRevocationUnavailable is not null || OnSelfSignedCertificate is not null)
                 throw new ArgumentException("Gateway requires strict validation and no direct TCP retry or UDP.");
         }
+        if (ReceiveBytesPerSecond is < 16384 or > 1000000000 || ReceiveBytesPerSecond.HasValue && EnableReliableUdp)
+            throw new ArgumentOutOfRangeException(nameof(ReceiveBytesPerSecond));
         if (!MonitorLayout.Fits(Width, Height))
             throw new ArgumentOutOfRangeException(nameof(Width), "Unsupported desktop dimensions.");
         if (BitsPerPixel is not (16 or 24 or 32)) throw new ArgumentOutOfRangeException(nameof(BitsPerPixel));

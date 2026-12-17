@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    if (new RdpConnectionQuality(null,null,null).UdpRetransmissionRatio.HasValue) throw new Exception();
+}
+
+{
     if (new RdpRecoveryPolicy().Timeout <= TimeSpan.Zero || new RdpClientOptions().TcpRetryDelay.TotalMilliseconds!=250) throw new Exception();
 }
 

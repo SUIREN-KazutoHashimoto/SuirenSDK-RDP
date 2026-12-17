@@ -108,7 +108,7 @@ public sealed partial class RdpSession
 
 /// <summary>Coalesce dirty regions while applying all received events to the caller's desktop.
 /// Access pixels only on the desktop owner thread. This object stores no pixels.</summary>
-public sealed class RdpPaintQueue
+public sealed partial class RdpPaintQueue
 {
     private readonly object gate = new();
     private bool paused;

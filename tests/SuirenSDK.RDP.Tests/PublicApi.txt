@@ -184,6 +184,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnRevocationUnavailable() []
   System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnSelfSignedCertificate init
   System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnSelfSignedCertificate() []
+  System.Nullable`1[System.Int32] ReceiveBytesPerSecond init
+  System.Nullable`1[System.Int32] get_ReceiveBytesPerSecond() []
   System.Nullable`1[System.UInt32] BrokerSessionId init
   System.Nullable`1[System.UInt32] get_BrokerSessionId() []
   System.String ClientName init
@@ -226,6 +228,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_Licensing(SuirenSDK.RDP.RdpLicenseOptions) [value]
   Void set_OnRevocationUnavailable(System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
   Void set_OnSelfSignedCertificate(System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
+  Void set_ReceiveBytesPerSecond(System.Nullable`1[System.Int32]) [value]
   Void set_ReceivePointerUpdates(Boolean) [value]
   Void set_RemoteAppAlias(System.String) [value]
   Void set_RequireKerberosForDelegation(Boolean) [value]
@@ -390,6 +393,30 @@ sealed SuirenSDK.RDP.RdpClipboardText : SuirenSDK.RDP.RdpEvent
   Void set_Text(System.String) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
+sealed SuirenSDK.RDP.RdpConnectionQuality : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionQuality]
+  Boolean Equals(SuirenSDK.RDP.RdpConnectionQuality) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 RecommendedFramesPerSecond
+  Int32 get_RecommendedFramesPerSecond() []
+  SuirenSDK.RDP.RdpConnectionQuality <Clone>$() []
+  System.Nullable`1[System.Double] UdpRetransmissionRatio
+  System.Nullable`1[System.Double] get_UdpRetransmissionRatio() []
+  System.Nullable`1[System.Int64] UdpRetransmissions init
+  System.Nullable`1[System.Int64] UdpTransmissions init
+  System.Nullable`1[System.Int64] get_UdpRetransmissions() []
+  System.Nullable`1[System.Int64] get_UdpTransmissions() []
+  System.Nullable`1[System.TimeSpan] TcpRoundTrip init
+  System.Nullable`1[System.TimeSpan] get_TcpRoundTrip() []
+  System.String ToString() []
+  Void .ctor(System.Nullable`1[System.TimeSpan], System.Nullable`1[System.Int64], System.Nullable`1[System.Int64]) [TcpRoundTrip, UdpTransmissions, UdpRetransmissions]
+  Void Deconstruct(System.Nullable`1[System.TimeSpan] ByRef, System.Nullable`1[System.Int64] ByRef, System.Nullable`1[System.Int64] ByRef) [TcpRoundTrip, UdpTransmissions, UdpRetransmissions]
+  Void set_TcpRoundTrip(System.Nullable`1[System.TimeSpan]) [value]
+  Void set_UdpRetransmissions(System.Nullable`1[System.Int64]) [value]
+  Void set_UdpTransmissions(System.Nullable`1[System.Int64]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpConnectionQuality, SuirenSDK.RDP.RdpConnectionQuality) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpConnectionQuality, SuirenSDK.RDP.RdpConnectionQuality) [left, right]
 sealed SuirenSDK.RDP.RdpConnectionSecurity : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionSecurity]
   Boolean Equals(SuirenSDK.RDP.RdpConnectionSecurity) [other]
@@ -828,6 +855,7 @@ sealed SuirenSDK.RDP.RdpNegotiationException : System.IO.IOException
 sealed SuirenSDK.RDP.RdpPaintQueue : System.Object
   Boolean Paused
   Boolean TryTake(SuirenSDK.RDP.RdpRegion ByRef) [region]
+  Boolean TryTakeAtRate(Int32, SuirenSDK.RDP.RdpRegion ByRef) [framesPerSecond, region]
   Boolean get_Paused() []
   Void .ctor() []
   Void Enqueue(SuirenSDK.RDP.RdpPresentation) [frame]
@@ -1187,6 +1215,8 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   Boolean IsClosed
   Boolean get_IsActive() []
   Boolean get_IsClosed() []
+  SuirenSDK.RDP.RdpConnectionQuality ConnectionQuality
+  SuirenSDK.RDP.RdpConnectionQuality get_ConnectionQuality() []
   SuirenSDK.RDP.RdpConnectionSecurity Security
   SuirenSDK.RDP.RdpConnectionSecurity get_Security() []
   SuirenSDK.RDP.RdpGraphicsStatistics GraphicsStatistics

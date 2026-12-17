@@ -21,6 +21,8 @@ internal sealed class ReliableUdpStream : Stream
     private uint source, coded, contiguous, highest;
     private int buffered, advertised, history = 1, disposed;
     private bool acknowledged = true, cwr, congestion;
+    private long transmissions, retransmissions;
+    internal (long Data,long Retries) Counters { get { lock(gate) return (transmissions,retransmissions); } }
     private long lastSeen, lastSent;
     private int retry = 500;
     private ReadOnlyMemory<byte> current;
@@ -270,6 +272,7 @@ internal sealed class ReliableUdpStream : Stream
                 }
                 if (attempt >= 5) throw new TimeoutException("Reliable UDP acknowledgement timed out.");
                 await Send(Packet(chunk.Span), lifetime.Token).ConfigureAwait(false);
+                lock (gate) { transmissions++; if (attempt > 0) retransmissions++; }
                 try
                 {
                     await signal.WaitAsync(TimeSpan.FromMilliseconds(Math.Min(4000, retry << attempt)), lifetime.Token)

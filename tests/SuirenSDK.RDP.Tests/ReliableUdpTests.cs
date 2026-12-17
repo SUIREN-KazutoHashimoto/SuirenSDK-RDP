@@ -192,6 +192,7 @@ internal static class ReliableUdpTests
         Set(receipt,0,++sequence);
         await peer.SendAsync(receipt,address,token);
         await write;
+        McsTests.Check(stream.Counters is { Data: >= 3, Retries: >= 1 }, "UDP measurement includes a deliberate retransmission");
         McsTests.Check(first.Length == 1044 && end.Length == 46 && Number(end,16) == sequence,
             "UDP reliable write segments at the limit and waits for all acknowledgements");
     }

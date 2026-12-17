@@ -1,6 +1,6 @@
 {
-  "version": "3.3.0",
-  "previousVersion": "3.2.0",
-  "baseCommit": "3581b34b98856d6302b5e94f4b144650d7c76e706a2cdcc902a7348722c412b9",
-  "notes": "## SuirenSDK.RDP 3.3.0　通信復旧と再接続\n\n`RdpSessionManager.RecoverAsync` を通信断またはタイムアウト後に呼ぶと、ネットワーク復帰を待って同じ接続先へ接続します。VPN やスリープ復帰時には `RdpRecoveryPolicy.WaitForNetworkAsync` にアプリの準備完了処理を渡せます。自動再試行は認証前の TCP 確立だけです。`TcpRetryCount` と `TcpRetryDelay` は回数と初回待ち時間を指定します。再接続先で既存のデスクトップに戻れるかはサーバーの設定によります。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.4.0",
+  "previousVersion": "3.3.0",
+  "baseCommit": "8a1508c05570eacdfda08611cd7d808b5c272512b4978479f492ffdd72cb72b0",
+  "notes": "## SuirenSDK.RDP 3.4.0　通信品質の計測と描画レート制御\n\n`session.ConnectionQuality` は Windows 直結時の TCP 往復時間と、利用可能なら信頼性付き UDP のデータグラム送信数・再送数を返します。取得不能な値は null です。再送割合は損失率の推定値ではありません。`RdpSessionSample.TryMeasureSince` の実効転送量と合わせ、`RdpPaintQueue.TryTakeAtRate` に `RecommendedFramesPerSecond` を渡すと回線状況に応じて描画を間引けます。`ReceiveBytesPerSecond` は TLS 内の主経路で受け取るアプリデータに上限を設定します。追加 UDP 経路との併用はできません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

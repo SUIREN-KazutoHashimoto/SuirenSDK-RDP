@@ -72,7 +72,7 @@ public static partial class RdpClient
     {
         Stream? transport = null;
         RemoteGuardChannel? guard = null;
-        Socket? socket = null;
+        Socket? socket = null, direct = null;
         ReliableTunnel? tunnel = null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
@@ -104,6 +104,7 @@ public static partial class RdpClient
                     (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token, options.TcpRetryDelay).ConfigureAwait(false);
                 address = ((IPEndPoint)socket.LocalEndPoint!).Address;
                 peer = (IPEndPoint)socket.RemoteEndPoint!;
+                direct = socket;
                 transport = new NetworkStream(socket, ownsSocket: true);
                 socket = null;
                 progress?.Report(RdpStage.TcpConnected);
@@ -131,6 +132,7 @@ public static partial class RdpClient
             }
             // Extended client data blocks require EXTENDED_CLIENT_DATA_SUPPORTED.
             var offered = options.EnableReliableUdp && (flags & 1) == 0 ? options with { EnableReliableUdp = false } : options;
+            if (options.ReceiveBytesPerSecond is int rate) transport = new PacedStream(transport,rate);
             var mcs = await McsConnection.OpenAsync(transport, offered, deadline.Token, progress).ConfigureAwait(false);
             if (options.EnableReliableUdp)
             {
@@ -141,7 +143,7 @@ public static partial class RdpClient
                 }
                 else progress?.Report(RdpStage.ReliableUdpUnavailable);
             }
-            mcs = mcs with { Security = secured.Security, Tunnel = tunnel, Guard = guard };
+            mcs = mcs with { DirectSocket = direct, Security = secured.Security, Tunnel = tunnel, Guard = guard };
             progress?.Report(RdpStage.ChannelsJoined);
             var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
             tunnel = null;

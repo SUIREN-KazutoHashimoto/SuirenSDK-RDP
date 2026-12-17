@@ -17,13 +17,21 @@ internal sealed class ReliableTunnel(Func<CancellationToken, Task<Stream>> conne
     private readonly CancellationTokenSource stop = new();
     private Task<(bool FastPath, byte[] Payload)>? tcp;
     private Task<byte[]>? udp;
+    internal ReliableUdpStream? Transport { get; private set; }
     internal bool Ready => stream is not null;
 
     // Capture only the authenticated endpoint, never a credential or the main session.
     internal static ReliableTunnel ForPeer(IPEndPoint peer, string host, byte[] primary, IProgress<RdpStage>? progress) =>
-        new(token => OpenTlsAsync(peer, host, primary, token), progress);
+        Create(peer,host,primary,progress);
 
-    internal static async Task<Stream> OpenTlsAsync(IPEndPoint peer, string host, byte[] primary, CancellationToken token)
+    private static ReliableTunnel Create(IPEndPoint peer,string host,byte[] primary,IProgress<RdpStage>? progress)
+    {
+        ReliableTunnel? tunnel = null;
+        tunnel = new(token => OpenTlsAsync(peer,host,primary,token,raw => tunnel!.Transport = raw),progress);
+        return tunnel;
+    }
+
+    internal static async Task<Stream> OpenTlsAsync(IPEndPoint peer, string host, byte[] primary, CancellationToken token, Action<ReliableUdpStream>? ready = null)
     {
         var raw = await ReliableUdpStream.ConnectAsync(peer, token).ConfigureAwait(false);
         var tls = new SslStream(raw, false);
@@ -41,6 +49,7 @@ internal sealed class ReliableTunnel(Func<CancellationToken, Task<Stream>> conne
             if (!tls.IsSigned || !tls.IsEncrypted || tls.RemoteCertificate is not { } cert ||
                 !cert.GetRawCertData().AsSpan().SequenceEqual(primary))
                 throw new AuthenticationException("Reliable UDP certificate mismatch.");
+            ready?.Invoke(raw);
             return tls;
         }
         catch { tls.Dispose(); throw; }
