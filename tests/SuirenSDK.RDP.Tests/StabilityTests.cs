@@ -89,6 +89,9 @@ internal static class StabilityTests
         if (sample.Traffic.ReceivedPackets != n || sample.Traffic.SentPackets != 3L*n ||
             sample.Graphics.Pixels != 40000L*n || sample.Graphics.Rectangles != n)
             throw new Exception("Synthetic counter drift.");
+        var preview = RdpScreenCapture.Copy(desktop, new(0,0,200,200), 25);
+        if (preview.Width != 25 || preview.Height != 25 || preview.Bgra32.Span[^2] != 255)
+            throw new Exception("Synthetic preview drift.");
     }
 
     private sealed class BusyPeer(byte[] frame, CancellationTokenSource stop) : MemoryStream(frame)

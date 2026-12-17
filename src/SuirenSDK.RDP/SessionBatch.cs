@@ -123,6 +123,8 @@ public sealed partial class RdpPaintQueue
         {
             var r = frame.DirtyRegion;
             int w = frame.Desktop.Width, h = frame.Desktop.Height;
+            if (r.Width < 0 || r.Height < 0 || r.X < 0 || r.Y < 0 || r.Width > w - r.X || r.Height > h - r.Y)
+                throw new ArgumentException("Invalid dirty region.");
             if (width != w || height != h)
             {
                 (width,height) = (w,h);
@@ -130,8 +132,6 @@ public sealed partial class RdpPaintQueue
             }
             else if (!r.IsEmpty)
             {
-                if (r.Width < 0 || r.Height < 0 || r.X < 0 || r.Y < 0 || r.Width > w - r.X || r.Height > h - r.Y)
-                    throw new ArgumentException("Invalid dirty region.");
                 if (pending.IsEmpty) pending = r;
                 else
                 {

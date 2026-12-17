@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0-beta.1",
-  "previousVersion": "3.20.0",
-  "baseCommit": "491349f616264b7e283bbbb27f4bad02b7480454c7ece0afe5f65e85dee5f983",
-  "notes": "## SuirenSDK.RDP 4.0.0-beta.1　Windows ARM64 用の検証 CLI と統合確認\n\n検証用 ZIP に `win-arm64` を追加しました。`win-x64` と同じマネージド DLL を使い、CPU に合わせて起動ファイルを分けています。NuGet は引き続き `SuirenSDK.RDP` 1 パッケージです。ARM64 版はクロスビルド、PE のアーキテクチャ検査、共通 DLL のハッシュ比較までです。ARM64 実機の動作は未検証です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "4.0.0-beta.2",
+  "previousVersion": "4.0.0-beta.1",
+  "baseCommit": "d4c208306408d0294d7c783c6f8d65d41fb689eb38d6ebcdb9af93db569be8a4",
+  "notes": "## SuirenSDK.RDP 4.0.0-beta.2　描画待ちの集約と連続動作の確認\n\n`RdpPaintQueue` は初回やリサイズ直後にも変更範囲を検査します。画面の一時停止中に大量の更新が来ても保留するのは再描画領域 1 件です。連続試験には受信カウンターと縮小画像の検証を追加しました。`--benchmark` は単色の合成画像で復号・コピーを計測します。実機でのフレームレートを表す数値ではありません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
