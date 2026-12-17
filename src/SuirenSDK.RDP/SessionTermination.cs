@@ -53,6 +53,7 @@ public sealed partial class RdpSession
     private bool BeginClose(RdpTermination status)
     {
         if (Interlocked.Exchange(ref closed, 1) != 0) return false;
+        Volatile.Write(ref endedAt, System.Diagnostics.Stopwatch.GetTimestamp());
         completion.TrySetResult(status);
         return true;
     }

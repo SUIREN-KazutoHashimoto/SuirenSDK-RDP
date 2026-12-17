@@ -2,7 +2,11 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 3.1.0 の対応範囲
+## 3.2.0 の対応範囲
+
+### 3.2.0　複数セッションの管理と描画の一時停止
+
+`RdpSessionManager(capacity)` で登録枠を設定できます。`OpenBatchAsync` は指定した接続処理を上限付きで実行し、全件成功後にまとめて登録します。失敗・中断時には今回の接続を閉じます。`RemoveBatchAsync` で選択した接続だけを閉じられます。`Uptime` と `InputIdleTime` はクライアント側の経過時間です。`RdpPaintQueue` で受信を継続したまま描画を止め、再開時に更新領域を取り出せます。
 
 ### 3.1.0　接続プロファイル
 
@@ -161,4 +165,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.1.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.2.0)

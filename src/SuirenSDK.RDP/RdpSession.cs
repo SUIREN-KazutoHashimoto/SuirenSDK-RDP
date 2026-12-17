@@ -310,7 +310,11 @@ public sealed partial class RdpSession : IAsyncDisposable
             if (deactivated || !ReferenceEquals(share, expected))
                 throw new InactiveSessionException();
             var payload = encode();
-            if (payload.Length != 0) await share.SendDataAsync(type, payload, token).ConfigureAwait(false);
+            if (payload.Length != 0)
+            {
+                await share.SendDataAsync(type, payload, token).ConfigureAwait(false);
+                if (type == 28) Volatile.Write(ref lastInput, System.Diagnostics.Stopwatch.GetTimestamp());
+            }
         }
         catch (InactiveSessionException) { throw; }
         catch (Exception error)

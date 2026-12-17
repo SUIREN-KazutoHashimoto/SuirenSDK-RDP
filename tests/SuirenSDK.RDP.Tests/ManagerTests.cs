@@ -2,13 +2,13 @@ using SuirenSDK.RDP;
 
 internal static class ManagerTests
 {
-    private static RdpSession Session(byte[]? bytes = null)
+    internal static RdpSession Session(byte[]? bytes = null)
     {
         var mcs = new McsConnection(new ScriptedStream(bytes ?? []), 1010, 1007);
         return new RdpSession(new(mcs, 1, 1002, new(200, 200, 16)), new(mcs));
     }
 
-    private static async Task LoseAsync(RdpSession session)
+    internal static async Task LoseAsync(RdpSession session)
     {
         try { await session.ReadEventAsync(); throw new Exception(); }
         catch (RdpException ex) when (ex.Error == RdpError.Disconnected) { }

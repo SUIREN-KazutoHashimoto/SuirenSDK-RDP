@@ -9,7 +9,7 @@ public sealed record RdpSessionStatus(Guid Id, bool IsActive, RdpTermination? Te
 }
 
 /// <summary>Owns independent sessions. Identifiers are local and remain stable across explicit reconnection.</summary>
-public sealed class RdpSessionManager : IAsyncDisposable
+public sealed partial class RdpSessionManager : IAsyncDisposable
 {
     private sealed class Entry(RdpSession session)
     {
@@ -30,6 +30,7 @@ public sealed class RdpSessionManager : IAsyncDisposable
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposing is not null, this);
+            if (entries.Count >= Capacity - reserved) throw new InvalidOperationException("Session capacity exceeded.");
             if (session.IsClosed || entries.Values.Any(e => ReferenceEquals(e.Session, session)))
                 throw new InvalidOperationException("A live unmanaged session is required.");
             var id = Guid.NewGuid();
@@ -138,6 +139,7 @@ public sealed class RdpSessionManager : IAsyncDisposable
     {
         TaskCompletionSource done;
         Entry[] snapshot;
+        Task[] pending;
         lock (gate)
         {
             if (disposing is not null) return new(disposing);
@@ -145,18 +147,20 @@ public sealed class RdpSessionManager : IAsyncDisposable
             disposing = done.Task;
             snapshot = entries.Values.ToArray();
             entries.Clear();
+            pending = batches.ToArray();
         }
-        return new(CloseAsync(snapshot, done));
+        return new(CloseAsync(snapshot, pending, done));
     }
 
-    private static async Task CloseAsync(Entry[] snapshot, TaskCompletionSource done)
+    private async Task CloseAsync(Entry[] snapshot, Task[] pending, TaskCompletionSource done)
     {
         try
         {
-            await Task.WhenAll(snapshot.Select(StopAsync)).ConfigureAwait(false);
+            await Task.WhenAll(snapshot.Select(StopAsync).Concat(pending).Append(closing.CancelAsync())).ConfigureAwait(false);
             done.TrySetResult();
         }
         catch (Exception ex) { done.TrySetException(ex); }
+        finally { closing.Dispose(); }
         await done.Task.ConfigureAwait(false);
     }
 }

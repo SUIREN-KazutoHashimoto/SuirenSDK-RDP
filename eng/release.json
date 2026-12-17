@@ -1,6 +1,6 @@
 {
-  "version": "3.1.0",
-  "previousVersion": "3.0.0",
-  "baseCommit": "5c6ce700009cee6ea6ddecde7675b5ece73a41cbcf5c0776766bdc25dc33e54c",
-  "notes": "## SuirenSDK.RDP 3.1.0　接続プロファイル\n\n`RdpProfile.Load` は Windows の .rdp と JSON の接続先、ポート、解像度、色深度を読み込みます。テンプレートは第 2 引数で指定できます。クライアント名とキーボード配列は JSON で保存できます。`ToOptions()` で設定を検証し、接続前に `Host` と `Port` を利用者が確認してください。対象外の .rdp 項目は破棄し、ゲートウェイ必須や署名付きのファイルは直接接続に変換しません。資格情報、転送設定、証明書例外を取り込みません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.2.0",
+  "previousVersion": "3.1.0",
+  "baseCommit": "dfa75b5bb3258d5942bba99e4637a54f5b9f4d8a7c0aaed2660de40f9c15d6a0",
+  "notes": "## SuirenSDK.RDP 3.2.0　複数セッションの管理と描画の一時停止\n\n`RdpSessionManager(capacity)` で登録枠を設定できます。`OpenBatchAsync` は指定した接続処理を上限付きで実行し、全件成功後にまとめて登録します。失敗・中断時には今回の接続を閉じます。`RemoveBatchAsync` で選択した接続だけを閉じられます。`Uptime` と `InputIdleTime` はクライアント側の経過時間です。`RdpPaintQueue` で受信を継続したまま描画を止め、再開時に更新領域を取り出せます。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

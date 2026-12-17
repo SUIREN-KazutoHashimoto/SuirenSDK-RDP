@@ -2,6 +2,11 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    await using var manager = new RdpSessionManager(1);
+    if(manager.Capacity != 1 || new RdpPaintQueue().TryTake(out _)) throw new Exception();
+}
+
+{
     var profile = RdpProfile.Parse("full address:s:server.example.org:3391");
     if (RdpProfile.FromJson(profile.ToJson()) != profile || profile.ToOptions().EnableClipboardFiles)
         throw new Exception("Invalid profile isolation.");

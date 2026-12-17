@@ -822,6 +822,13 @@ sealed SuirenSDK.RDP.RdpNegotiationException : System.IO.IOException
   implements System.Runtime.Serialization.ISerializable
   System.Nullable`1[System.UInt32] ServerFailureCode
   System.Nullable`1[System.UInt32] get_ServerFailureCode() []
+sealed SuirenSDK.RDP.RdpPaintQueue : System.Object
+  Boolean Paused
+  Boolean TryTake(SuirenSDK.RDP.RdpRegion ByRef) [region]
+  Boolean get_Paused() []
+  Void .ctor() []
+  Void Enqueue(SuirenSDK.RDP.RdpPresentation) [frame]
+  Void set_Paused(Boolean) [value]
 sealed SuirenSDK.RDP.RdpPcmFormat : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpPcmFormat]
   Boolean Equals(SuirenSDK.RDP.RdpPcmFormat) [other]
@@ -1200,6 +1207,10 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask SendWheelAsync(Int32, Int32, Int32, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
   System.Threading.Tasks.ValueTask SynchronizeKeyboardAsync(SuirenSDK.RDP.RdpToggleKeys, System.Threading.CancellationToken) [toggles, token=default]
   System.Threading.Tasks.ValueTask`1[SuirenSDK.RDP.RdpEvent] ReadEventAsync(System.Threading.CancellationToken) [token=default]
+  System.TimeSpan InputIdleTime
+  System.TimeSpan Uptime
+  System.TimeSpan get_InputIdleTime() []
+  System.TimeSpan get_Uptime() []
 sealed SuirenSDK.RDP.RdpSessionDeactivated : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionDeactivated]
@@ -1262,13 +1273,18 @@ sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
   static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpSessionInfo) [left, right]
 sealed SuirenSDK.RDP.RdpSessionManager : System.Object
   implements System.IAsyncDisposable
+  Int32 Capacity
+  Int32 get_Capacity() []
   SuirenSDK.RDP.RdpSession Get(System.Guid) [id]
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpSessionStatus] Snapshot() []
   System.Guid Add(SuirenSDK.RDP.RdpSession) [session]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Guid, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [id, credential, options, progress=default, cancellationToken=default]
+  System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[System.Guid]] OpenBatchAsync(System.Collections.Generic.IReadOnlyList`1[System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession]]], Int32, System.Threading.CancellationToken) [factories, maxConcurrent=4, cancellationToken=default]
+  System.Threading.Tasks.Task`1[System.Int32] RemoveBatchAsync(System.Collections.Generic.IEnumerable`1[System.Guid]) [ids]
   System.Threading.Tasks.ValueTask DisposeAsync() []
   System.Threading.Tasks.ValueTask`1[System.Boolean] RemoveAsync(System.Guid) [id]
   Void .ctor() []
+  Void .ctor(Int32) [capacity]
 sealed SuirenSDK.RDP.RdpSessionRates : System.ValueType
   implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionRates]
   Boolean Equals(SuirenSDK.RDP.RdpSessionRates) [other]
