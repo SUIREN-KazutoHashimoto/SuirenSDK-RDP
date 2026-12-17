@@ -187,6 +187,7 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
                     for (int i = 3; i < snapshot.Data.Length; i += 4) snapshot.Data[i] = 255;
                     output.Add(new(surface.X + r.X, surface.Y + r.Y, w, h, snapshot.Data));
                 }
+                remote.EndFrame();
                 frame = null;
                 work = 0;
                 return new(id, ++decoded, output);

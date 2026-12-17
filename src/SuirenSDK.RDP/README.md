@@ -2,17 +2,21 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 4.0.0 の対応範囲
+## 4.0.1-preview.1 の対応範囲
+
+### 4.0.1-preview.1　Progressive の差分描画と受信診断
+
+RemoteFX Progressive の差分更新の基準を描画面ごとに保持します。画質を更新するための情報はコーデックの削除時に破棄します。領域数の予告が実際より多い場合、同じフレームの複数領域がタイルを共有する場合にも対応しました。Progressive デコーダー内での切断時は `Command=2 Codec=9` に加えて `Check=Progressive…` でどの検査に失敗したか確認できます。固定 1920×1080 の合成試験で再現したパターンを修正しました。実機での再確認は未完了です。接続を終了したときの入力処理と SDK 版の確認方法をガイドに追加しました。
 
 ### 4.0.0　Windows 向け RDP クライアント SDK 4.0
 
-3.0 から、接続プロファイル、複数セッションと復旧、回線品質、GPU への転送、モニター選択、閲覧専用、ペン・タッチ、ファイル転送、PCM 変換、RemoteApp のウィンドウ操作、アプリ専用チャネル、記録とオフライン試験を追加しました。SDK は GUI 非依存で、NuGet は 1 パッケージです。テスト用 CLI は Windows x64・ARM64 向けに分けています。ARM64 はクロスビルドまで、RDS・GPU 実機などは未検証です。[導入と検証の範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) をご確認ください。
+3.0 から、接続プロファイル、複数セッションと復旧、回線品質、GPU への転送、モニター選択、閲覧専用、ペン・タッチ、ファイル転送、PCM 変換、RemoteApp のウィンドウ操作、アプリ専用チャネル、記録とオフライン試験を追加しました。SDK は GUI 非依存で、NuGet は 1 パッケージです。テスト用 CLI は Windows x64・ARM64 向けに分けています。ARM64 はクロスビルドまで、RDS・GPU 実機などは未検証です。[導入と検証の範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1-preview.1/docs/validation-4.0.md) をご確認ください。
 
 ### 4.0.0-rc.1　4.0 の移行手順と最終互換性検査
 
 ClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。
 
-[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。
+[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1-preview.1/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。
 
 ### 4.0.0-beta.2　描画待ちの集約と連続動作の確認
 
@@ -112,7 +116,7 @@ Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA �
 
 `RdpProfile.Load` は Windows の .rdp と JSON の接続先、ポート、解像度、色深度を読み込みます。テンプレートは第 2 引数で指定できます。クライアント名とキーボード配列は JSON で保存できます。`ToOptions()` で設定を検証し、接続前に `Host` と `Port` を利用者が確認してください。対象外の .rdp 項目は破棄し、ゲートウェイ必須や署名付きのファイルは直接接続に変換しません。資格情報、転送設定、証明書例外を取り込みません。
 
-[移行と確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) に、3.x からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
+[移行と確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1-preview.1/docs/validation-4.0.md) に、3.x からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Gateway 経由の接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
@@ -265,4 +269,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。複数の場合は `OfferClipboardFilesAsync` に最大 128 件、合計 16 MiB 以下を指定します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v4.0.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v4.0.1-preview.1)

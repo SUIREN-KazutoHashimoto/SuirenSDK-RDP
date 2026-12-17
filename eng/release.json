@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0",
-  "previousVersion": "4.0.0-rc.1",
-  "baseCommit": "950c46afd2e0a3988daca80889662a8c56c2adafe647dcb9e771941c0beedbfe",
-  "notes": "## SuirenSDK.RDP 4.0.0　Windows 向け RDP クライアント SDK 4.0\n\n3.0 から、接続プロファイル、複数セッションと復旧、回線品質、GPU への転送、モニター選択、閲覧専用、ペン・タッチ、ファイル転送、PCM 変換、RemoteApp のウィンドウ操作、アプリ専用チャネル、記録とオフライン試験を追加しました。SDK は GUI 非依存で、NuGet は 1 パッケージです。テスト用 CLI は Windows x64・ARM64 向けに分けています。ARM64 はクロスビルドまで、RDS・GPU 実機などは未検証です。[導入と検証の範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0/docs/validation-4.0.md) をご確認ください。\n\nClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "4.0.1-preview.1",
+  "previousVersion": "4.0.0",
+  "baseCommit": "1ed9b0e71ee55f2b1396a5aa8772b6551765c9e73f423ba564749b933638cbc0",
+  "notes": "## SuirenSDK.RDP 4.0.1-preview.1　Progressive の差分描画と受信診断\n\nRemoteFX Progressive の差分更新の基準を描画面ごとに保持します。画質を更新するための情報はコーデックの削除時に破棄します。領域数の予告が実際より多い場合、同じフレームの複数領域がタイルを共有する場合にも対応しました。Progressive デコーダー内での切断時は `Command=2 Codec=9` に加えて `Check=Progressive…` でどの検査に失敗したか確認できます。固定 1920×1080 の合成試験で再現したパターンを修正しました。実機での再確認は未完了です。接続を終了したときの入力処理と SDK 版の確認方法をガイドに追加しました。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は x64・ARM64 の検証用 CLI です。ARM64 はクロスビルドのみです。[導入と確認の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1-preview.1/docs/validation-4.0.md)"
 }

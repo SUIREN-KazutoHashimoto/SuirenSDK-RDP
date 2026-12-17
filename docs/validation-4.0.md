@@ -10,12 +10,12 @@
 4. 問題が起きた場合は接続を閉じ、以前の参照とロックファイルを一緒に戻して復元します。SDK は接続プロファイルや証明書ストアを自動で変更しません。
 
 ```powershell
-$version = '4.0.0'
+$version = '4.0.1-preview.1'
 dotnet add package SuirenSDK.RDP --version $version --source https://api.nuget.org/v3/index.json
 dotnet build -c Release
 ```
 
-バージョンを固定する場合はプロジェクト内の参照に `Version="[4.0.0]"` と指定します。nuget.org からの取得に GitHub のトークンは不要です。GitHub Packages を使う場合の認証は別です。
+バージョンを固定する場合はプロジェクト内の参照に `Version="[4.0.1-preview.1]"` と指定します。nuget.org からの取得に GitHub のトークンは不要です。GitHub Packages を使う場合の認証は別です。
 
 ## 機能を選ぶ
 
@@ -53,7 +53,7 @@ await mock.PresentAsync((frame, token) =>
 Release の `SHA256SUMS.txt` と ZIP を同じフォルダーに保存します。PowerShell で次を実行します。ARM64 の場合は `win-arm64` に変更します。ZIP は .NET 10 ランタイムが必要です。nuget.org の署名後にはパッケージ全体のバイト列が変わることがあります。配布工程では署名前の nupkg と復元後の SDK DLL を別々に照合します。
 
 ```powershell
-$version = '4.0.0'
+$version = '4.0.1-preview.1'
 $rid = 'win-x64'
 $file = "SuirenSDK-RDP-v$version-$rid.zip"
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
@@ -98,6 +98,33 @@ if ($LASTEXITCODE -ne 0) { throw 'Offline test failed' }
 仮想チャネルの受信では Receive=VirtualChannel の後の Check、Size、Limit、Total、Flags を確認します。描画方式の確定で Check=Capabilities が出た場合は Version と Flags が診断に使えます。
 
 ClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。
+
+## Progressive の途中で切断されたとき
+
+`Receive=Graphics`、`Command=2`、`Codec=9` の組み合わせ は RemoteFX Progressive の画像更新を指します。選択した描画モードと実際に受信する個々のコーデックが異なる場合もあります。次の表は `Check` の主な値です。
+
+| 値 | SDK が処理していた内容 |
+| --- | --- |
+| `ProgressiveFrame`、`ProgressiveBlock` | フレームの順序、ブロックの長さ |
+| `ProgressiveRegion`、`ProgressiveRectangle`、`ProgressiveTile` | 領域のサイズ、矩形の境界、タイルのヘッダー |
+| `ProgressiveDifference`、`ProgressiveUpgradeContext` | 差分の基準、画質を上げるための状態 |
+| `ProgressiveQuantizer`、`ProgressivePrecision` | 量子化テーブル、前回からのビット数の差 |
+| `ProgressiveRlgr`、`ProgressiveSrl`、`ProgressiveRaw` | 初回または差分の復号、画質向上時のランレングス符号または生ビットの復号 |
+
+実行中の SDK 版は次のコードで確認できます。`Graphics pipeline ready` のバージョンは描画プロトコルの番号です。描画コマンドのヘッダーが途中で切れている場合など、復号処理に入る前は `Check=Command` と表示されることがあります。
+
+```csharp
+using System.Reflection;
+using SuirenSDK.RDP;
+
+var sdk = typeof(RdpSession).Assembly;
+var version = sdk.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? sdk.GetName().Version?.ToString();
+Console.WriteLine($"SuirenSDK.RDP {version}");
+```
+
+受信エラーが起きると、受信側が呼び出し元に例外を返す前にセッションが閉じます。終了時には入力の受付を止めてください。送信前に `session.IsActive` を確認し、確認後に終了した場合に備えて送信時の `ObjectDisposedException` は `session.IsClosed` かつ `ObjectName == nameof(RdpSession)` の場合だけ終了処理として扱います。受信側の例外と `session.Completion` の終了理由は別途確認します。
+
+アプリから問い合わせる際は、実際に読み込んだ SDK のバージョンと `Receive`、`Check`、`Command`、`Codec` を控えてください。ユーザー名、接続先、画像、受信データは不要です。切り分けのため、同じ表示サイズで Classic に切り替えて新しい接続を試せます。
 
 ## 検証の範囲
 

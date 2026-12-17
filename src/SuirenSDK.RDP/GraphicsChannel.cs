@@ -171,7 +171,7 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
         {
             // Map only fixed local categories and protocol identifiers. Never
             // forward a decoder exception message, packet bytes or coordinates.
-            check = error.Message switch
+            check = RemoteFx.ProgressiveDiagnostic(error) ?? error.Message switch
             {
                 "Invalid NSCodec bitmap." => "NSCodec",
                 "Invalid ClearCodec stream." => "ClearCodec",

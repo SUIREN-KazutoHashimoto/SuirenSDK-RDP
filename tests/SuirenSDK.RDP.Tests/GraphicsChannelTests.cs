@@ -132,6 +132,146 @@ internal static class GraphicsChannelTests
         }
     }
 
+    private static byte[] Update(uint context, byte[] bytes, int surface = 1)
+    {
+        var body = RdpWire.Build(w =>
+        {
+            w.U16(surface); w.U16(9); w.Write(context); w.Write((byte)32);
+            w.Write(bytes.Length); w.Write(bytes);
+        });
+        return Cmd(2, Convert.ToHexString(body));
+    }
+
+    private static async Task ProgressiveInteropAsync()
+    {
+        byte[] open = [
+            .. Indication(1008,[0x50,0,1,0]),
+            .. Indication(1008,[0x10,1,.."Microsoft::Windows::RDS::Graphics\0"u8]),
+            .. Indication(1008,[0x30,1,0xe0,4,..Cmd(0x13,"040008000400000002000000"),
+                ..Cmd(9,"01008007380420"),..Cmd(15,"010000000000000000000000")])];
+        static byte[] Frame(params byte[] commands) =>
+            Indication(1008,[0x30,1,0xe0,4,..Cmd(11,"0000000001000000"),..commands,..Cmd(12,"01000000")]);
+        RdpSession Session(byte[] input)
+        {
+            var mcs = new McsConnection(new ScriptedStream([..open,..input]),1010,1007)
+            {
+                Channels=new Dictionary<string,int>{{"drdynvc",1008}}
+            };
+            var options = new RdpClientOptions { BitsPerPixel=32, GraphicsMode=RdpGraphicsMode.Progressive };
+            return new RdpSession(new(mcs,1,1002,new(1920,1080,32)),new(mcs),options:options);
+        }
+
+        var first = ProgressiveWire(0xccc6,true);
+        var upgrade = ProgressiveWire(0xccc7,true);
+        var difference = ProgressiveWire(0xccc5,true,true);
+        var delete = Cmd(3,"010009000000");
+        var start = Frame(Update(9,first));
+        var refine = Frame(Update(9,upgrade));
+        // Deleting codec 9 invalidates upgrades, not the reference for sub-band differencing.
+        await using (var session = Session([..start,..refine,..Frame([..delete,..Update(10,difference)])]))
+        {
+            _ = await session.ReadEventAsync();
+            foreach (byte luma in new byte[] {128,129,129})
+            {
+                var image = (RdpBitmap)await session.ReadEventAsync();
+                McsTests.Check(image is {Width:60,Height:61} && image.Bgra32.Span[0] == luma && session.IsActive,
+                    $"Progressive 1080p retains reference across codec lifetime, luma {luma}");
+            }
+        }
+
+        // MS-RDPEGFX 2.2.4.2.1.2–5. Late context, overstated region count,
+        // a shared tile in another region, and a duplicate FRAME_END.
+        var begin = Block(0xccc1,[1,0,0,0,3,0]);
+        var context = Block(0xccc3,[0,64,0,1]);
+        var shared = Block(0xccc4,[64,1,0,0,0,1,0,0,0,0,0,0, 62,0,1,0,2,0,61,0]);
+        var end = Block(0xccc2,[]);
+        byte[] combined = [..begin,..context,..first[12..^6],..shared,..end,..end];
+        await using (var session = Session(Frame(Update(4,combined))))
+        {
+            _ = await session.ReadEventAsync();
+            var image = (RdpBitmap)await session.ReadEventAsync();
+            McsTests.Check(image is {Width:62,Height:61} && image.Bgra32.Span[^4] == 128,
+                "Progressive shared region renders despite excess region count, late context and duplicate end");
+        }
+
+        var onlyShared = Update(9,[..first[..12],..shared,..end]);
+        await using (var session = Session([..Frame([..Update(9,first),..onlyShared]),..Frame(onlyShared),..refine]))
+        {
+            _ = await session.ReadEventAsync();
+            var combinedFrame = (RdpBitmap)await session.ReadEventAsync();
+            var nextFrame = (RdpBitmap)await session.ReadEventAsync();
+            McsTests.Check(combinedFrame.Width == 62 && combinedFrame.Bgra32.Span[^4] == 128 &&
+                nextFrame.Width == 60 && nextFrame.Bgra32.Span[0] == 129,
+                "Progressive shares tiles across commands only until END_FRAME");
+        }
+
+        async Task Invalid(byte[] input, string expected, bool afterStart = false)
+        {
+            await using var session = Session(afterStart ? [..start,..input] : input);
+            _ = await session.ReadEventAsync();
+            try
+            {
+                if (afterStart) _ = await session.ReadEventAsync();
+                _ = await session.ReadEventAsync();
+                throw new Exception("Accepted malformed progressive payload.");
+            }
+            catch (RdpException e) when (e.Error == RdpError.InvalidMessage)
+            {
+                McsTests.Check(e.Message.EndsWith($"Receive=Graphics Check=Progressive{expected} Command=2 Codec=9."),
+                    $"Progressive rejects {expected} with a fixed diagnostic");
+            }
+        }
+        // Input may be queued while the UI is still waiting for its receive
+        // error. Completion must retain the original protocol failure.
+        await using (var closing = Session([..start,..Frame([..delete,..Update(9,upgrade)])]))
+        {
+            _ = await closing.ReadEventAsync();
+            _ = await closing.ReadEventAsync();
+            try { _ = await closing.ReadEventAsync(); throw new Exception("Deleted context accepted."); }
+            catch (RdpException e) when (e.Error == RdpError.InvalidMessage)
+            {
+                McsTests.Check(closing.IsClosed && !closing.IsActive && closing.Completion.IsCompletedSuccessfully &&
+                    e.Message.Contains("Check=ProgressiveUpgradeContext"),
+                    "Progressive receive failure reports a closed session before further input");
+            }
+            try { await closing.SendKeyAsync(0x1e,true); throw new Exception("Input sent after shutdown."); }
+            catch (ObjectDisposedException e) when (e.ObjectName == nameof(RdpSession))
+            {
+                McsTests.Check((await closing.Completion).Reason == RdpDisconnectReason.ProtocolError,
+                    "Late input preserves the original graphics termination reason");
+            }
+        }
+        await Invalid(Frame([..delete,..Update(9,upgrade)]),"UpgradeContext",true);
+        await Invalid(Frame(Update(10,upgrade)),"UpgradeContext",true);
+        await Invalid(Frame([..Cmd(10,"0100"),..Cmd(9,"01008007380420"),..Update(9,difference)]),"Difference",true);
+        await Invalid(Frame([..Cmd(9,"02008007380420"),..Update(9,difference,2)]),"Difference",true);
+        await Invalid(Frame(Update(10,difference)),"Difference");
+        await Invalid(Frame(Update(9,first[..^1])),"Block");
+        await Invalid(Frame(Update(9,first[..^6])),"Frame");
+        var invalidLength = first.ToArray();
+        invalidLength[26]--;
+        await Invalid(Frame(Update(9,invalidLength)),"Region");
+        var truncated = first.ToArray();
+        truncated[74] = 1;
+        await Invalid(Frame(Update(9,truncated)),"Rlgr");
+        var brokenUpgrade = upgrade.ToArray();
+        brokenUpgrade[75] = 1;
+        await Invalid(Frame(Update(9,brokenUpgrade)),"Raw",true);
+        var highBand = first.ToArray();
+        highBand[44] = 0;
+        highBand[47] = 0x10;
+        await Invalid(Frame([..Update(9,highBand),..Update(9,upgrade)]),"Srl");
+        var invalidQuant = first.ToArray();
+        invalidQuant[44] = 9;
+        await Invalid(Frame(Update(9,invalidQuant)),"Quantizer");
+        var overflow = first.ToArray();
+        overflow[30] = 0xff; overflow[31] = 0xff;
+        await Invalid(Frame(Update(9,overflow)),"Rectangle");
+        var damaged = first.ToArray();
+        damaged[65] = 1;
+        await Invalid(Frame(Update(9,damaged)),"Quantizer");
+    }
+
     private static async Task LargeChannelAsync(RdpClientOptions options, byte[] confirm, byte[] start)
     {
         // Compare a full DATA_FIRST with a fragmented update with the
@@ -188,6 +328,7 @@ internal static class GraphicsChannelTests
         Compression();
         Codecs();
         Progressive();
+        await ProgressiveInteropAsync();
         var options = new RdpClientOptions { BitsPerPixel = 32, GraphicsMode = RdpGraphicsMode.RemoteFx, EnableAudioInput = true };
         McsTests.Check(!new RdpClientOptions().EnableGraphicsPipeline && options.ChannelNames.SequenceEqual(["drdynvc"]),
             "Graphics pipeline requires opt-in and shares one dynamic channel");
