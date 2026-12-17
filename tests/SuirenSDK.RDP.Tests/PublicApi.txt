@@ -85,6 +85,41 @@ sealed SuirenSDK.RDP.RdpAudioOutputReady : SuirenSDK.RDP.RdpEvent
   Void set_Formats(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat]) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpAudioOutputReady, SuirenSDK.RDP.RdpAudioOutputReady) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioOutputReady, SuirenSDK.RDP.RdpAudioOutputReady) [left, right]
+sealed SuirenSDK.RDP.RdpAudioPlayback : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioPlayback]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioPlayback) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioBlock Block init
+  SuirenSDK.RDP.RdpAudioBlock get_Block() []
+  SuirenSDK.RDP.RdpAudioPlayback <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Pcm init
+  System.ReadOnlyMemory`1[System.Byte] get_Pcm() []
+  System.String ToString() []
+  System.TimeSpan QueueDelay init
+  System.TimeSpan get_QueueDelay() []
+  Void .ctor(SuirenSDK.RDP.RdpAudioBlock, System.ReadOnlyMemory`1[System.Byte], System.TimeSpan) [Block, Pcm, QueueDelay]
+  Void Deconstruct(SuirenSDK.RDP.RdpAudioBlock ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef, System.TimeSpan ByRef) [Block, Pcm, QueueDelay]
+  Void set_Block(SuirenSDK.RDP.RdpAudioBlock) [value]
+  Void set_Pcm(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_QueueDelay(System.TimeSpan) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioPlayback, SuirenSDK.RDP.RdpAudioPlayback) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioPlayback, SuirenSDK.RDP.RdpAudioPlayback) [left, right]
+sealed SuirenSDK.RDP.RdpAudioPlayout : System.Object
+  Boolean Muted
+  Boolean TryQueue(SuirenSDK.RDP.RdpAudioBlock) [block]
+  Boolean TryTake(SuirenSDK.RDP.RdpAudioPlayback ByRef, Boolean) [playback, drain=False]
+  Boolean get_Muted() []
+  Double Gain
+  Double get_Gain() []
+  Int32 Count
+  Int32 get_Count() []
+  System.TimeSpan TargetDelay
+  System.TimeSpan get_TargetDelay() []
+  Void .ctor() []
+  Void Reset() []
+  Void set_Gain(Double) [value]
+  Void set_Muted(Boolean) [value]
 sealed SuirenSDK.RDP.RdpBitmap : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpBitmap]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -1069,6 +1104,14 @@ sealed SuirenSDK.RDP.RdpPaintQueue : System.Object
   Void .ctor() []
   Void Enqueue(SuirenSDK.RDP.RdpPresentation) [frame]
   Void set_Paused(Boolean) [value]
+sealed SuirenSDK.RDP.RdpPcmConverter : System.Object
+  Byte[] Convert(System.ReadOnlySpan`1[System.Byte]) [pcm]
+  SuirenSDK.RDP.RdpPcmFormat Input
+  SuirenSDK.RDP.RdpPcmFormat Output
+  SuirenSDK.RDP.RdpPcmFormat get_Input() []
+  SuirenSDK.RDP.RdpPcmFormat get_Output() []
+  Void .ctor(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [input, output]
+  Void Reset() []
 sealed SuirenSDK.RDP.RdpPcmFormat : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpPcmFormat]
   Boolean Equals(SuirenSDK.RDP.RdpPcmFormat) [other]
@@ -1088,6 +1131,8 @@ sealed SuirenSDK.RDP.RdpPcmFormat : System.Object
   Void set_SampleRate(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
+abstract sealed SuirenSDK.RDP.RdpPcmGain : System.Object
+  static Void Apply(System.Span`1[System.Byte], Double) [pcm, gain]
 sealed SuirenSDK.RDP.RdpPenButtons : System.Enum
   implements System.IComparable
   implements System.IConvertible

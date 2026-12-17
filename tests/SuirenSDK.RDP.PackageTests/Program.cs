@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpAudioPlayout { Gain=.5 };
+}
+
+{
     _ = new RdpDeviceDispatcher();
 }
 
