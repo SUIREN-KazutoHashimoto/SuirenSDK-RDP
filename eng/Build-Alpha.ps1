@@ -23,7 +23,7 @@ try {
     dotnet publish tools/SuirenSDK.RDP.Cli -c Release @properties "-p:Version=$version" --no-self-contained -o $stage
 
     Copy-Item -LiteralPath 'README.md','LICENSE' -Destination $stage
-    foreach ($path in 'docs/spec-v0.1.0.md','docs/validation-2.0.md','docs/validation-3.0.md','src/SuirenSDK.RDP/README.md') {
+    foreach ($path in 'docs/spec-v0.1.0.md','docs/validation-2.0.md','docs/validation-3.0.md','docs/validation-4.0.md','src/SuirenSDK.RDP/README.md') {
         $target = Join-Path $stage $path
         $null = New-Item -ItemType Directory -Force -Path (Split-Path $target)
         Copy-Item -LiteralPath $path -Destination $target
@@ -31,7 +31,7 @@ try {
 
     $zip = Join-Path $dist "SuirenSDK-RDP-v$version-win-x64.zip"
     $package = Join-Path $dist "SuirenSDK.RDP.$version.nupkg"
-    $expected = @('LICENSE','README.md','docs/spec-v0.1.0.md','docs/validation-2.0.md','docs/validation-3.0.md','src/SuirenSDK.RDP/README.md',
+    $expected = @('LICENSE','README.md','docs/spec-v0.1.0.md','docs/validation-2.0.md','docs/validation-3.0.md','docs/validation-4.0.md','src/SuirenSDK.RDP/README.md',
         'SuirenSDK.RDP.dll','SuirenSDK.RDP.Cli.exe','SuirenSDK.RDP.Cli.dll',
         'SuirenSDK.RDP.Cli.deps.json','SuirenSDK.RDP.Cli.runtimeconfig.json')
     $names = Get-ChildItem $stage -Recurse -File | ForEach-Object {
@@ -94,6 +94,7 @@ try {
     # Build the original consumers with their original SDK before substituting the candidate binary.
     $baselines = [ordered]@{
         '1.8.0' = 'a5e05b21ce31f05e87b6b49c0742c3c9803463693149f70f7ed906db14f54d23'
+        '3.20.0' = 'afe3c6ae7dd93e614f9f4554263705c9269d734480e062a0f889471e58499c46'
         '3.0.0' = 'a8b99bfb5ed7f83da266eb0775b113bc79ceb54e2e807e73c73e4db7a6b65ec2'
         '2.8.0' = '1de3d2a1abc36190edc26d9a8e1e11781fef06df0cb0fbbe6730ceb2592f112b'
     }

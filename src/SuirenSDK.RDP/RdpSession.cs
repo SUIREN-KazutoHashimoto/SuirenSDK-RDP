@@ -77,7 +77,7 @@ public sealed partial class RdpSession : IAsyncDisposable
     public async ValueTask<RdpEvent> ReadEventAsync(CancellationToken token = default)
     {
         await readGate.WaitAsync(token).ConfigureAwait(false);
-        string receive = "Session";
+        string receive = "Session", channelCheck = "Unknown";
         int? messageType = null;
         try
         {
@@ -106,9 +106,18 @@ public sealed partial class RdpSession : IAsyncDisposable
                     receivedData = true;
                     progress?.Report(RdpStage.FirstSessionData);
                 }
+                if (channel >= 0 && (channel == 0 || channel != share.Mcs.MessageChannel))
+                    measurement.Observe(payload.Length);
                 if (channel != 0)
                 {
                     receive = "VirtualChannel";
+                    channelCheck = channel == share.Mcs.MessageChannel ? "Message" :
+                        channel == -1 ? "SideTransport" :
+                        share.Mcs.Channels.GetValueOrDefault("drdynvc") == channel ? "Dynamic" :
+                        share.Mcs.Channels.GetValueOrDefault("cliprdr") == channel ? "Clipboard" :
+                        share.Mcs.Channels.GetValueOrDefault("rdpsnd") == channel ? "Audio" :
+                        share.Mcs.Channels.GetValueOrDefault("rdpdr") == channel ? "Device" :
+                        share.Mcs.Channels.GetValueOrDefault("rail") == channel ? "Rail" : "Unknown";
                     await HandleChannelAsync(channel, payload, token).ConfigureAwait(false);
                     continue;
                 }
@@ -182,7 +191,12 @@ public sealed partial class RdpSession : IAsyncDisposable
                             "Invalid DVC field width." => "Receive=VirtualChannel Check=FieldWidth.",
                             "Duplicate graphics channel identifier." => "Receive=VirtualChannel Check=GraphicsIdentifier.",
                             "Unknown virtual channel." => "Receive=VirtualChannel Check=Unknown.",
-                            "Truncated RDP field." when receive == "VirtualChannel" => "Receive=VirtualChannel Check=Truncated.",
+                            "Invalid network measurement." => "Receive=VirtualChannel Check=NetworkMeasurement.",
+                            "Unexpected transport request." => "Receive=VirtualChannel Check=TransportType.",
+                            "Invalid reliable multitransport message." => "Receive=VirtualChannel Check=Multitransport.",
+                            "Invalid display control capabilities." => "Receive=VirtualChannel Check=Display.",
+                            "Truncated RDP field." when receive == "VirtualChannel" => $"Receive=VirtualChannel Check=Truncated Channel={channelCheck}.",
+                            _ when receive == "VirtualChannel" => $"Receive=VirtualChannel Check={channelCheck}.",
                             _ => null
                         }) ?? (messageType.HasValue
                         ? $"Receive={receive} Type={messageType}." : $"Receive={receive}.");

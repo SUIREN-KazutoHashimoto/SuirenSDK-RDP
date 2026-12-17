@@ -93,6 +93,10 @@ internal sealed class ClearBitmap
             {
                 while (payload.Remaining != 0) Pixel(Color(payload));
             }
+            else if (codec == 1)
+            {
+                NsBitmap.Decode(payload, w, h, Pixel);
+            }
             else if (codec == 2)
             {
                 int n = payload.Byte();
@@ -110,7 +114,7 @@ internal sealed class ClearBitmap
                     for (int i = start; i <= end; i++) Pixel(palette[i]);
                 }
             }
-            else throw new RdpUnsupportedException("Unsupported ClearCodec subcodec.");
+            else throw new RdpUnsupportedException($"Unsupported ClearCodec subcodec. Id={codec}.");
             if (count != w * h) throw Bad();
         }
         if (glyph >= 0) glyphs[glyph] = (width, pixels);

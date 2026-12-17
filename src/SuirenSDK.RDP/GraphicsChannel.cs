@@ -173,6 +173,8 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
             // forward a decoder exception message, packet bytes or coordinates.
             check = error.Message switch
             {
+                "Invalid NSCodec bitmap." => "NSCodec",
+                "Invalid ClearCodec stream." => "ClearCodec",
                 "Invalid AVC picture header." => "H264",
                 "Invalid AVC graphics update." => "AvcRegions",
                 "Invalid graphics surface operation." => "Surface",

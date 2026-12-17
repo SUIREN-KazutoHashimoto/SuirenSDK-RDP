@@ -100,6 +100,7 @@ await ManagerTests.RunAsync();
 await PresenterTests.RunAsync();
 await NetworkConditionTests.RunAsync();
 await GraphicsChannelTests.RunAsync();
+await PipelineInteropTests.RunAsync();
 AvcTests.Run();
 await ReliableUdpTests.RunAsync();
 await GatewayTests.RunAsync();

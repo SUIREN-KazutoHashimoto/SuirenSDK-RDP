@@ -49,6 +49,7 @@ internal sealed class ChannelAssembly(int maxBytes = 65536)
 public sealed partial class RdpSession
 {
     private readonly Dictionary<int, ChannelAssembly> assemblies = new();
+    private readonly NetworkMeasurement measurement = new();
     private readonly DisplayControl display;
     private readonly RemoteProgram? remoteProgram;
     private readonly GraphicsChannel? graphicsChannel;
@@ -65,12 +66,21 @@ public sealed partial class RdpSession
         }
         else if (id == share.Mcs.MessageChannel)
         {
-            // Late initiation cannot switch existing channels. Decline before
-            // sending a cookie or opening another transport.
-            var tunnel = share.Mcs.Tunnel ?? throw new InvalidDataException("Unexpected transport request.");
-            var reply = await tunnel.InitiateAsync(fragment, false, false, token).ConfigureAwait(false);
+            // Route by the Basic Security Header before attempting to parse
+            // an Initiate Multitransport Request. Never reopen a failed tunnel.
+            uint flags = new PacketReader(fragment).U32();
+            byte[]? reply;
+            if (flags is 0x1000 or 0x4000)
+                reply = measurement.Process(fragment);
+            else
+            {
+                if (flags != 2 || share.Mcs.Tunnel is not { } tunnel)
+                    throw new InvalidDataException("Unexpected transport request.");
+                reply = await tunnel.InitiateAsync(fragment, false, false, token).ConfigureAwait(false);
+            }
+            if (reply == null) return;
             await writeGate.WaitAsync(token).ConfigureAwait(false);
-            try { ThrowIfClosed(); await share.Mcs.SendChannelAsync(id, reply!, token).ConfigureAwait(false); }
+            try { ThrowIfClosed(); await share.Mcs.SendChannelAsync(id, reply, token).ConfigureAwait(false); }
             finally { ReleaseWriter(); }
             return;
         }

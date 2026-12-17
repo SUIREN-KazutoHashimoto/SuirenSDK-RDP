@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0-beta.2",
-  "previousVersion": "4.0.0-beta.1",
-  "baseCommit": "d4c208306408d0294d7c783c6f8d65d41fb689eb38d6ebcdb9af93db569be8a4",
-  "notes": "## SuirenSDK.RDP 4.0.0-beta.2　描画待ちの集約と連続動作の確認\n\n`RdpPaintQueue` は初回やリサイズ直後にも変更範囲を検査します。画面の一時停止中に大量の更新が来ても保留するのは再描画領域 1 件です。連続試験には受信カウンターと縮小画像の検証を追加しました。`--benchmark` は単色の合成画像で復号・コピーを計測します。実機でのフレームレートを表す数値ではありません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "4.0.0-rc.1",
+  "previousVersion": "4.0.0-beta.2",
+  "baseCommit": "327fa4902bf7edb934cbef889b3d7bbfd6abf2b21e9cab49085793541a438e0e",
+  "notes": "## SuirenSDK.RDP 4.0.0-rc.1　4.0 の移行手順と最終互換性検査\n\n[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0-rc.1/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。\n\nClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

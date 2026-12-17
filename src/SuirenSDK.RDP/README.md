@@ -2,7 +2,13 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 4.0.0-beta.2 の対応範囲
+## 4.0.0-rc.1 の対応範囲
+
+### 4.0.0-rc.1　4.0 の移行手順と最終互換性検査
+
+ClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。
+
+[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0-rc.1/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。
 
 ### 4.0.0-beta.2　描画待ちの集約と連続動作の確認
 
@@ -102,7 +108,7 @@ Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA �
 
 `RdpProfile.Load` は Windows の .rdp と JSON の接続先、ポート、解像度、色深度を読み込みます。テンプレートは第 2 引数で指定できます。クライアント名とキーボード配列は JSON で保存できます。`ToOptions()` で設定を検証し、接続前に `Host` と `Port` を利用者が確認してください。対象外の .rdp 項目は破棄し、ゲートウェイ必須や署名付きのファイルは直接接続に変換しません。資格情報、転送設定、証明書例外を取り込みません。
 
-[移行と確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v3.0.0/docs/validation-3.0.md) に、2.8.0 からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
+[移行と確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.0-rc.1/docs/validation-4.0.md) に、3.x からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Gateway 経由の接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
@@ -111,13 +117,13 @@ Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Ga
 | セッションの計測 | `var before = session.Sample();` で開始時点を記録します。時間を空けて `session.Sample().TryMeasureSince(before, out var rates)` が成功した場合に限り、送受信バイト数、描画矩形数、復号画素数の毎秒の値と区間の復号処理時間を取得できます。別の接続や逆順の計測は無効です。 |
 | 接続の保護 | `ServerCertificateSha256` は標準 TLS 検証に加えてリーフ証明書の SHA-256 を照合します。`KerberosOnly` は SSPI の最初から Kerberos に限定します。どちらも証明書の例外確認とは併用できません。 |
 | Remote Credential Guard（試験機能） | `ConnectWithRemoteGuardAsync` に信頼済みの `IRdpRemoteGuardProvider` と指紋を設定したオプションを渡します。アプリ側で Windows の認証機能との連携が必要です。SDK 単体でのシングルサインオンには対応していません。 |
-| 機器の転送（試験機能） | `RdpClientOptions.Devices` は既定で無効です。読み取り専用の `RdpReadOnlyDrive` と印刷データの受信、シリアル・スマートカード・仮想カメラ・WebAuthn の要求を選べます。機器の操作はアプリ側で実装します。`await session.RespondToDeviceAsync(request)` は拒否です。 |
+| 機器の転送（試験機能） | `RdpClientOptions.Devices` は既定で無効です。既定で読み取り専用の `RdpReadOnlyDrive` と印刷データの受信、シリアル・パラレル・スマートカード・仮想カメラ・WebAuthn の要求を選べます。機器の操作はアプリ側で実装します。`await session.RespondToDeviceAsync(request)` は拒否です。 |
 | RDS（試験機能） | `CollectionName` は初回のコレクション名、`RemoteAppAlias` は公開済みの別名です。`RdpBrokerReferralException` は未確認の転送先を示します。自動で接続し直しません。ウィンドウ情報は `RdpRemoteWindow`、起動結果は `RdpRemoteAppResult` で通知します。 |
 | RDS CAL（試験機能） | 端末単位のライセンス交換は `Licensing` で明示的に有効化します。独立に照合したライセンス用証明書の SHA-256、実際の端末に固有の安定した 16 バイトの識別子、保護された `IRdpLicenseStore` が必要です。新規ライセンスの要求は既定で無効です。 |
 | RD Gateway（試験機能） | `Gateway = new RdpGatewayOptions("gateway.example.org") { UseWindowsAuthentication = true }` で、現在の Windows アカウントによる Negotiate を使います。アプリで認証する場合は代わりに `AcquirePaaCookieAsync` を設定します。プロキシは `Proxy` で指定できます。ゲートウェイと接続先の双方で標準 TLS 検証が必要です。 |
 | 動的仮想チャネルの UDP 経路（試験機能） | `EnableReliableUdp = true` で RDP-UDP v1 の信頼性付き経路を許可します。既定は無効です。追加の TLS 検証は例外を許可しません。`ReliableUdpReady` はトンネル確立、`FirstReliableUdpData` は最初のデータ受信を示します。 |
 | RDP 8 描画（試験機能） | `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.RemoteFx` または `RdpGraphicsMode.Progressive` を指定します。既定は `Classic` です。サーバーがチャネルを開いた場合は `RdpGraphicsPipelineReady` で合意を通知し、フレーム終端で更新領域を `RdpBitmap` として渡します。サーバーが開かなかった場合も従来の更新を引き続き受信できます。固定サイズ専用で、NSCodec と描画チャネル単独のリサイズには未対応です。 |
-| H.264 描画（試験機能） | Windows で `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.Avc420` または `RdpGraphicsMode.Avc444` を指定します。`RdpGraphicsPipelineReady.Mode` が選択された方式です。Media Foundation を利用できなければ RDP 8 のみを提示します。途中のデバイス障害からの復旧には未対応です。 |
+| H.264 描画（試験機能） | Windows で `BitsPerPixel = 32` と `GraphicsMode = RdpGraphicsMode.Avc420`、`RdpGraphicsMode.Avc444` または `RdpGraphicsMode.Avc444V2` を指定します。`RdpGraphicsPipelineReady.Mode` が選択された方式です。Media Foundation を利用できなければ RDP 8 のみを提示します。途中のデバイス障害からの復旧には未対応です。 |
 | GUI での表示 | `PresentAsync` は受信したイベントと更新領域を指定の UI コンテキストへ順番に渡します。コールバックを待つ間は次の受信に進みません。接続を閉じると待ち行列に残る描画は取り消され、実行中の処理が終わってからバッファが解放されます。イベントごとに必要な領域だけを `CopyRegionTo` でアプリのバッファへコピーできます。`RdpViewport` は縦横比を維持して表示するアプリのポインター座標変換に使えます。 |
 | 複数接続 | `RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。 |
 | 音声 | `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。 |
@@ -253,6 +259,6 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - `RdpClipboardFormatsChanged` で `HasDib`、`HasHtml`、`HasRichText` を確認します。`RequestClipboardDataAsync(format)` に対する `RdpClipboardData.Success` が真なら `Data` が形式本来のバイト列です。`OfferClipboardDataAsync(format, data)` で提供できます。1 形式最大 4 MiB です。HTML と RTF は長い形式名の交渉が必要です。信頼できない内容を直接描画・実行しないでください。
 - `HasFiles` が真なら `RequestClipboardFilesAsync()` で一覧を取得できます。`RdpClipboardFileList.Files` の各要素は表示名とサイズです。単一階層でサイズが既知の 4 GiB 未満の通常ファイルに限り、最大 128 件まで扱います。受信側で保存先を決定し、相手の表示名をパスに使用しないでください。
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
-- 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
+- 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。複数の場合は `OfferClipboardFilesAsync` に最大 128 件、合計 16 MiB 以下を指定します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v4.0.0-beta.2)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v4.0.0-rc.1)
