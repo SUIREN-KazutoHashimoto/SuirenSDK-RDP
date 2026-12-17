@@ -57,6 +57,8 @@ public sealed partial class RdpSession : IAsyncDisposable
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);
         if (this.options.EnableAudioInput) inputAudio = new();
         if (this.options.EnableAudioOutput) outputAudio = new();
+        gatewayClientHash = options?.Gateway?.ClientCertificate?.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        gatewayPin = options?.Gateway?.ServerCertificateSha256;
         gatewayHost = options?.Gateway?.Host;
         gatewayPort = options?.Gateway?.Port;
         gatewayProxy = options?.Gateway?.Proxy;

@@ -1,6 +1,6 @@
 {
-  "version": "3.14.0",
-  "previousVersion": "3.13.0",
-  "baseCommit": "a401e6331e934d3adb8e47c5f7f3e061ab8f1a691e07c8a12d3f18732679fbc5",
-  "notes": "## SuirenSDK.RDP 3.14.0　PCM 音声の遅延・音量・ジッター制御\n\n`RdpAudioPlayout` は受信した 16 ビット PCM を順序通りに保持し、到着間隔の揺れに合わせて再生開始の待ち時間を調整します。`TryTake` の再生結果はアプリの出力先へ渡し、元のブロックを順番に `ConfirmAudioAsync` で確認します。`RdpPcmGain.Apply` は録音と再生の両方に使える音量調整とミュートです。`RdpPcmConverter` は音声向けにモノラルとステレオ、8～48 kHz のサンプルレートを変換します。SDK は OS のデバイスを操作しません。計測はローカルのバッファ遅延で、圧縮コーデック・動画リダイレクトは含みません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.15.0",
+  "previousVersion": "3.14.0",
+  "baseCommit": "b38eb2937c33c334503c1e2d61c3f1716e06d651eee75d5024f25dada23de0c9",
+  "notes": "## SuirenSDK.RDP 3.15.0　プロキシと接続アドレスの選択\n\n`RdpGatewayOptions.Proxy` から HTTP CONNECT、HTTPS、SOCKS5 の各プロキシを指定できます。プロキシの URI 内の資格情報や自動的な直接接続への切り替えは許可しません。`AddressMode` は直接接続時に IPv4 専用・IPv6 専用を選べます。`Gateway.ServerCertificateSha256` は標準 TLS 検証に加えてゲートウェイ側証明書を照合します。接続先の証明書の設定とは独立しています。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

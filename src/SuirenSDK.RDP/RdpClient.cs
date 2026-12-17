@@ -101,7 +101,7 @@ public static partial class RdpClient
             else
             {
                 socket = await ConnectTcpAsync(options.TcpRetryCount, progress,
-                    (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token, options.TcpRetryDelay).ConfigureAwait(false);
+                    (s, ct) => ConnectAddressAsync(s,host,port,options.AddressMode,ct), deadline.Token, options.TcpRetryDelay).ConfigureAwait(false);
                 address = ((IPEndPoint)socket.LocalEndPoint!).Address;
                 peer = (IPEndPoint)socket.RemoteEndPoint!;
                 direct = socket;

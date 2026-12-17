@@ -18,6 +18,8 @@ public sealed record RdpGatewayOptions(string Host)
     public bool UseWindowsAuthentication { get; init; }
     public Func<CancellationToken, ValueTask<byte[]>>? AcquirePaaCookieAsync { get; init; }
     public Uri? Proxy { get; init; }
+    public X509Certificate2? ClientCertificate { get; init; }
+    public string? ServerCertificateSha256 { get; init; }
     public override string ToString() => nameof(RdpGatewayOptions);
 
     internal void Validate()
@@ -25,9 +27,14 @@ public sealed record RdpGatewayOptions(string Host)
         if (Uri.CheckHostName(Host) != UriHostNameType.Dns || Host.Length > 253 ||
             Port is < 1 or > 65535 || UseWindowsAuthentication == (AcquirePaaCookieAsync is not null))
             throw new ArgumentException("Invalid gateway host, port or authentication method.");
-        if (Proxy is not null && (!Proxy.IsAbsoluteUri || Proxy.Scheme is not ("http" or "https") ||
+        CertificateValidation.ValidatePin(ServerCertificateSha256);
+        if (ClientCertificate!=null && (!ClientCertificate.HasPrivateKey || Proxy is { IsAbsoluteUri:true, Scheme:"https" }))
+            throw new ArgumentException("A gateway client certificate requires a private key and separate proxy identity.");
+        if (ServerCertificateSha256 != null && Proxy is { IsAbsoluteUri:true, Scheme:"https" })
+            throw new ArgumentException("An HTTPS proxy has an independent TLS identity.");
+        if (Proxy is not null && (!Proxy.IsAbsoluteUri || Proxy.Scheme is not ("http" or "https" or "socks5") ||
             !string.IsNullOrEmpty(Proxy.UserInfo) || Proxy.AbsolutePath != "/" || Proxy.Query != "" ||
-            Proxy.Fragment != "" || Proxy.Port == 0 || string.IsNullOrEmpty(Proxy.Host)))
+            Proxy.Fragment != "" || Proxy.Port <= 0 || string.IsNullOrEmpty(Proxy.Host)))
             throw new ArgumentException("Expected a proxy origin without user information.");
     }
 }
@@ -58,7 +65,7 @@ internal sealed class GatewayStream(WebSocket socket, IDisposable? owner = null)
             AllowAutoRedirect = false,
             UseCookies = false,
             UseProxy = gateway.Proxy is not null,
-            Proxy = gateway.Proxy is null ? null : new WebProxy(gateway.Proxy),
+            Proxy = gateway.Proxy is null ? null : new GatewayProxy(gateway.Proxy),
             Credentials = credentials,
             SslOptions = new SslClientAuthenticationOptions
             {
@@ -68,6 +75,10 @@ internal sealed class GatewayStream(WebSocket socket, IDisposable? owner = null)
                 CertificateRevocationCheckMode = X509RevocationMode.Online
             }
         };
+        if (gateway.ClientCertificate is { } certificate) handler.SslOptions.ClientCertificates = new X509CertificateCollection { certificate };
+        if (gateway.ServerCertificateSha256 is { } pin)
+            handler.SslOptions.RemoteCertificateValidationCallback = (_,remote,_,errors) =>
+                GatewayProxy.Matches(pin,remote,errors);
         var invoker = new HttpMessageInvoker(handler);
         var client = new ClientWebSocket();
         var stream = new GatewayStream(client, invoker);

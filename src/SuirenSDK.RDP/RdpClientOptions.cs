@@ -8,6 +8,7 @@ public sealed record RdpClientOptions
 {
     /// <summary>Optional RD Gateway over WSS. No automatic fallback to direct TCP.</summary>
     public RdpGatewayOptions? Gateway { get; init; }
+    public RdpAddressMode AddressMode { get; init; }
     public override string ToString() => nameof(RdpClientOptions);
     /// <summary>App-supplied devices. Requires strict TLS. Disabled by default.</summary>
     public RdpDeviceOptions? Devices { get; init; }
@@ -139,6 +140,8 @@ public sealed record RdpClientOptions
         if ((CollectionName is not null || BrokerSessionId.HasValue) &&
             (OnSelfSignedCertificate is not null || OnRevocationUnavailable is not null))
             throw new ArgumentException("Broker connections require strict TLS.");
+        if (!Enum.IsDefined(AddressMode) || Gateway != null && AddressMode != RdpAddressMode.Automatic)
+            throw new ArgumentException("Address selection applies only to direct connections.");
         if (Gateway is not null)
         {
             Gateway.Validate();

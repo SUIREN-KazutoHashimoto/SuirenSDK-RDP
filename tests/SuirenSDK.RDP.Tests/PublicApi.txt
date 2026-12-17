@@ -9,6 +9,14 @@ abstract SuirenSDK.RDP.IRdpRemoteGuardContext
   System.Threading.Tasks.ValueTask`1[System.Byte[]] RedirectAsync(System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [packet, cancellationToken]
 abstract SuirenSDK.RDP.IRdpRemoteGuardProvider
   SuirenSDK.RDP.IRdpRemoteGuardContext Create(System.String, System.ReadOnlyMemory`1[System.Byte]) [servicePrincipalName, serverCertificate]
+sealed SuirenSDK.RDP.RdpAddressMode : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Automatic = 0
+  IPv4Only = 1
+  IPv6Only = 2
 sealed SuirenSDK.RDP.RdpAudioBlock : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioBlock]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -212,6 +220,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 get_Height() []
   Int32 get_TcpRetryCount() []
   Int32 get_Width() []
+  SuirenSDK.RDP.RdpAddressMode AddressMode init
+  SuirenSDK.RDP.RdpAddressMode get_AddressMode() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
   SuirenSDK.RDP.RdpClipboardPolicy ClipboardPolicy init
   SuirenSDK.RDP.RdpClipboardPolicy get_ClipboardPolicy() []
@@ -247,6 +257,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   UInt32 KeyboardLayout init
   UInt32 get_KeyboardLayout() []
   Void .ctor() []
+  Void set_AddressMode(SuirenSDK.RDP.RdpAddressMode) [value]
   Void set_BitsPerPixel(Int32) [value]
   Void set_BlockWindowsKeys(Boolean) [value]
   Void set_BrokerSessionId(System.Nullable`1[System.UInt32]) [value]
@@ -825,17 +836,23 @@ sealed SuirenSDK.RDP.RdpGatewayOptions : System.Object
   SuirenSDK.RDP.RdpGatewayOptions <Clone>$() []
   System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]] AcquirePaaCookieAsync init
   System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]] get_AcquirePaaCookieAsync() []
+  System.Security.Cryptography.X509Certificates.X509Certificate2 ClientCertificate init
+  System.Security.Cryptography.X509Certificates.X509Certificate2 get_ClientCertificate() []
   System.String Host init
+  System.String ServerCertificateSha256 init
   System.String ToString() []
   System.String get_Host() []
+  System.String get_ServerCertificateSha256() []
   System.Uri Proxy init
   System.Uri get_Proxy() []
   Void .ctor(System.String) [Host]
   Void Deconstruct(System.String ByRef) [Host]
   Void set_AcquirePaaCookieAsync(System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]]) [value]
+  Void set_ClientCertificate(System.Security.Cryptography.X509Certificates.X509Certificate2) [value]
   Void set_Host(System.String) [value]
   Void set_Port(Int32) [value]
   Void set_Proxy(System.Uri) [value]
+  Void set_ServerCertificateSha256(System.String) [value]
   Void set_UseWindowsAuthentication(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]

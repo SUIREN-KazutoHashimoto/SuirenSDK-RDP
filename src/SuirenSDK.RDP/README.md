@@ -2,7 +2,11 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 3.14.0 の対応範囲
+## 3.15.0 の対応範囲
+
+### 3.15.0　プロキシと接続アドレスの選択
+
+`RdpGatewayOptions.Proxy` から HTTP CONNECT、HTTPS、SOCKS5 の各プロキシを指定できます。プロキシの URI 内の資格情報や自動的な直接接続への切り替えは許可しません。`AddressMode` は直接接続時に IPv4 専用・IPv6 専用を選べます。`Gateway.ServerCertificateSha256` は標準 TLS 検証に加えてゲートウェイ側証明書を照合します。接続先の証明書の設定とは独立しています。
 
 ### 3.14.0　PCM 音声の遅延・音量・ジッター制御
 
@@ -219,4 +223,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.14.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.15.0)

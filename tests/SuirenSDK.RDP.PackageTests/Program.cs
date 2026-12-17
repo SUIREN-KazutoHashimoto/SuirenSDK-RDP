@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpClientOptions { AddressMode=RdpAddressMode.IPv4Only };
+}
+
+{
     _ = new RdpAudioPlayout { Gain=.5 };
 }
 

@@ -69,6 +69,7 @@ public sealed partial class RdpSession
     private readonly string? gatewayHost;
     private readonly int? gatewayPort;
     private readonly Uri? gatewayProxy;
+    private readonly string? gatewayPin, gatewayClientHash;
 
     internal void ValidateRecovery(RdpClientOptions next)
     {
@@ -81,6 +82,9 @@ public sealed partial class RdpSession
             next.OnRevocationUnavailable != null || next.OnSelfSignedCertificate != null ||
             !StringComparer.OrdinalIgnoreCase.Equals(gatewayHost,next.Gateway?.Host) ||
             gatewayPort != next.Gateway?.Port || gatewayProxy != next.Gateway?.Proxy ||
+            gatewayClientHash != next.Gateway?.ClientCertificate?.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256) ||
+            options.AddressMode != next.AddressMode || gatewayPin != null &&
+            !StringComparer.OrdinalIgnoreCase.Equals(gatewayPin,next.Gateway?.ServerCertificateSha256) ||
             options.CollectionName != next.CollectionName || options.BrokerSessionId != next.BrokerSessionId ||
             options.RemoteAppAlias != next.RemoteAppAlias)
             throw new InvalidOperationException("Recovery requires the same route and strict authentication.");
