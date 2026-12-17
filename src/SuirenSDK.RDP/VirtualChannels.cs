@@ -99,6 +99,12 @@ public sealed partial class RdpSession
                     return;
                 }
                 if (display.Negotiated) deviceDynamic?.CheckCreate(data);
+                if (display.Negotiated && applications?.Route(data,pending,display.Channel,touch?.Channel,
+                    inputAudio?.Channel,graphicsChannel?.Channel) is { } appReplies)
+                {
+                    foreach (var reply in appReplies) await WriteChannelAsync(id,reply,token).ConfigureAwait(false);
+                    return;
+                }
                 if (display.Negotiated && touch?.Route(data,pending,display.Channel,inputAudio?.Channel,graphicsChannel?.Channel) is { } touchReplies)
                 {
                     foreach (var reply in touchReplies) await WriteChannelAsync(id,reply,token).ConfigureAwait(false);

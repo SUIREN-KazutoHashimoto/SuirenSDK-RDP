@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpApplicationChannels("APP.Test");
+}
+
+{
     _ = RdpWindowCommand.Activate;
 }
 

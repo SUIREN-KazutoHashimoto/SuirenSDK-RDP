@@ -53,6 +53,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         }
         clipboard = new(this.options);
         display = new(this.options.EnableDisplayControl);
+        if (this.options.ApplicationChannels is { } registry) applications = new(registry);
         if (this.options.EnableTouchInput) touch = new();
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);
         if (this.options.EnableAudioInput) inputAudio = new();

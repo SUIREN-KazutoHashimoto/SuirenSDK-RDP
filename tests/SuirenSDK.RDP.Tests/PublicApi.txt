@@ -17,6 +17,61 @@ sealed SuirenSDK.RDP.RdpAddressMode : System.Enum
   Automatic = 0
   IPv4Only = 1
   IPv6Only = 2
+sealed SuirenSDK.RDP.RdpApplicationChannelClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpApplicationChannelClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpApplicationChannelClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpApplicationChannelClosed <Clone>$() []
+  SuirenSDK.RDP.RdpApplicationChannelOpened Channel init
+  SuirenSDK.RDP.RdpApplicationChannelOpened get_Channel() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpApplicationChannelOpened) [Channel]
+  Void Deconstruct(SuirenSDK.RDP.RdpApplicationChannelOpened ByRef) [Channel]
+  Void set_Channel(SuirenSDK.RDP.RdpApplicationChannelOpened) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpApplicationChannelClosed, SuirenSDK.RDP.RdpApplicationChannelClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpApplicationChannelClosed, SuirenSDK.RDP.RdpApplicationChannelClosed) [left, right]
+sealed SuirenSDK.RDP.RdpApplicationChannelOpened : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpApplicationChannelOpened]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpApplicationChannelOpened) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpApplicationChannelOpened <Clone>$() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String) [Name]
+  Void Deconstruct(System.String ByRef) [Name]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpApplicationChannelOpened, SuirenSDK.RDP.RdpApplicationChannelOpened) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpApplicationChannelOpened, SuirenSDK.RDP.RdpApplicationChannelOpened) [left, right]
+sealed SuirenSDK.RDP.RdpApplicationChannels : System.Object
+  System.Collections.Generic.IReadOnlyList`1[System.String] Names
+  System.Collections.Generic.IReadOnlyList`1[System.String] get_Names() []
+  Void .ctor(System.String[]) [names]
+sealed SuirenSDK.RDP.RdpApplicationData : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpApplicationData]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpApplicationData) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpApplicationChannelOpened Channel init
+  SuirenSDK.RDP.RdpApplicationChannelOpened get_Channel() []
+  SuirenSDK.RDP.RdpApplicationData <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpApplicationChannelOpened, System.ReadOnlyMemory`1[System.Byte]) [Channel, Data]
+  Void Deconstruct(SuirenSDK.RDP.RdpApplicationChannelOpened ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Channel, Data]
+  Void set_Channel(SuirenSDK.RDP.RdpApplicationChannelOpened) [value]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpApplicationData, SuirenSDK.RDP.RdpApplicationData) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpApplicationData, SuirenSDK.RDP.RdpApplicationData) [left, right]
 sealed SuirenSDK.RDP.RdpAudioBlock : SuirenSDK.RDP.RdpEvent
   implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioBlock]
   implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
@@ -223,6 +278,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Int32 get_Width() []
   SuirenSDK.RDP.RdpAddressMode AddressMode init
   SuirenSDK.RDP.RdpAddressMode get_AddressMode() []
+  SuirenSDK.RDP.RdpApplicationChannels ApplicationChannels init
+  SuirenSDK.RDP.RdpApplicationChannels get_ApplicationChannels() []
   SuirenSDK.RDP.RdpClientOptions <Clone>$() []
   SuirenSDK.RDP.RdpClipboardPolicy ClipboardPolicy init
   SuirenSDK.RDP.RdpClipboardPolicy get_ClipboardPolicy() []
@@ -259,6 +316,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   UInt32 get_KeyboardLayout() []
   Void .ctor() []
   Void set_AddressMode(SuirenSDK.RDP.RdpAddressMode) [value]
+  Void set_ApplicationChannels(SuirenSDK.RDP.RdpApplicationChannels) [value]
   Void set_BitsPerPixel(Int32) [value]
   Void set_BlockWindowsKeys(Boolean) [value]
   Void set_BrokerSessionId(System.Nullable`1[System.UInt32]) [value]
@@ -522,11 +580,13 @@ sealed SuirenSDK.RDP.RdpClipboardUpload : System.Object
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardUpload, SuirenSDK.RDP.RdpClipboardUpload) [left, right]
 sealed SuirenSDK.RDP.RdpConnectionPolicy : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionPolicy]
+  Boolean AllowApplicationChannels init
   Boolean AllowClipboard init
   Boolean AllowDevices init
   Boolean Equals(SuirenSDK.RDP.RdpConnectionPolicy) [other]
   Boolean Equals(System.Object) [obj]
   Boolean RequireKerberos init
+  Boolean get_AllowApplicationChannels() []
   Boolean get_AllowClipboard() []
   Boolean get_AllowDevices() []
   Boolean get_RequireKerberos() []
@@ -544,6 +604,7 @@ sealed SuirenSDK.RDP.RdpConnectionPolicy : System.Object
   Void .ctor(System.String, Int32) [Host, Port=3389]
   Void Deconstruct(System.String ByRef, Int32 ByRef) [Host, Port]
   Void Validate(System.String, Int32, SuirenSDK.RDP.RdpClientOptions) [host, port, options]
+  Void set_AllowApplicationChannels(Boolean) [value]
   Void set_AllowClipboard(Boolean) [value]
   Void set_AllowDevices(Boolean) [value]
   Void set_GatewayHost(System.String) [value]
@@ -1599,6 +1660,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask RequestMonitorLayoutAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor], System.Threading.CancellationToken) [monitors, token=default]
   System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RespondToDeviceAsync(SuirenSDK.RDP.RdpDeviceRequest, Boolean, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, allow=False, response=default, token=default]
+  System.Threading.Tasks.ValueTask SendApplicationDataAsync(SuirenSDK.RDP.RdpApplicationChannelOpened, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [channel, data, token=default]
   System.Threading.Tasks.ValueTask SendAudioAsync(SuirenSDK.RDP.RdpAudioInputReady, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, pcm, token=default]
   System.Threading.Tasks.ValueTask SendCommittedTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask SendKeyAsync(Byte, Boolean, Boolean, System.Threading.CancellationToken) [scanCode, pressed, extended=False, token=default]

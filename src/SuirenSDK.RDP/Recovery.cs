@@ -86,6 +86,7 @@ public sealed partial class RdpSession
             options.AddressMode != next.AddressMode || gatewayPin != null &&
             !StringComparer.OrdinalIgnoreCase.Equals(gatewayPin,next.Gateway?.ServerCertificateSha256) ||
             options.CollectionName != next.CollectionName || options.BrokerSessionId != next.BrokerSessionId ||
+            !(options.ApplicationChannels?.Names ?? []).SequenceEqual(next.ApplicationChannels?.Names ?? []) ||
             options.RemoteAppAlias != next.RemoteAppAlias)
             throw new InvalidOperationException("Recovery requires the same route and strict authentication.");
     }

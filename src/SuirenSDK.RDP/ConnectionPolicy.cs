@@ -11,6 +11,7 @@ public sealed record RdpConnectionPolicy(string Host,int Port=3389)
     public int GatewayPort { get; init; } = 443;
     public bool RequireKerberos { get; init; } = true;
     public bool AllowDevices { get; init; }
+    public bool AllowApplicationChannels { get; init; }
     public bool AllowClipboard { get; init; }
     public override string ToString()=>nameof(RdpConnectionPolicy);
 
@@ -25,6 +26,7 @@ public sealed record RdpConnectionPolicy(string Host,int Port=3389)
             options.OnRevocationUnavailable!=null || options.OnSelfSignedCertificate!=null ||
             RequireKerberos && (!options.KerberosOnly || Uri.CheckHostName(host)!=UriHostNameType.Dns) ||
             !AllowDevices && (options.Devices!=null || options.EnableAudioInput) ||
+            !AllowApplicationChannels && options.ApplicationChannels != null ||
             !AllowClipboard && (options.EnableClipboardText || options.ComplexClipboard))
             throw new RdpException(RdpError.Configuration,"Connection policy rejected the request.");
     }
