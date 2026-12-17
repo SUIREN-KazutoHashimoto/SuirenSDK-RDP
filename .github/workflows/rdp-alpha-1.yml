@@ -1,0 +1,94 @@
+name: Publish SuirenSDK.RDP 0.1.0-alpha.1
+
+on:
+  push:
+    branches: [impl/rdp-v0.1-alpha]
+    paths: [.github/workflows/rdp-alpha-1.yml]
+
+permissions: {}
+
+jobs:
+  alpha:
+    # This rollout can only publish the tested commit directly preceding this workflow.
+    if: github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && github.event.before == 'a4d5732f35caa7249c8b412778b5592b748814d299e18a9c844f5552fd534e4b'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    env:
+      SOURCE: a4d5732f35caa7249c8b412778b5592b748814d299e18a9c844f5552fd534e4b
+      TAG: v0.1.0-alpha.1
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      GH_PROMPT_DISABLED: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Build and verify the Windows ZIP and SDK from the pinned public commit
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git clone --quiet --no-checkout --single-branch --branch impl/rdp-v0.1-alpha https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP.git source
+          git -C source checkout --quiet --detach $env:SOURCE
+          if ((git -C source rev-parse HEAD) -ne $env:SOURCE) { throw 'Unexpected source revision' }
+          .\source\eng\Build-Alpha.ps1 -Destination "$PWD\artifacts"
+
+      - name: Stage the prerelease with checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $repo = $env:GITHUB_REPOSITORY
+          if (git -C source ls-remote --tags origin "refs/tags/$env:TAG") { throw 'Tag already exists' }
+          $notes = @'
+          Windows x64 / .NET 10. Direct RDP with TLS and NLA, single-screen RGB565 bitmap output, keyboard and mouse input, and configurable client name.
+
+          The ZIP includes the validation CLI. For a separate UI project, use the SuirenSDK.RDP 0.1.0-alpha.1 NuGet package from GitHub Packages. The SDK contains no viewer.
+
+          An interactive Windows test confirmed logon, desktop output, keyboard, mouse and the client name at the destination. The test used a manually confirmed self-signed certificate. A fully trusted certificate path and direct WTS API verification remain unverified. Always verify certificate fingerprints independently. No RD Gateway, audio, clipboard or multi-monitor support.
+          '@
+          $assets = @(Get-ChildItem .\artifacts\dist -File | ForEach-Object FullName)
+          if ($assets.Count -ne 3) { throw 'Unexpected asset count' }
+          gh release create $env:TAG @assets --repo $repo --target $env:SOURCE --prerelease --draft --latest=false --title 'SuirenSDK.RDP 0.1.0-alpha.1' --notes $notes
+
+      - name: Publish only to GitHub Packages and restore to an empty cache
+        env:
+          NuGetPackageSourceCredentials_suiren: 'Username=${{ github.actor }};Password=${{ github.token }};ValidAuthenticationTypes=Basic'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location artifacts
+          '<configuration><packageSources><clear/><add key="suiren" value="https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json"/></packageSources></configuration>' | Set-Content NuGet.Config
+          dotnet nuget push .\dist\SuirenSDK.RDP.0.1.0-alpha.1.nupkg --source suiren --configfile .\NuGet.Config
+          for ($i = 1; $i -le 6; $i++) {
+              try {
+                  dotnet restore .\consumer --configfile .\NuGet.Config --force --packages "$PWD\remote" --no-http-cache -p:NuGetAudit=false
+                  break
+              } catch {
+                  if ($i -eq 6) { throw }
+                  Start-Sleep -Seconds 10
+              }
+          }
+          $dll = '.\remote\suirensdk.rdp\0.1.0-alpha.1\lib\net10.0\SuirenSDK.RDP.dll'
+          if ((Get-FileHash $dll).Hash -ne (Get-FileHash .\unpacked\SuirenSDK.RDP.dll).Hash) { throw 'Registry DLL mismatch' }
+
+      - name: Run the consumer against the registered version
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet build .\artifacts\consumer --no-restore -c Release --no-incremental
+          dotnet run --project .\artifacts\consumer --no-build -c Release
+          if ((Get-FileHash .\artifacts\consumer\bin\Release\net10.0\SuirenSDK.RDP.dll).Hash -ne (Get-FileHash .\artifacts\unpacked\SuirenSDK.RDP.dll).Hash) { throw 'Consumer DLL mismatch' }
+
+      - name: Verify uploaded assets before publishing the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $repo = $env:GITHUB_REPOSITORY
+          $release = gh release view $env:TAG --repo $repo --json isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
+          if (!$release.isDraft -or !$release.isPrerelease -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 3) { throw 'Unexpected draft' }
+          gh release download $env:TAG --repo $repo --dir received
+          foreach ($file in Get-ChildItem .\artifacts\dist -File) {
+              if ((Get-FileHash $file).Hash -ne (Get-FileHash (Join-Path received $file.Name)).Hash) { throw 'Release asset mismatch' }
+          }
+          gh release edit $env:TAG --repo $repo --draft=false --prerelease --latest=false
+          gh release view $env:TAG --repo $repo --json url,tagName,isPrerelease,isDraft

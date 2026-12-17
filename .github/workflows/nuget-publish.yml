@@ -1,0 +1,126 @@
+name: Publish a verified SuirenSDK.RDP release to nuget.org
+
+on:
+  push:
+    branches: [impl/rdp-v0.1-alpha]
+    paths: [eng/nuget-release.json]
+
+permissions: {}
+concurrency:
+  group: suirensdk-rdp-nuget-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && startsWith(github.event.head_commit.message, 'Publish to nuget.org ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Verify the public release, package identity and exact bytes
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SOURCE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/eng/nuget-release.json?ref=$GITHUB_SHA" --jq .content | base64 -d > release.json
+          python3 - <<'PY'
+          import hashlib, json, os, re, urllib.request, xml.etree.ElementTree as ET, zipfile
+          from pathlib import Path
+
+          spec = json.loads(Path("release.json").read_text(encoding="utf-8-sig"))
+          version = spec["version"]
+          publisher = spec["publisher"]
+          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?|3\.(?:[1-9]|1[0-9]|20)\.0|4\.0\.0(?:-beta\.[12]|-rc\.1)?|4\.0\.1(?:-preview\.1)?)", version):
+              raise ValueError("Unexpected release version")
+          if publisher != "KazutoHashimoto":
+              raise ValueError("Invalid NuGet profile")
+          repo = "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP"
+          filename = f"SuirenSDK.RDP.{version}.nupkg"
+          with urllib.request.urlopen(f"{repo}/releases/download/v{version}/{filename}", timeout=45) as response:
+              package = response.read(8 * 1024 * 1024)
+          if hashlib.sha256(package).hexdigest() != spec["sha256"]:
+              raise ValueError("Release SHA-256 mismatch")
+          Path("package.nupkg").write_bytes(package)
+          with zipfile.ZipFile("package.nupkg") as archive:
+              metadata = ET.fromstring(archive.read("SuirenSDK.RDP.nuspec")).find("{*}metadata")
+              if (metadata.findtext("{*}id") != "SuirenSDK.RDP" or metadata.findtext("{*}version") != version
+                      or metadata.find("{*}repository").get("url") != repo):
+                  raise ValueError("Unexpected NuGet metadata")
+              if metadata.find("{*}repository").get("commit") != os.environ["RELEASE_SOURCE"]:
+                  raise ValueError("Package must match the release commit")
+              dll = archive.read("lib/net10.0/SuirenSDK.RDP.dll")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("version=" + version, file=output)
+              print("publisher=" + publisher, file=output)
+              print("sdk=" + hashlib.sha256(dll).hexdigest(), file=output)
+          PY
+
+      - name: Request a short-lived publish key using NuGet Trusted Publishing
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        id: login
+        with:
+          user: ${{ steps.package.outputs.publisher }}
+
+      - name: Upload the verified package without passing the key on the command line
+        shell: python
+        env:
+          PUBLISH_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          import http.client, os, secrets
+          from pathlib import Path
+          boundary = secrets.token_hex(24)
+          body = (f'--{boundary}\r\nContent-Disposition: form-data; name="package"; filename="package.nupkg"\r\n'
+                  'Content-Type: application/octet-stream\r\n\r\n').encode()
+          body += Path("package.nupkg").read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
+          conn = http.client.HTTPSConnection("www.nuget.org", timeout=90)
+          conn.request("PUT", "/api/v2/package", body, {
+              "Content-Type": "multipart/form-data; boundary=" + boundary,
+              "X-NuGet-ApiKey": os.environ.pop("PUBLISH_KEY"),
+              "X-NuGet-Protocol-Version": "4.1.0",
+              "User-Agent": "SuirenSDK.RDP-publisher/1.0"
+          })
+          status = conn.getresponse().status
+          conn.close()
+          if status not in (200, 201, 202):
+              raise RuntimeError(f"NuGet upload failed with HTTP {status}")
+          print("Package submitted to nuget.org")
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      sdk: ${{ steps.package.outputs.sdk }}
+
+  restore:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: {}
+    env:
+      VERSION: ${{ needs.publish.outputs.version }}
+      SDK_HASH: ${{ needs.publish.outputs.sdk }}
+    steps:
+      - name: Restore anonymously from nuget.org and verify the SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > Consumer.csproj <<EOF
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+            <ItemGroup><PackageReference Include="SuirenSDK.RDP" Version="[$VERSION]" /></ItemGroup>
+          </Project>
+          EOF
+          echo 'System.Console.WriteLine(new SuirenSDK.RDP.RdpClientOptions().Width);' > Program.cs
+          echo '<configuration><packageSources><clear/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources></configuration>' > NuGet.Config
+          for attempt in {1..40}; do
+            if dotnet restore --configfile NuGet.Config --packages "$RUNNER_TEMP/fresh" --no-http-cache --force -p:NuGetAudit=false; then
+              echo "$SDK_HASH  $RUNNER_TEMP/fresh/suirensdk.rdp/$VERSION/lib/net10.0/SuirenSDK.RDP.dll" | sha256sum -c -
+              dotnet run -c Release --no-restore
+              exit 0
+            fi
+            sleep 30
+          done
+          echo 'NuGet indexing not verified. Check the package page before retrying.' >&2
+          exit 1

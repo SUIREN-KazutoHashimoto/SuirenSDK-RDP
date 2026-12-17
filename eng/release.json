@@ -1,0 +1,6 @@
+{
+  "version": "4.0.1",
+  "previousVersion": "4.0.1-preview.1",
+  "baseCommit": "1bcfbca4ac723f0a17808f2a5a4fb08b03877b3101bf2025fedb9283f618b428",
+  "notes": "## SuirenSDK.RDP 4.0.1　Progressive の差分描画と受信診断\n\nRemoteFX Progressive で画質の更新後に差分画像を受け取ると、セッションが切断される場合がある問題を修正しました。描画面ごとに差分の基準を保持し、同一フレームでのタイル共有や、予告された領域数より実際の数が少ない場合に対応します。復号エラー時は `Check=Progressive…` で失敗した処理を確認できます。\n\n4.0.1-preview.1 と SDK の実装、公開 API は同じです。\n\nWindows / .NET 10 向けの GUI 非依存 SDK です。ZIP には検証用 CLI が入っています。ARM64 はクロスビルドと配布物の検査までです。[導入と確認の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1/docs/validation-4.0.md)"
+}

@@ -1,0 +1,4 @@
+{
+  "version": "1.0.0-rc.1",
+  "notes": "Windows x64 CLI and UI-independent .NET 10 SDK.\n\nRelease candidate for the UI-independent .NET 10 Windows RDP SDK. Adds a public API regression baseline and documents validation scope. This is a prerelease only.\n\nChecks cover synthetic protocol exchanges, TLS loopback, Windows viewer smoke, 100 synthetic session cycles, and isolated package consumption. Live AD/Kerberos and CA trust, extended feature interoperability, long-duration and production GUI validation remain outstanding.\n\nInstall with `dotnet add package SuirenSDK.RDP --version 1.0.0-rc.1` after nuget.org indexing. GitHub Packages requires authentication. The ZIP requires the .NET 10 runtime. This is a prerelease, and the API can change."
+}

@@ -1,0 +1,2074 @@
+abstract SuirenSDK.RDP.IRdpLicenseStore
+  Byte[] Read(SuirenSDK.RDP.RdpLicenseKey) [key]
+  Void Write(SuirenSDK.RDP.RdpLicenseKey, System.ReadOnlyMemory`1[System.Byte]) [key, license]
+abstract SuirenSDK.RDP.IRdpRemoteGuardContext
+  implements System.IDisposable
+  Boolean IsRemoteGuardVerified
+  Boolean get_IsRemoteGuardVerified() []
+  System.Threading.Tasks.ValueTask`1[System.Byte[]] NextFrameAsync(System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [serverFrame, cancellationToken]
+  System.Threading.Tasks.ValueTask`1[System.Byte[]] RedirectAsync(System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [packet, cancellationToken]
+abstract SuirenSDK.RDP.IRdpRemoteGuardProvider
+  SuirenSDK.RDP.IRdpRemoteGuardContext Create(System.String, System.ReadOnlyMemory`1[System.Byte]) [servicePrincipalName, serverCertificate]
+sealed SuirenSDK.RDP.RdpAddressMode : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Automatic = 0
+  IPv4Only = 1
+  IPv6Only = 2
+sealed SuirenSDK.RDP.RdpApplicationChannelClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpApplicationChannelClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpApplicationChannelClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpApplicationChannelClosed <Clone>$() []
+  SuirenSDK.RDP.RdpApplicationChannelOpened Channel init
+  SuirenSDK.RDP.RdpApplicationChannelOpened get_Channel() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpApplicationChannelOpened) [Channel]
+  Void Deconstruct(SuirenSDK.RDP.RdpApplicationChannelOpened ByRef) [Channel]
+  Void set_Channel(SuirenSDK.RDP.RdpApplicationChannelOpened) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpApplicationChannelClosed, SuirenSDK.RDP.RdpApplicationChannelClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpApplicationChannelClosed, SuirenSDK.RDP.RdpApplicationChannelClosed) [left, right]
+sealed SuirenSDK.RDP.RdpApplicationChannelOpened : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpApplicationChannelOpened]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpApplicationChannelOpened) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpApplicationChannelOpened <Clone>$() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String) [Name]
+  Void Deconstruct(System.String ByRef) [Name]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpApplicationChannelOpened, SuirenSDK.RDP.RdpApplicationChannelOpened) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpApplicationChannelOpened, SuirenSDK.RDP.RdpApplicationChannelOpened) [left, right]
+sealed SuirenSDK.RDP.RdpApplicationChannels : System.Object
+  System.Collections.Generic.IReadOnlyList`1[System.String] Names
+  System.Collections.Generic.IReadOnlyList`1[System.String] get_Names() []
+  Void .ctor(System.String[]) [names]
+sealed SuirenSDK.RDP.RdpApplicationData : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpApplicationData]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpApplicationData) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpApplicationChannelOpened Channel init
+  SuirenSDK.RDP.RdpApplicationChannelOpened get_Channel() []
+  SuirenSDK.RDP.RdpApplicationData <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpApplicationChannelOpened, System.ReadOnlyMemory`1[System.Byte]) [Channel, Data]
+  Void Deconstruct(SuirenSDK.RDP.RdpApplicationChannelOpened ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Channel, Data]
+  Void set_Channel(SuirenSDK.RDP.RdpApplicationChannelOpened) [value]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpApplicationData, SuirenSDK.RDP.RdpApplicationData) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpApplicationData, SuirenSDK.RDP.RdpApplicationData) [left, right]
+sealed SuirenSDK.RDP.RdpAudioBlock : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioBlock]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioBlock) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioBlock <Clone>$() []
+  SuirenSDK.RDP.RdpPcmFormat Format
+  SuirenSDK.RDP.RdpPcmFormat get_Format() []
+  System.ReadOnlyMemory`1[System.Byte] Pcm
+  System.ReadOnlyMemory`1[System.Byte] get_Pcm() []
+  System.String ToString() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioBlock, SuirenSDK.RDP.RdpAudioBlock) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioBlock, SuirenSDK.RDP.RdpAudioBlock) [left, right]
+sealed SuirenSDK.RDP.RdpAudioInputClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioInputClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioInputClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioInputClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioInputClosed, SuirenSDK.RDP.RdpAudioInputClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioInputClosed, SuirenSDK.RDP.RdpAudioInputClosed) [left, right]
+sealed SuirenSDK.RDP.RdpAudioInputReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioInputReady]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioInputReady) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 FramesPerPacket init
+  Int32 GetHashCode() []
+  Int32 PacketBytes
+  Int32 get_FramesPerPacket() []
+  Int32 get_PacketBytes() []
+  SuirenSDK.RDP.RdpAudioInputReady <Clone>$() []
+  SuirenSDK.RDP.RdpPcmFormat Format init
+  SuirenSDK.RDP.RdpPcmFormat get_Format() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpPcmFormat, Int32) [Format, FramesPerPacket]
+  Void Deconstruct(SuirenSDK.RDP.RdpPcmFormat ByRef, Int32 ByRef) [Format, FramesPerPacket]
+  Void set_Format(SuirenSDK.RDP.RdpPcmFormat) [value]
+  Void set_FramesPerPacket(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioInputReady, SuirenSDK.RDP.RdpAudioInputReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioInputReady, SuirenSDK.RDP.RdpAudioInputReady) [left, right]
+sealed SuirenSDK.RDP.RdpAudioOutputClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioOutputClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioOutputClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioOutputClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioOutputClosed, SuirenSDK.RDP.RdpAudioOutputClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioOutputClosed, SuirenSDK.RDP.RdpAudioOutputClosed) [left, right]
+sealed SuirenSDK.RDP.RdpAudioOutputReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioOutputReady]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioOutputReady) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioOutputReady <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat] Formats init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat] get_Formats() []
+  System.String ToString() []
+  Void .ctor(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat]) [Formats]
+  Void Deconstruct(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat] ByRef) [Formats]
+  Void set_Formats(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpPcmFormat]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioOutputReady, SuirenSDK.RDP.RdpAudioOutputReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioOutputReady, SuirenSDK.RDP.RdpAudioOutputReady) [left, right]
+sealed SuirenSDK.RDP.RdpAudioPlayback : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpAudioPlayback]
+  Boolean Equals(SuirenSDK.RDP.RdpAudioPlayback) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpAudioBlock Block init
+  SuirenSDK.RDP.RdpAudioBlock get_Block() []
+  SuirenSDK.RDP.RdpAudioPlayback <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Pcm init
+  System.ReadOnlyMemory`1[System.Byte] get_Pcm() []
+  System.String ToString() []
+  System.TimeSpan QueueDelay init
+  System.TimeSpan get_QueueDelay() []
+  Void .ctor(SuirenSDK.RDP.RdpAudioBlock, System.ReadOnlyMemory`1[System.Byte], System.TimeSpan) [Block, Pcm, QueueDelay]
+  Void Deconstruct(SuirenSDK.RDP.RdpAudioBlock ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef, System.TimeSpan ByRef) [Block, Pcm, QueueDelay]
+  Void set_Block(SuirenSDK.RDP.RdpAudioBlock) [value]
+  Void set_Pcm(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_QueueDelay(System.TimeSpan) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpAudioPlayback, SuirenSDK.RDP.RdpAudioPlayback) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpAudioPlayback, SuirenSDK.RDP.RdpAudioPlayback) [left, right]
+sealed SuirenSDK.RDP.RdpAudioPlayout : System.Object
+  Boolean Muted
+  Boolean TryQueue(SuirenSDK.RDP.RdpAudioBlock) [block]
+  Boolean TryTake(SuirenSDK.RDP.RdpAudioPlayback ByRef, Boolean) [playback, drain=False]
+  Boolean get_Muted() []
+  Double Gain
+  Double get_Gain() []
+  Int32 Count
+  Int32 get_Count() []
+  System.TimeSpan TargetDelay
+  System.TimeSpan get_TargetDelay() []
+  Void .ctor() []
+  Void Reset() []
+  Void set_Gain(Double) [value]
+  Void set_Muted(Boolean) [value]
+sealed SuirenSDK.RDP.RdpBitmap : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpBitmap]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpBitmap) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 Width init
+  Int32 X init
+  Int32 Y init
+  Int32 get_Height() []
+  Int32 get_Width() []
+  Int32 get_X() []
+  Int32 get_Y() []
+  SuirenSDK.RDP.RdpBitmap <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Bgra32 init
+  System.ReadOnlyMemory`1[System.Byte] get_Bgra32() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32, Int32, Int32, System.ReadOnlyMemory`1[System.Byte]) [X, Y, Width, Height, Bgra32]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [X, Y, Width, Height, Bgra32]
+  Void set_Bgra32(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Height(Int32) [value]
+  Void set_Width(Int32) [value]
+  Void set_X(Int32) [value]
+  Void set_Y(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpBitmap, SuirenSDK.RDP.RdpBitmap) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpBitmap, SuirenSDK.RDP.RdpBitmap) [left, right]
+sealed SuirenSDK.RDP.RdpBrokerReferralException : System.IO.IOException
+  implements System.Runtime.Serialization.ISerializable
+  System.String TargetFqdn
+  System.String get_TargetFqdn() []
+  UInt32 SessionId
+  UInt32 get_SessionId() []
+sealed SuirenSDK.RDP.RdpCertificateDecision : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Cancel = 0
+  ContinueOnce = 1
+abstract sealed SuirenSDK.RDP.RdpClient : System.Object
+  static System.Threading.Tasks.Task ProbeChannelsAsync(System.String, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, credential, options, port=3389, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task ProbePinnedTlsAsync(System.String, System.String, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, sha256, port=3389, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task ProbeTlsAsync(System.String, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, port=3389, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectAsync(System.String, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, credential, options, port=3389, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectAuthorizedAsync(System.String, Int32, SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpConnectionPolicy, System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Net.NetworkCredential]], System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, port, options, policy, acquire, progress=default, cancellationToken=default]
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ConnectWithRemoteGuardAsync(System.String, SuirenSDK.RDP.IRdpRemoteGuardProvider, SuirenSDK.RDP.RdpClientOptions, Int32, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [host, provider, options, port=3389, progress=default, cancellationToken=default]
+sealed SuirenSDK.RDP.RdpClientOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClientOptions]
+  Boolean BlockWindowsKeys init
+  Boolean EnableAudioInput init
+  Boolean EnableAudioOutput init
+  Boolean EnableClipboardFiles init
+  Boolean EnableClipboardImages init
+  Boolean EnableClipboardRichText init
+  Boolean EnableClipboardText init
+  Boolean EnableDisplayControl init
+  Boolean EnableDrawingOrders init
+  Boolean EnableMultifragmentUpdates init
+  Boolean EnableReliableUdp init
+  Boolean EnableTouchInput init
+  Boolean Equals(SuirenSDK.RDP.RdpClientOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean KerberosOnly init
+  Boolean ReceivePointerUpdates init
+  Boolean RequireKerberosForDelegation init
+  Boolean ViewOnly init
+  Boolean get_BlockWindowsKeys() []
+  Boolean get_EnableAudioInput() []
+  Boolean get_EnableAudioOutput() []
+  Boolean get_EnableClipboardFiles() []
+  Boolean get_EnableClipboardImages() []
+  Boolean get_EnableClipboardRichText() []
+  Boolean get_EnableClipboardText() []
+  Boolean get_EnableDisplayControl() []
+  Boolean get_EnableDrawingOrders() []
+  Boolean get_EnableMultifragmentUpdates() []
+  Boolean get_EnableReliableUdp() []
+  Boolean get_EnableTouchInput() []
+  Boolean get_KerberosOnly() []
+  Boolean get_ReceivePointerUpdates() []
+  Boolean get_RequireKerberosForDelegation() []
+  Boolean get_ViewOnly() []
+  Int32 BitsPerPixel init
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 TcpRetryCount init
+  Int32 Width init
+  Int32 get_BitsPerPixel() []
+  Int32 get_Height() []
+  Int32 get_TcpRetryCount() []
+  Int32 get_Width() []
+  SuirenSDK.RDP.RdpAddressMode AddressMode init
+  SuirenSDK.RDP.RdpAddressMode get_AddressMode() []
+  SuirenSDK.RDP.RdpApplicationChannels ApplicationChannels init
+  SuirenSDK.RDP.RdpApplicationChannels get_ApplicationChannels() []
+  SuirenSDK.RDP.RdpClientOptions <Clone>$() []
+  SuirenSDK.RDP.RdpClipboardPolicy ClipboardPolicy init
+  SuirenSDK.RDP.RdpClipboardPolicy get_ClipboardPolicy() []
+  SuirenSDK.RDP.RdpDeviceOptions Devices init
+  SuirenSDK.RDP.RdpDeviceOptions get_Devices() []
+  SuirenSDK.RDP.RdpGatewayOptions Gateway init
+  SuirenSDK.RDP.RdpGatewayOptions get_Gateway() []
+  SuirenSDK.RDP.RdpGraphicsMode GraphicsMode init
+  SuirenSDK.RDP.RdpGraphicsMode get_GraphicsMode() []
+  SuirenSDK.RDP.RdpLicenseOptions Licensing init
+  SuirenSDK.RDP.RdpLicenseOptions get_Licensing() []
+  System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnRevocationUnavailable init
+  System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnRevocationUnavailable() []
+  System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] OnSelfSignedCertificate init
+  System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision] get_OnSelfSignedCertificate() []
+  System.Nullable`1[System.Int32] ReceiveBytesPerSecond init
+  System.Nullable`1[System.Int32] get_ReceiveBytesPerSecond() []
+  System.Nullable`1[System.UInt32] BrokerSessionId init
+  System.Nullable`1[System.UInt32] get_BrokerSessionId() []
+  System.String ClientName init
+  System.String CollectionName init
+  System.String RemoteAppAlias init
+  System.String ServerCertificateSha256 init
+  System.String ToString() []
+  System.String get_ClientName() []
+  System.String get_CollectionName() []
+  System.String get_RemoteAppAlias() []
+  System.String get_ServerCertificateSha256() []
+  System.TimeSpan ConnectTimeout init
+  System.TimeSpan TcpRetryDelay init
+  System.TimeSpan get_ConnectTimeout() []
+  System.TimeSpan get_TcpRetryDelay() []
+  UInt32 KeyboardLayout init
+  UInt32 get_KeyboardLayout() []
+  Void .ctor() []
+  Void set_AddressMode(SuirenSDK.RDP.RdpAddressMode) [value]
+  Void set_ApplicationChannels(SuirenSDK.RDP.RdpApplicationChannels) [value]
+  Void set_BitsPerPixel(Int32) [value]
+  Void set_BlockWindowsKeys(Boolean) [value]
+  Void set_BrokerSessionId(System.Nullable`1[System.UInt32]) [value]
+  Void set_ClientName(System.String) [value]
+  Void set_ClipboardPolicy(SuirenSDK.RDP.RdpClipboardPolicy) [value]
+  Void set_CollectionName(System.String) [value]
+  Void set_ConnectTimeout(System.TimeSpan) [value]
+  Void set_Devices(SuirenSDK.RDP.RdpDeviceOptions) [value]
+  Void set_EnableAudioInput(Boolean) [value]
+  Void set_EnableAudioOutput(Boolean) [value]
+  Void set_EnableClipboardFiles(Boolean) [value]
+  Void set_EnableClipboardImages(Boolean) [value]
+  Void set_EnableClipboardRichText(Boolean) [value]
+  Void set_EnableClipboardText(Boolean) [value]
+  Void set_EnableDisplayControl(Boolean) [value]
+  Void set_EnableDrawingOrders(Boolean) [value]
+  Void set_EnableMultifragmentUpdates(Boolean) [value]
+  Void set_EnableReliableUdp(Boolean) [value]
+  Void set_EnableTouchInput(Boolean) [value]
+  Void set_Gateway(SuirenSDK.RDP.RdpGatewayOptions) [value]
+  Void set_GraphicsMode(SuirenSDK.RDP.RdpGraphicsMode) [value]
+  Void set_Height(Int32) [value]
+  Void set_KerberosOnly(Boolean) [value]
+  Void set_KeyboardLayout(UInt32) [value]
+  Void set_Licensing(SuirenSDK.RDP.RdpLicenseOptions) [value]
+  Void set_OnRevocationUnavailable(System.Func`3[SuirenSDK.RDP.RdpRevocationWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
+  Void set_OnSelfSignedCertificate(System.Func`3[SuirenSDK.RDP.RdpSelfSignedWarning,System.Threading.CancellationToken,SuirenSDK.RDP.RdpCertificateDecision]) [value]
+  Void set_ReceiveBytesPerSecond(System.Nullable`1[System.Int32]) [value]
+  Void set_ReceivePointerUpdates(Boolean) [value]
+  Void set_RemoteAppAlias(System.String) [value]
+  Void set_RequireKerberosForDelegation(Boolean) [value]
+  Void set_ServerCertificateSha256(System.String) [value]
+  Void set_TcpRetryCount(Int32) [value]
+  Void set_TcpRetryDelay(System.TimeSpan) [value]
+  Void set_ViewOnly(Boolean) [value]
+  Void set_Width(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardData : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardData]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardData) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Success init
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardData <Clone>$() []
+  SuirenSDK.RDP.RdpClipboardFormat Format init
+  SuirenSDK.RDP.RdpClipboardFormat get_Format() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpClipboardFormat, Boolean, System.ReadOnlyMemory`1[System.Byte]) [Format, Success, Data]
+  Void Deconstruct(SuirenSDK.RDP.RdpClipboardFormat ByRef, Boolean ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Format, Success, Data]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Format(SuirenSDK.RDP.RdpClipboardFormat) [value]
+  Void set_Success(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardData, SuirenSDK.RDP.RdpClipboardData) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardData, SuirenSDK.RDP.RdpClipboardData) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardDownload : System.Object
+  implements System.IDisposable
+  Boolean Complete
+  Boolean get_Complete() []
+  Double Progress
+  Double get_Progress() []
+  Int64 BytesWritten
+  Int64 Size
+  Int64 get_BytesWritten() []
+  Int64 get_Size() []
+  System.String Sha256
+  System.String get_Sha256() []
+  System.Threading.Tasks.ValueTask AppendAsync(SuirenSDK.RDP.RdpClipboardFileChunk, System.Threading.CancellationToken) [chunk, token=default]
+  System.Threading.Tasks.ValueTask RequestNextAsync(SuirenSDK.RDP.RdpSession, Int32, System.Threading.CancellationToken) [session, chunkBytes=65536, token=default]
+  Void .ctor(SuirenSDK.RDP.RdpClipboardFile, System.IO.Stream, System.String) [file, destination, expectedSha256=default]
+  Void Dispose() []
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpClipboardDownload] ResumeAsync(SuirenSDK.RDP.RdpClipboardFile, System.IO.Stream, System.String, System.Threading.CancellationToken) [file, partial, expectedSha256, token=default]
+sealed SuirenSDK.RDP.RdpClipboardFile : System.Object
+  Int64 Size
+  Int64 get_Size() []
+  System.String Name
+  System.String get_Name() []
+sealed SuirenSDK.RDP.RdpClipboardFileChunk : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardFileChunk]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardFileChunk) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsLast
+  Boolean Success init
+  Boolean get_IsLast() []
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  Int64 BytesThrough
+  Int64 Offset init
+  Int64 get_BytesThrough() []
+  Int64 get_Offset() []
+  SuirenSDK.RDP.RdpClipboardFile File init
+  SuirenSDK.RDP.RdpClipboardFile get_File() []
+  SuirenSDK.RDP.RdpClipboardFileChunk <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpClipboardFile, Int64, Boolean, System.ReadOnlyMemory`1[System.Byte]) [File, Offset, Success, Data]
+  Void Deconstruct(SuirenSDK.RDP.RdpClipboardFile ByRef, Int64 ByRef, Boolean ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [File, Offset, Success, Data]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_File(SuirenSDK.RDP.RdpClipboardFile) [value]
+  Void set_Offset(Int64) [value]
+  Void set_Success(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFileChunk, SuirenSDK.RDP.RdpClipboardFileChunk) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFileChunk, SuirenSDK.RDP.RdpClipboardFileChunk) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardFileList : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardFileList]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardFileList) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Success init
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardFileList <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] Files init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] get_Files() []
+  System.String ToString() []
+  Void .ctor(Boolean, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [Success, Files]
+  Void Deconstruct(Boolean ByRef, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] ByRef) [Success, Files]
+  Void set_Files(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [value]
+  Void set_Success(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFileList, SuirenSDK.RDP.RdpClipboardFileList) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFileList, SuirenSDK.RDP.RdpClipboardFileList) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardFormat : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Dib = 0
+  Html = 1
+  RichText = 2
+sealed SuirenSDK.RDP.RdpClipboardFormatsChanged : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardFormatsChanged]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardFormatsChanged) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean HasDib init
+  Boolean HasFiles init
+  Boolean HasHtml init
+  Boolean HasRichText init
+  Boolean HasUnicodeText init
+  Boolean get_HasDib() []
+  Boolean get_HasFiles() []
+  Boolean get_HasHtml() []
+  Boolean get_HasRichText() []
+  Boolean get_HasUnicodeText() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardFormatsChanged <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Boolean) [HasUnicodeText]
+  Void Deconstruct(Boolean ByRef) [HasUnicodeText]
+  Void set_HasDib(Boolean) [value]
+  Void set_HasFiles(Boolean) [value]
+  Void set_HasHtml(Boolean) [value]
+  Void set_HasRichText(Boolean) [value]
+  Void set_HasUnicodeText(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardFormatsChanged, SuirenSDK.RDP.RdpClipboardFormatsChanged) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardFormatsChanged, SuirenSDK.RDP.RdpClipboardFormatsChanged) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardKinds : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  All = 31
+  Files = 16
+  Html = 4
+  Image = 2
+  None = 0
+  RichText = 8
+  Text = 1
+sealed SuirenSDK.RDP.RdpClipboardOfferResult : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardOfferResult]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Accepted init
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardOfferResult) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean get_Accepted() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardOfferResult <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Boolean) [Accepted]
+  Void Deconstruct(Boolean ByRef) [Accepted]
+  Void set_Accepted(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardOfferResult, SuirenSDK.RDP.RdpClipboardOfferResult) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardOfferResult, SuirenSDK.RDP.RdpClipboardOfferResult) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardPolicy : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardPolicy]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardPolicy) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 MaximumFileBytes init
+  Int64 get_MaximumFileBytes() []
+  SuirenSDK.RDP.RdpClipboardKinds Receive init
+  SuirenSDK.RDP.RdpClipboardKinds Send init
+  SuirenSDK.RDP.RdpClipboardKinds get_Receive() []
+  SuirenSDK.RDP.RdpClipboardKinds get_Send() []
+  SuirenSDK.RDP.RdpClipboardPolicy <Clone>$() []
+  System.String FileExtensions init
+  System.String ToString() []
+  System.String get_FileExtensions() []
+  Void .ctor() []
+  Void set_FileExtensions(System.String) [value]
+  Void set_MaximumFileBytes(Int64) [value]
+  Void set_Receive(SuirenSDK.RDP.RdpClipboardKinds) [value]
+  Void set_Send(SuirenSDK.RDP.RdpClipboardKinds) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardPolicy, SuirenSDK.RDP.RdpClipboardPolicy) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardPolicy, SuirenSDK.RDP.RdpClipboardPolicy) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardReady]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardReady) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardReady <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardReady, SuirenSDK.RDP.RdpClipboardReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardReady, SuirenSDK.RDP.RdpClipboardReady) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardText : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardText]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardText) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardText <Clone>$() []
+  System.String Text init
+  System.String ToString() []
+  System.String get_Text() []
+  Void .ctor(System.String) [Text]
+  Void Deconstruct(System.String ByRef) [Text]
+  Void set_Text(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardUpload : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardUpload]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardUpload) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardUpload <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Content init
+  System.ReadOnlyMemory`1[System.Byte] get_Content() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String, System.ReadOnlyMemory`1[System.Byte]) [Name, Content]
+  Void Deconstruct(System.String ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Name, Content]
+  Void set_Content(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardUpload, SuirenSDK.RDP.RdpClipboardUpload) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardUpload, SuirenSDK.RDP.RdpClipboardUpload) [left, right]
+sealed SuirenSDK.RDP.RdpConnectionPolicy : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionPolicy]
+  Boolean AllowApplicationChannels init
+  Boolean AllowClipboard init
+  Boolean AllowDevices init
+  Boolean Equals(SuirenSDK.RDP.RdpConnectionPolicy) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean RequireKerberos init
+  Boolean get_AllowApplicationChannels() []
+  Boolean get_AllowClipboard() []
+  Boolean get_AllowDevices() []
+  Boolean get_RequireKerberos() []
+  Int32 GatewayPort init
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_GatewayPort() []
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpConnectionPolicy <Clone>$() []
+  System.String GatewayHost init
+  System.String Host init
+  System.String ToString() []
+  System.String get_GatewayHost() []
+  System.String get_Host() []
+  Void .ctor(System.String, Int32) [Host, Port=3389]
+  Void Deconstruct(System.String ByRef, Int32 ByRef) [Host, Port]
+  Void Validate(System.String, Int32, SuirenSDK.RDP.RdpClientOptions) [host, port, options]
+  Void set_AllowApplicationChannels(Boolean) [value]
+  Void set_AllowClipboard(Boolean) [value]
+  Void set_AllowDevices(Boolean) [value]
+  Void set_GatewayHost(System.String) [value]
+  Void set_GatewayPort(Int32) [value]
+  Void set_Host(System.String) [value]
+  Void set_Port(Int32) [value]
+  Void set_RequireKerberos(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpConnectionPolicy, SuirenSDK.RDP.RdpConnectionPolicy) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpConnectionPolicy, SuirenSDK.RDP.RdpConnectionPolicy) [left, right]
+sealed SuirenSDK.RDP.RdpConnectionQuality : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionQuality]
+  Boolean Equals(SuirenSDK.RDP.RdpConnectionQuality) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 RecommendedFramesPerSecond
+  Int32 get_RecommendedFramesPerSecond() []
+  SuirenSDK.RDP.RdpConnectionQuality <Clone>$() []
+  System.Nullable`1[System.Double] UdpRetransmissionRatio
+  System.Nullable`1[System.Double] get_UdpRetransmissionRatio() []
+  System.Nullable`1[System.Int64] UdpRetransmissions init
+  System.Nullable`1[System.Int64] UdpTransmissions init
+  System.Nullable`1[System.Int64] get_UdpRetransmissions() []
+  System.Nullable`1[System.Int64] get_UdpTransmissions() []
+  System.Nullable`1[System.TimeSpan] TcpRoundTrip init
+  System.Nullable`1[System.TimeSpan] get_TcpRoundTrip() []
+  System.String ToString() []
+  Void .ctor(System.Nullable`1[System.TimeSpan], System.Nullable`1[System.Int64], System.Nullable`1[System.Int64]) [TcpRoundTrip, UdpTransmissions, UdpRetransmissions]
+  Void Deconstruct(System.Nullable`1[System.TimeSpan] ByRef, System.Nullable`1[System.Int64] ByRef, System.Nullable`1[System.Int64] ByRef) [TcpRoundTrip, UdpTransmissions, UdpRetransmissions]
+  Void set_TcpRoundTrip(System.Nullable`1[System.TimeSpan]) [value]
+  Void set_UdpRetransmissions(System.Nullable`1[System.Int64]) [value]
+  Void set_UdpTransmissions(System.Nullable`1[System.Int64]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpConnectionQuality, SuirenSDK.RDP.RdpConnectionQuality) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpConnectionQuality, SuirenSDK.RDP.RdpConnectionQuality) [left, right]
+sealed SuirenSDK.RDP.RdpConnectionSecurity : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionSecurity]
+  Boolean Equals(SuirenSDK.RDP.RdpConnectionSecurity) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsMutuallyAuthenticated init
+  Boolean RemoteGuard init
+  Boolean get_IsMutuallyAuthenticated() []
+  Boolean get_RemoteGuard() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpConnectionSecurity <Clone>$() []
+  SuirenSDK.RDP.RdpSspiPackage Package init
+  SuirenSDK.RDP.RdpSspiPackage get_Package() []
+  System.Security.Authentication.SslProtocols TlsProtocol init
+  System.Security.Authentication.SslProtocols get_TlsProtocol() []
+  System.String ToString() []
+  Void .ctor(System.Security.Authentication.SslProtocols, SuirenSDK.RDP.RdpSspiPackage, Boolean) [TlsProtocol, Package, IsMutuallyAuthenticated]
+  Void Deconstruct(System.Security.Authentication.SslProtocols ByRef, SuirenSDK.RDP.RdpSspiPackage ByRef, Boolean ByRef) [TlsProtocol, Package, IsMutuallyAuthenticated]
+  Void set_IsMutuallyAuthenticated(Boolean) [value]
+  Void set_Package(SuirenSDK.RDP.RdpSspiPackage) [value]
+  Void set_TlsProtocol(System.Security.Authentication.SslProtocols) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpConnectionSecurity, SuirenSDK.RDP.RdpConnectionSecurity) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpConnectionSecurity, SuirenSDK.RDP.RdpConnectionSecurity) [left, right]
+sealed SuirenSDK.RDP.RdpContact : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpContact]
+  Boolean Equals(SuirenSDK.RDP.RdpContact) [other]
+  Boolean Equals(System.Object) [obj]
+  Byte Id init
+  Byte get_Id() []
+  Int32 GetHashCode() []
+  Int32 X init
+  Int32 Y init
+  Int32 get_X() []
+  Int32 get_Y() []
+  SuirenSDK.RDP.RdpContactPhase Phase init
+  SuirenSDK.RDP.RdpContactPhase get_Phase() []
+  System.Nullable`1[SuirenSDK.RDP.RdpPenButtons] Buttons init
+  System.Nullable`1[SuirenSDK.RDP.RdpPenButtons] get_Buttons() []
+  System.Nullable`1[System.Int32] Pressure init
+  System.Nullable`1[System.Int32] Rotation init
+  System.Nullable`1[System.Int32] TiltX init
+  System.Nullable`1[System.Int32] TiltY init
+  System.Nullable`1[System.Int32] get_Pressure() []
+  System.Nullable`1[System.Int32] get_Rotation() []
+  System.Nullable`1[System.Int32] get_TiltX() []
+  System.Nullable`1[System.Int32] get_TiltY() []
+  System.String ToString() []
+  Void .ctor(Byte, Int32, Int32, SuirenSDK.RDP.RdpContactPhase, System.Nullable`1[System.Int32]) [Id, X, Y, Phase, Pressure=default]
+  Void Deconstruct(Byte ByRef, Int32 ByRef, Int32 ByRef, SuirenSDK.RDP.RdpContactPhase ByRef, System.Nullable`1[System.Int32] ByRef) [Id, X, Y, Phase, Pressure]
+  Void set_Buttons(System.Nullable`1[SuirenSDK.RDP.RdpPenButtons]) [value]
+  Void set_Id(Byte) [value]
+  Void set_Phase(SuirenSDK.RDP.RdpContactPhase) [value]
+  Void set_Pressure(System.Nullable`1[System.Int32]) [value]
+  Void set_Rotation(System.Nullable`1[System.Int32]) [value]
+  Void set_TiltX(System.Nullable`1[System.Int32]) [value]
+  Void set_TiltY(System.Nullable`1[System.Int32]) [value]
+  Void set_X(Int32) [value]
+  Void set_Y(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpContact, SuirenSDK.RDP.RdpContact) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpContact, SuirenSDK.RDP.RdpContact) [left, right]
+sealed SuirenSDK.RDP.RdpContactPhase : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Cancel = 3
+  Down = 0
+  Up = 2
+  Update = 1
+sealed SuirenSDK.RDP.RdpDesktopBuffer : System.Object
+  implements System.IDisposable
+  Boolean Apply(SuirenSDK.RDP.RdpEvent) [update]
+  Boolean HasImage
+  Boolean get_HasImage() []
+  Int32 Height
+  Int32 Stride
+  Int32 Width
+  Int32 get_Height() []
+  Int32 get_Stride() []
+  Int32 get_Width() []
+  System.ReadOnlyMemory`1[System.Byte] Bgra32
+  System.ReadOnlyMemory`1[System.Byte] get_Bgra32() []
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo) [info]
+  Void CopyRegionTo(SuirenSDK.RDP.RdpRegion, System.Span`1[System.Byte], Int32) [region, destination, stride]
+  Void Dispose() []
+sealed SuirenSDK.RDP.RdpDeviceDispatcher : System.Object
+  Boolean Remove(SuirenSDK.RDP.RdpDeviceOperation) [operation]
+  System.Threading.Tasks.ValueTask DispatchAsync(SuirenSDK.RDP.RdpSession, SuirenSDK.RDP.RdpDeviceRequest, System.Threading.CancellationToken) [session, request, token=default]
+  Void .ctor() []
+  Void Register(SuirenSDK.RDP.RdpDeviceOperation, System.Func`3[SuirenSDK.RDP.RdpDeviceRequest,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Nullable`1[System.ReadOnlyMemory`1[System.Byte]]]]) [operation, handler]
+sealed SuirenSDK.RDP.RdpDeviceOperation : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  CameraSample = 5
+  ParallelControl = 8
+  ParallelRead = 6
+  ParallelWrite = 7
+  SerialControl = 2
+  SerialRead = 0
+  SerialWrite = 1
+  SmartCardControl = 3
+  WebAuthn = 4
+sealed SuirenSDK.RDP.RdpDeviceOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceOptions]
+  Boolean AllowSnapshotEdits init
+  Boolean EnableParallelPort init
+  Boolean EnableSerialPort init
+  Boolean EnableSmartCardRequests init
+  Boolean EnableVirtualCamera init
+  Boolean EnableWebAuthnRequests init
+  Boolean Equals(SuirenSDK.RDP.RdpDeviceOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean ReceivePrintJobs init
+  Boolean get_AllowSnapshotEdits() []
+  Boolean get_EnableParallelPort() []
+  Boolean get_EnableSerialPort() []
+  Boolean get_EnableSmartCardRequests() []
+  Boolean get_EnableVirtualCamera() []
+  Boolean get_EnableWebAuthnRequests() []
+  Boolean get_ReceivePrintJobs() []
+  Int32 GetHashCode() []
+  Int32 MaximumPrintJobBytes init
+  Int32 get_MaximumPrintJobBytes() []
+  SuirenSDK.RDP.RdpDeviceOptions <Clone>$() []
+  SuirenSDK.RDP.RdpReadOnlyDrive Drive init
+  SuirenSDK.RDP.RdpReadOnlyDrive get_Drive() []
+  System.String ToString() []
+  Void .ctor() []
+  Void set_AllowSnapshotEdits(Boolean) [value]
+  Void set_Drive(SuirenSDK.RDP.RdpReadOnlyDrive) [value]
+  Void set_EnableParallelPort(Boolean) [value]
+  Void set_EnableSerialPort(Boolean) [value]
+  Void set_EnableSmartCardRequests(Boolean) [value]
+  Void set_EnableVirtualCamera(Boolean) [value]
+  Void set_EnableWebAuthnRequests(Boolean) [value]
+  Void set_MaximumPrintJobBytes(Int32) [value]
+  Void set_ReceivePrintJobs(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceOptions, SuirenSDK.RDP.RdpDeviceOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceOptions, SuirenSDK.RDP.RdpDeviceOptions) [left, right]
+sealed SuirenSDK.RDP.RdpDeviceRequest : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceRequest]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDeviceRequest) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 MaximumResponseBytes
+  Int32 get_MaximumResponseBytes() []
+  SuirenSDK.RDP.RdpDeviceOperation Operation
+  SuirenSDK.RDP.RdpDeviceOperation get_Operation() []
+  SuirenSDK.RDP.RdpDeviceRequest <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  UInt32 Code
+  UInt32 get_Code() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceRequest, SuirenSDK.RDP.RdpDeviceRequest) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceRequest, SuirenSDK.RDP.RdpDeviceRequest) [left, right]
+sealed SuirenSDK.RDP.RdpDeviceStatus : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDeviceStatus]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDeviceStatus) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDeviceStatus <Clone>$() []
+  System.String Device init
+  System.String ToString() []
+  System.String get_Device() []
+  UInt32 Status init
+  UInt32 get_Status() []
+  Void .ctor(System.String, UInt32) [Device, Status]
+  Void Deconstruct(System.String ByRef, UInt32 ByRef) [Device, Status]
+  Void set_Device(System.String) [value]
+  Void set_Status(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
+sealed SuirenSDK.RDP.RdpDiagnostics : System.Object
+  implements System.IProgress`1[SuirenSDK.RDP.RdpStage]
+  SourceName = SuirenSDK.RDP
+  System.Nullable`1[SuirenSDK.RDP.RdpSessionRates] Observe(SuirenSDK.RDP.RdpSessionSample) [sample]
+  Void .ctor() []
+  Void Report(SuirenSDK.RDP.RdpStage) [value]
+sealed SuirenSDK.RDP.RdpDisconnectReason : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  AccessDenied = 10
+  Cancelled = 1
+  IdleTimeout = 6
+  LocalClose = 0
+  LocalError = 13
+  LogonTimeout = 7
+  ProtocolError = 12
+  ServerDisconnect = 4
+  ServerError = 11
+  ServerLogoff = 5
+  ServerResourceLimit = 9
+  SessionReplaced = 8
+  Timeout = 3
+  TransportLost = 2
+sealed SuirenSDK.RDP.RdpDisplayControlClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDisplayControlClosed]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDisplayControlClosed) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDisplayControlClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDisplayControlClosed, SuirenSDK.RDP.RdpDisplayControlClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDisplayControlClosed, SuirenSDK.RDP.RdpDisplayControlClosed) [left, right]
+sealed SuirenSDK.RDP.RdpDisplayControlReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDisplayControlReady]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDisplayControlReady) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 MaximumMonitors init
+  Int32 get_MaximumMonitors() []
+  SuirenSDK.RDP.RdpDisplayControlReady <Clone>$() []
+  System.String ToString() []
+  UInt64 MaximumPixels init
+  UInt64 get_MaximumPixels() []
+  Void .ctor(UInt64) [MaximumPixels]
+  Void Deconstruct(UInt64 ByRef) [MaximumPixels]
+  Void set_MaximumMonitors(Int32) [value]
+  Void set_MaximumPixels(UInt64) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDisplayControlReady, SuirenSDK.RDP.RdpDisplayControlReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDisplayControlReady, SuirenSDK.RDP.RdpDisplayControlReady) [left, right]
+abstract sealed SuirenSDK.RDP.RdpDisplays : System.Object
+  static System.Collections.Generic.IAsyncEnumerable`1[System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpLocalMonitor]] WatchAsync(System.TimeSpan, System.Threading.CancellationToken) [interval, token=default]
+  static System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpLocalMonitor] Enumerate() []
+  static System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor] Select(SuirenSDK.RDP.RdpLocalMonitor[]) [monitors]
+  static Void CopyMonitor(SuirenSDK.RDP.RdpDesktopBuffer, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds], Int32, System.Span`1[System.Byte], Int32) [desktop, layout, index, destination, stride]
+sealed SuirenSDK.RDP.RdpDriveEdit : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDriveEdit]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDriveEdit) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDriveEdit <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Content init
+  System.ReadOnlyMemory`1[System.Byte] get_Content() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String, System.ReadOnlyMemory`1[System.Byte]) [Name, Content]
+  Void Deconstruct(System.String ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Name, Content]
+  Void set_Content(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDriveEdit, SuirenSDK.RDP.RdpDriveEdit) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDriveEdit, SuirenSDK.RDP.RdpDriveEdit) [left, right]
+sealed SuirenSDK.RDP.RdpError : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Authentication = 4
+  Configuration = 0
+  Connection = 1
+  Disconnected = 8
+  InvalidMessage = 7
+  Negotiation = 5
+  Timeout = 2
+  TlsValidation = 3
+  Unsupported = 6
+abstract SuirenSDK.RDP.RdpEvent : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpEvent <Clone>$() []
+  System.String ToString() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpEvent, SuirenSDK.RDP.RdpEvent) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpEvent, SuirenSDK.RDP.RdpEvent) [left, right]
+sealed SuirenSDK.RDP.RdpException : System.IO.IOException
+  implements System.Runtime.Serialization.ISerializable
+  SuirenSDK.RDP.RdpError Error
+  SuirenSDK.RDP.RdpError get_Error() []
+  System.Nullable`1[System.UInt32] ServerErrorInfo
+  System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+abstract sealed SuirenSDK.RDP.RdpFramePlayback : System.Object
+  static SuirenSDK.RDP.RdpRecordedFrame Read(System.IO.Stream) [source]
+  static System.Threading.Tasks.Task PlayAsync(System.IO.Stream, System.Func`3[SuirenSDK.RDP.RdpRecordedFrame,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask], System.TimeSpan, Double, System.Threading.CancellationToken) [source, display, start=default, speed=1, token=default]
+sealed SuirenSDK.RDP.RdpFrameRecorder : System.Object
+  Void .ctor(System.IO.Stream, Boolean, Int64) [destination, consentGranted, maximumBytes=536870912]
+  Void Write(System.TimeSpan, SuirenSDK.RDP.RdpBitmap) [elapsed, image]
+sealed SuirenSDK.RDP.RdpGatewayOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGatewayOptions]
+  Boolean Equals(SuirenSDK.RDP.RdpGatewayOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean UseWindowsAuthentication init
+  Boolean get_UseWindowsAuthentication() []
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpGatewayOptions <Clone>$() []
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]] AcquirePaaCookieAsync init
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]] get_AcquirePaaCookieAsync() []
+  System.Security.Cryptography.X509Certificates.X509Certificate2 ClientCertificate init
+  System.Security.Cryptography.X509Certificates.X509Certificate2 get_ClientCertificate() []
+  System.String Host init
+  System.String ServerCertificateSha256 init
+  System.String ToString() []
+  System.String get_Host() []
+  System.String get_ServerCertificateSha256() []
+  System.Uri Proxy init
+  System.Uri get_Proxy() []
+  Void .ctor(System.String) [Host]
+  Void Deconstruct(System.String ByRef) [Host]
+  Void set_AcquirePaaCookieAsync(System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Byte[]]]) [value]
+  Void set_ClientCertificate(System.Security.Cryptography.X509Certificates.X509Certificate2) [value]
+  Void set_Host(System.String) [value]
+  Void set_Port(Int32) [value]
+  Void set_Proxy(System.Uri) [value]
+  Void set_ServerCertificateSha256(System.String) [value]
+  Void set_UseWindowsAuthentication(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
+sealed SuirenSDK.RDP.RdpGpuBackend : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Direct3D11 = 1
+  Direct3D11On12 = 3
+  Unavailable = 0
+  Warp = 2
+sealed SuirenSDK.RDP.RdpGpuSurface : System.Object
+  implements System.IDisposable
+  Boolean TryPresent(SuirenSDK.RDP.RdpDesktopBuffer, SuirenSDK.RDP.RdpRegion, System.Action`2[System.IntPtr,System.IntPtr]) [desktop, dirty, render]
+  SuirenSDK.RDP.RdpGpuBackend Backend
+  SuirenSDK.RDP.RdpGpuBackend get_Backend() []
+  Void Dispose() []
+  static SuirenSDK.RDP.RdpGpuSurface Create(Boolean) [softwareOnly=False]
+  static SuirenSDK.RDP.RdpGpuSurface CreateOn12(IntPtr, IntPtr) [device12, directQueue]
+sealed SuirenSDK.RDP.RdpGraphicsMode : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Avc420 = 3
+  Avc444 = 4
+  Avc444V2 = 5
+  Classic = 0
+  Progressive = 2
+  RemoteFx = 1
+sealed SuirenSDK.RDP.RdpGraphicsPipelineClosed : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsPipelineClosed]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpGraphicsPipelineClosed) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsPipelineClosed <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsPipelineClosed, SuirenSDK.RDP.RdpGraphicsPipelineClosed) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsPipelineClosed, SuirenSDK.RDP.RdpGraphicsPipelineClosed) [left, right]
+sealed SuirenSDK.RDP.RdpGraphicsPipelineReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsPipelineReady]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpGraphicsPipelineReady) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsMode Mode init
+  SuirenSDK.RDP.RdpGraphicsMode get_Mode() []
+  SuirenSDK.RDP.RdpGraphicsPipelineReady <Clone>$() []
+  System.String ToString() []
+  UInt32 Version init
+  UInt32 get_Version() []
+  Void .ctor(UInt32) [Version]
+  Void Deconstruct(UInt32 ByRef) [Version]
+  Void set_Mode(SuirenSDK.RDP.RdpGraphicsMode) [value]
+  Void set_Version(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsPipelineReady, SuirenSDK.RDP.RdpGraphicsPipelineReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsPipelineReady, SuirenSDK.RDP.RdpGraphicsPipelineReady) [left, right]
+sealed SuirenSDK.RDP.RdpGraphicsStatistics : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpGraphicsStatistics]
+  Boolean Equals(SuirenSDK.RDP.RdpGraphicsStatistics) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 EncodedBodyBytes init
+  Int64 Pixels init
+  Int64 Rectangles init
+  Int64 get_EncodedBodyBytes() []
+  Int64 get_Pixels() []
+  Int64 get_Rectangles() []
+  System.String ToString() []
+  System.TimeSpan DecodeTime init
+  System.TimeSpan get_DecodeTime() []
+  Void .ctor(Int64, Int64, Int64, System.TimeSpan) [Rectangles, Pixels, EncodedBodyBytes, DecodeTime]
+  Void Deconstruct(Int64 ByRef, Int64 ByRef, Int64 ByRef, System.TimeSpan ByRef) [Rectangles, Pixels, EncodedBodyBytes, DecodeTime]
+  Void set_DecodeTime(System.TimeSpan) [value]
+  Void set_EncodedBodyBytes(Int64) [value]
+  Void set_Pixels(Int64) [value]
+  Void set_Rectangles(Int64) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpGraphicsStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [left, right]
+sealed SuirenSDK.RDP.RdpImeComposition : System.Object
+  Boolean IsComposing
+  Boolean get_IsComposing() []
+  System.Threading.Tasks.ValueTask CommitAsync(SuirenSDK.RDP.RdpSession, System.String, System.Threading.CancellationToken) [session, result, token=default]
+  Void .ctor() []
+  Void Begin() []
+  Void Cancel() []
+abstract sealed SuirenSDK.RDP.RdpJapaneseKeys : System.Object
+  SuirenSDK.RDP.RdpScanKey Backslash
+  SuirenSDK.RDP.RdpScanKey Convert
+  SuirenSDK.RDP.RdpScanKey HalfFullWidth
+  SuirenSDK.RDP.RdpScanKey Hiragana
+  SuirenSDK.RDP.RdpScanKey NonConvert
+  SuirenSDK.RDP.RdpScanKey Yen
+  static SuirenSDK.RDP.RdpScanKey get_Backslash() []
+  static SuirenSDK.RDP.RdpScanKey get_Convert() []
+  static SuirenSDK.RDP.RdpScanKey get_HalfFullWidth() []
+  static SuirenSDK.RDP.RdpScanKey get_Hiragana() []
+  static SuirenSDK.RDP.RdpScanKey get_NonConvert() []
+  static SuirenSDK.RDP.RdpScanKey get_Yen() []
+sealed SuirenSDK.RDP.RdpLicenseKey : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLicenseKey]
+  Boolean Equals(SuirenSDK.RDP.RdpLicenseKey) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpLicenseKey <Clone>$() []
+  System.String Company init
+  System.String Product init
+  System.String Scope init
+  System.String ToString() []
+  System.String get_Company() []
+  System.String get_Product() []
+  System.String get_Scope() []
+  UInt32 Version init
+  UInt32 get_Version() []
+  Void .ctor(UInt32, System.String, System.String, System.String) [Version, Scope, Company, Product]
+  Void Deconstruct(UInt32 ByRef, System.String ByRef, System.String ByRef, System.String ByRef) [Version, Scope, Company, Product]
+  Void set_Company(System.String) [value]
+  Void set_Product(System.String) [value]
+  Void set_Scope(System.String) [value]
+  Void set_Version(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLicenseKey, SuirenSDK.RDP.RdpLicenseKey) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLicenseKey, SuirenSDK.RDP.RdpLicenseKey) [left, right]
+sealed SuirenSDK.RDP.RdpLicenseOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLicenseOptions]
+  Boolean Equals(SuirenSDK.RDP.RdpLicenseOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean RequestNewLicense init
+  Boolean get_RequestNewLicense() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.IRdpLicenseStore Store init
+  SuirenSDK.RDP.IRdpLicenseStore get_Store() []
+  SuirenSDK.RDP.RdpLicenseOptions <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] DeviceId init
+  System.ReadOnlyMemory`1[System.Byte] get_DeviceId() []
+  System.String CertificateSha256 init
+  System.String ToString() []
+  System.String get_CertificateSha256() []
+  Void .ctor(SuirenSDK.RDP.IRdpLicenseStore, System.String, System.ReadOnlyMemory`1[System.Byte]) [Store, CertificateSha256, DeviceId]
+  Void Deconstruct(SuirenSDK.RDP.IRdpLicenseStore ByRef, System.String ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Store, CertificateSha256, DeviceId]
+  Void set_CertificateSha256(System.String) [value]
+  Void set_DeviceId(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_RequestNewLicense(Boolean) [value]
+  Void set_Store(SuirenSDK.RDP.IRdpLicenseStore) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLicenseOptions, SuirenSDK.RDP.RdpLicenseOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLicenseOptions, SuirenSDK.RDP.RdpLicenseOptions) [left, right]
+sealed SuirenSDK.RDP.RdpLocalMonitor : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLocalMonitor]
+  Boolean Equals(SuirenSDK.RDP.RdpLocalMonitor) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpLocalMonitor <Clone>$() []
+  SuirenSDK.RDP.RdpMonitor Layout init
+  SuirenSDK.RDP.RdpMonitor get_Layout() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String, SuirenSDK.RDP.RdpMonitor) [Name, Layout]
+  Void Deconstruct(System.String ByRef, SuirenSDK.RDP.RdpMonitor ByRef) [Name, Layout]
+  Void set_Layout(SuirenSDK.RDP.RdpMonitor) [value]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLocalMonitor, SuirenSDK.RDP.RdpLocalMonitor) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLocalMonitor, SuirenSDK.RDP.RdpLocalMonitor) [left, right]
+sealed SuirenSDK.RDP.RdpLogonNotification : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpLogonNotification]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpLogonNotification) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpLogonNotification <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpLogonNotification, SuirenSDK.RDP.RdpLogonNotification) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpLogonNotification, SuirenSDK.RDP.RdpLogonNotification) [left, right]
+sealed SuirenSDK.RDP.RdpMockSession : System.Object
+  SuirenSDK.RDP.RdpSessionInfo Info
+  SuirenSDK.RDP.RdpSessionInfo get_Info() []
+  System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.Task PresentAsync(System.Func`3[SuirenSDK.RDP.RdpPresentation,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Boolean]], System.Threading.CancellationToken) [present, token=default]
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpMockStep[]) [info, script]
+sealed SuirenSDK.RDP.RdpMockStep : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpMockStep]
+  Boolean Equals(SuirenSDK.RDP.RdpMockStep) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpEvent Update init
+  SuirenSDK.RDP.RdpEvent get_Update() []
+  SuirenSDK.RDP.RdpMockStep <Clone>$() []
+  System.String ToString() []
+  System.TimeSpan Delay init
+  System.TimeSpan get_Delay() []
+  Void .ctor(System.TimeSpan, SuirenSDK.RDP.RdpEvent) [Delay, Update]
+  Void Deconstruct(System.TimeSpan ByRef, SuirenSDK.RDP.RdpEvent ByRef) [Delay, Update]
+  Void set_Delay(System.TimeSpan) [value]
+  Void set_Update(SuirenSDK.RDP.RdpEvent) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpMockStep, SuirenSDK.RDP.RdpMockStep) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpMockStep, SuirenSDK.RDP.RdpMockStep) [left, right]
+sealed SuirenSDK.RDP.RdpMonitor : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpMonitor]
+  Boolean Equals(SuirenSDK.RDP.RdpMonitor) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Primary init
+  Boolean get_Primary() []
+  Int32 DesktopScalePercent init
+  Int32 DeviceScalePercent init
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 Left init
+  Int32 Orientation init
+  Int32 Top init
+  Int32 Width init
+  Int32 get_DesktopScalePercent() []
+  Int32 get_DeviceScalePercent() []
+  Int32 get_Height() []
+  Int32 get_Left() []
+  Int32 get_Orientation() []
+  Int32 get_Top() []
+  Int32 get_Width() []
+  SuirenSDK.RDP.RdpMonitor <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32, Int32, Int32, Boolean, Int32, Int32, Int32) [Left, Top, Width, Height, Primary=False, DesktopScalePercent=100, DeviceScalePercent=100, Orientation=0]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef, Boolean ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef) [Left, Top, Width, Height, Primary, DesktopScalePercent, DeviceScalePercent, Orientation]
+  Void set_DesktopScalePercent(Int32) [value]
+  Void set_DeviceScalePercent(Int32) [value]
+  Void set_Height(Int32) [value]
+  Void set_Left(Int32) [value]
+  Void set_Orientation(Int32) [value]
+  Void set_Primary(Boolean) [value]
+  Void set_Top(Int32) [value]
+  Void set_Width(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpMonitor, SuirenSDK.RDP.RdpMonitor) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpMonitor, SuirenSDK.RDP.RdpMonitor) [left, right]
+sealed SuirenSDK.RDP.RdpMonitorBounds : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpMonitorBounds]
+  Boolean Equals(SuirenSDK.RDP.RdpMonitorBounds) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Primary init
+  Boolean get_Primary() []
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 Left init
+  Int32 Top init
+  Int32 Width init
+  Int32 get_Height() []
+  Int32 get_Left() []
+  Int32 get_Top() []
+  Int32 get_Width() []
+  SuirenSDK.RDP.RdpMonitorBounds <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32, Int32, Int32, Boolean) [Left, Top, Width, Height, Primary]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef, Boolean ByRef) [Left, Top, Width, Height, Primary]
+  Void set_Height(Int32) [value]
+  Void set_Left(Int32) [value]
+  Void set_Primary(Boolean) [value]
+  Void set_Top(Int32) [value]
+  Void set_Width(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpMonitorBounds, SuirenSDK.RDP.RdpMonitorBounds) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpMonitorBounds, SuirenSDK.RDP.RdpMonitorBounds) [left, right]
+sealed SuirenSDK.RDP.RdpMonitorLayoutChanged : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpMonitorLayoutChanged]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpMonitorLayoutChanged) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpMonitorLayoutChanged <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds] Monitors init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds] get_Monitors() []
+  System.String ToString() []
+  Void .ctor(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds]) [Monitors]
+  Void Deconstruct(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds] ByRef) [Monitors]
+  Void set_Monitors(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpMonitorLayoutChanged, SuirenSDK.RDP.RdpMonitorLayoutChanged) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpMonitorLayoutChanged, SuirenSDK.RDP.RdpMonitorLayoutChanged) [left, right]
+sealed SuirenSDK.RDP.RdpNegotiationException : System.IO.IOException
+  implements System.Runtime.Serialization.ISerializable
+  System.Nullable`1[System.UInt32] ServerFailureCode
+  System.Nullable`1[System.UInt32] get_ServerFailureCode() []
+sealed SuirenSDK.RDP.RdpPaintQueue : System.Object
+  Boolean Paused
+  Boolean TryTake(SuirenSDK.RDP.RdpRegion ByRef) [region]
+  Boolean TryTakeAtRate(Int32, SuirenSDK.RDP.RdpRegion ByRef) [framesPerSecond, region]
+  Boolean get_Paused() []
+  Void .ctor() []
+  Void Enqueue(SuirenSDK.RDP.RdpPresentation) [frame]
+  Void set_Paused(Boolean) [value]
+sealed SuirenSDK.RDP.RdpPcmConverter : System.Object
+  Byte[] Convert(System.ReadOnlySpan`1[System.Byte]) [pcm]
+  SuirenSDK.RDP.RdpPcmFormat Input
+  SuirenSDK.RDP.RdpPcmFormat Output
+  SuirenSDK.RDP.RdpPcmFormat get_Input() []
+  SuirenSDK.RDP.RdpPcmFormat get_Output() []
+  Void .ctor(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [input, output]
+  Void Reset() []
+sealed SuirenSDK.RDP.RdpPcmFormat : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPcmFormat]
+  Boolean Equals(SuirenSDK.RDP.RdpPcmFormat) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 BytesPerFrame
+  Int32 Channels init
+  Int32 GetHashCode() []
+  Int32 SampleRate init
+  Int32 get_BytesPerFrame() []
+  Int32 get_Channels() []
+  Int32 get_SampleRate() []
+  SuirenSDK.RDP.RdpPcmFormat <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32) [SampleRate, Channels]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef) [SampleRate, Channels]
+  Void set_Channels(Int32) [value]
+  Void set_SampleRate(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPcmFormat, SuirenSDK.RDP.RdpPcmFormat) [left, right]
+abstract sealed SuirenSDK.RDP.RdpPcmGain : System.Object
+  static Void Apply(System.Span`1[System.Byte], Double) [pcm, gain]
+sealed SuirenSDK.RDP.RdpPeerCertificate : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPeerCertificate]
+  Boolean Equals(SuirenSDK.RDP.RdpPeerCertificate) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpPeerCertificate <Clone>$() []
+  System.DateTimeOffset NotAfter init
+  System.DateTimeOffset NotBefore init
+  System.DateTimeOffset get_NotAfter() []
+  System.DateTimeOffset get_NotBefore() []
+  System.String Sha256 init
+  System.String ToString() []
+  System.String get_Sha256() []
+  Void .ctor(System.String, System.DateTimeOffset, System.DateTimeOffset) [Sha256, NotBefore, NotAfter]
+  Void Deconstruct(System.String ByRef, System.DateTimeOffset ByRef, System.DateTimeOffset ByRef) [Sha256, NotBefore, NotAfter]
+  Void set_NotAfter(System.DateTimeOffset) [value]
+  Void set_NotBefore(System.DateTimeOffset) [value]
+  Void set_Sha256(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPeerCertificate, SuirenSDK.RDP.RdpPeerCertificate) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPeerCertificate, SuirenSDK.RDP.RdpPeerCertificate) [left, right]
+sealed SuirenSDK.RDP.RdpPenButtons : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Barrel = 1
+  Eraser = 2
+  Inverted = 4
+  None = 0
+sealed SuirenSDK.RDP.RdpPointerAction : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  LeftDown = 1
+  LeftUp = 2
+  MiddleDown = 5
+  MiddleUp = 6
+  Move = 0
+  RightDown = 3
+  RightUp = 4
+  X1Down = 7
+  X1Up = 8
+  X2Down = 9
+  X2Up = 10
+sealed SuirenSDK.RDP.RdpPointerPosition : SuirenSDK.RDP.RdpPointerUpdate
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerPosition]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerUpdate]
+  Boolean Equals(SuirenSDK.RDP.RdpPointerPosition) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpPointerUpdate) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 X init
+  Int32 Y init
+  Int32 get_X() []
+  Int32 get_Y() []
+  SuirenSDK.RDP.RdpPointerPosition <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32) [X, Y]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef) [X, Y]
+  Void set_X(Int32) [value]
+  Void set_Y(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPointerPosition, SuirenSDK.RDP.RdpPointerPosition) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPointerPosition, SuirenSDK.RDP.RdpPointerPosition) [left, right]
+sealed SuirenSDK.RDP.RdpPointerShape : SuirenSDK.RDP.RdpPointerUpdate
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerShape]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerUpdate]
+  Boolean Equals(SuirenSDK.RDP.RdpPointerShape) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpPointerUpdate) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 HotX init
+  Int32 HotY init
+  Int32 Width init
+  Int32 get_Height() []
+  Int32 get_HotX() []
+  Int32 get_HotY() []
+  Int32 get_Width() []
+  SuirenSDK.RDP.RdpPointerShape <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] AndMask init
+  System.ReadOnlyMemory`1[System.Byte] Bgr24 init
+  System.ReadOnlyMemory`1[System.Byte] get_AndMask() []
+  System.ReadOnlyMemory`1[System.Byte] get_Bgr24() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32, Int32, Int32, System.ReadOnlyMemory`1[System.Byte], System.ReadOnlyMemory`1[System.Byte]) [HotX, HotY, Width, Height, Bgr24, AndMask]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [HotX, HotY, Width, Height, Bgr24, AndMask]
+  Void set_AndMask(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Bgr24(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Height(Int32) [value]
+  Void set_HotX(Int32) [value]
+  Void set_HotY(Int32) [value]
+  Void set_Width(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPointerShape, SuirenSDK.RDP.RdpPointerShape) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPointerShape, SuirenSDK.RDP.RdpPointerShape) [left, right]
+sealed SuirenSDK.RDP.RdpPointerTracker : System.Object
+  Int16 AccumulateScroll(Double, Boolean) [units, horizontalAxis=False]
+  SuirenSDK.RDP.RdpPointerPosition Move(Double, Double, SuirenSDK.RDP.RdpSessionInfo) [deltaX, deltaY, desktop]
+  SuirenSDK.RDP.RdpPointerPosition Position
+  SuirenSDK.RDP.RdpPointerPosition get_Position() []
+  Void .ctor() []
+  Void Reset(SuirenSDK.RDP.RdpPointerPosition, SuirenSDK.RDP.RdpSessionInfo) [position, desktop]
+abstract SuirenSDK.RDP.RdpPointerUpdate : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerUpdate]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpPointerUpdate) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpPointerUpdate <Clone>$() []
+  System.String ToString() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPointerUpdate, SuirenSDK.RDP.RdpPointerUpdate) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPointerUpdate, SuirenSDK.RDP.RdpPointerUpdate) [left, right]
+sealed SuirenSDK.RDP.RdpPresentation : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPresentation]
+  Boolean Equals(SuirenSDK.RDP.RdpPresentation) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDesktopBuffer Desktop init
+  SuirenSDK.RDP.RdpDesktopBuffer get_Desktop() []
+  SuirenSDK.RDP.RdpEvent Update init
+  SuirenSDK.RDP.RdpEvent get_Update() []
+  SuirenSDK.RDP.RdpPresentation <Clone>$() []
+  SuirenSDK.RDP.RdpRegion DirtyRegion init
+  SuirenSDK.RDP.RdpRegion get_DirtyRegion() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpEvent, SuirenSDK.RDP.RdpDesktopBuffer, SuirenSDK.RDP.RdpRegion) [Update, Desktop, DirtyRegion]
+  Void Deconstruct(SuirenSDK.RDP.RdpEvent ByRef, SuirenSDK.RDP.RdpDesktopBuffer ByRef, SuirenSDK.RDP.RdpRegion ByRef) [Update, Desktop, DirtyRegion]
+  Void set_Desktop(SuirenSDK.RDP.RdpDesktopBuffer) [value]
+  Void set_DirtyRegion(SuirenSDK.RDP.RdpRegion) [value]
+  Void set_Update(SuirenSDK.RDP.RdpEvent) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPresentation, SuirenSDK.RDP.RdpPresentation) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPresentation, SuirenSDK.RDP.RdpPresentation) [left, right]
+sealed SuirenSDK.RDP.RdpPrintJob : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPrintJob]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpPrintJob) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpPrintJob <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Data init
+  System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String ToString() []
+  Void .ctor(System.ReadOnlyMemory`1[System.Byte]) [Data]
+  Void Deconstruct(System.ReadOnlyMemory`1[System.Byte] ByRef) [Data]
+  Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpPrintJob, SuirenSDK.RDP.RdpPrintJob) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpPrintJob, SuirenSDK.RDP.RdpPrintJob) [left, right]
+sealed SuirenSDK.RDP.RdpProfile : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpProfile]
+  Boolean Equals(SuirenSDK.RDP.RdpProfile) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 BitsPerPixel init
+  Int32 DesktopHeight init
+  Int32 DesktopWidth init
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_BitsPerPixel() []
+  Int32 get_DesktopHeight() []
+  Int32 get_DesktopWidth() []
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpClientOptions ToOptions() []
+  SuirenSDK.RDP.RdpProfile <Clone>$() []
+  System.String ClientName init
+  System.String Host init
+  System.String ToJson() []
+  System.String ToRdp() []
+  System.String ToString() []
+  System.String get_ClientName() []
+  System.String get_Host() []
+  UInt32 KeyboardLayout init
+  UInt32 get_KeyboardLayout() []
+  Void .ctor() []
+  Void Save(System.String) [path]
+  Void set_BitsPerPixel(Int32) [value]
+  Void set_ClientName(System.String) [value]
+  Void set_DesktopHeight(Int32) [value]
+  Void set_DesktopWidth(Int32) [value]
+  Void set_Host(System.String) [value]
+  Void set_KeyboardLayout(UInt32) [value]
+  Void set_Port(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpProfile, SuirenSDK.RDP.RdpProfile) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpProfile, SuirenSDK.RDP.RdpProfile) [left, right]
+  static SuirenSDK.RDP.RdpProfile FromJson(System.String, SuirenSDK.RDP.RdpProfile) [text, template=default]
+  static SuirenSDK.RDP.RdpProfile Load(System.String, SuirenSDK.RDP.RdpProfile) [path, template=default]
+  static SuirenSDK.RDP.RdpProfile Parse(System.String, SuirenSDK.RDP.RdpProfile) [text, template=default]
+sealed SuirenSDK.RDP.RdpReadOnlyDrive : System.Object
+  Void .ctor(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.Byte[]]) [files]
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpReadOnlyDrive] FromStreamsAsync(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.IO.Stream], System.Threading.CancellationToken) [selected, token=default]
+sealed SuirenSDK.RDP.RdpRecordedFrame : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRecordedFrame]
+  Boolean Equals(SuirenSDK.RDP.RdpRecordedFrame) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpBitmap Image init
+  SuirenSDK.RDP.RdpBitmap get_Image() []
+  SuirenSDK.RDP.RdpRecordedFrame <Clone>$() []
+  System.String ToString() []
+  System.TimeSpan Elapsed init
+  System.TimeSpan get_Elapsed() []
+  Void .ctor(System.TimeSpan, SuirenSDK.RDP.RdpBitmap) [Elapsed, Image]
+  Void Deconstruct(System.TimeSpan ByRef, SuirenSDK.RDP.RdpBitmap ByRef) [Elapsed, Image]
+  Void set_Elapsed(System.TimeSpan) [value]
+  Void set_Image(SuirenSDK.RDP.RdpBitmap) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRecordedFrame, SuirenSDK.RDP.RdpRecordedFrame) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRecordedFrame, SuirenSDK.RDP.RdpRecordedFrame) [left, right]
+sealed SuirenSDK.RDP.RdpRecoveryPolicy : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRecoveryPolicy]
+  Boolean Equals(SuirenSDK.RDP.RdpRecoveryPolicy) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpRecoveryPolicy <Clone>$() []
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task] WaitForNetworkAsync init
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task] get_WaitForNetworkAsync() []
+  System.String ToString() []
+  System.TimeSpan StabilizationDelay init
+  System.TimeSpan Timeout init
+  System.TimeSpan get_StabilizationDelay() []
+  System.TimeSpan get_Timeout() []
+  Void .ctor() []
+  Void set_StabilizationDelay(System.TimeSpan) [value]
+  Void set_Timeout(System.TimeSpan) [value]
+  Void set_WaitForNetworkAsync(System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRecoveryPolicy, SuirenSDK.RDP.RdpRecoveryPolicy) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRecoveryPolicy, SuirenSDK.RDP.RdpRecoveryPolicy) [left, right]
+sealed SuirenSDK.RDP.RdpRegion : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRegion]
+  Boolean Equals(SuirenSDK.RDP.RdpRegion) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsEmpty
+  Boolean get_IsEmpty() []
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 Width init
+  Int32 X init
+  Int32 Y init
+  Int32 get_Height() []
+  Int32 get_Width() []
+  Int32 get_X() []
+  Int32 get_Y() []
+  System.String ToString() []
+  Void .ctor(Int32, Int32, Int32, Int32) [X, Y, Width, Height]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef) [X, Y, Width, Height]
+  Void set_Height(Int32) [value]
+  Void set_Width(Int32) [value]
+  Void set_X(Int32) [value]
+  Void set_Y(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRegion, SuirenSDK.RDP.RdpRegion) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRegion, SuirenSDK.RDP.RdpRegion) [left, right]
+sealed SuirenSDK.RDP.RdpRemoteAppResult : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRemoteAppResult]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpRemoteAppResult) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Launched
+  Boolean get_Launched() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpRemoteAppResult <Clone>$() []
+  System.String ToString() []
+  UInt16 Result init
+  UInt16 get_Result() []
+  UInt32 SystemCode init
+  UInt32 get_SystemCode() []
+  Void .ctor(UInt16, UInt32) [Result, SystemCode]
+  Void Deconstruct(UInt16 ByRef, UInt32 ByRef) [Result, SystemCode]
+  Void set_Result(UInt16) [value]
+  Void set_SystemCode(UInt32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRemoteAppResult, SuirenSDK.RDP.RdpRemoteAppResult) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRemoteAppResult, SuirenSDK.RDP.RdpRemoteAppResult) [left, right]
+sealed SuirenSDK.RDP.RdpRemoteWindow : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRemoteWindow]
+  Boolean Created init
+  Boolean Deleted init
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpRemoteWindow) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean get_Created() []
+  Boolean get_Deleted() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpRemoteWindow <Clone>$() []
+  System.Nullable`1[System.Byte] ShowState init
+  System.Nullable`1[System.Byte] get_ShowState() []
+  System.Nullable`1[System.Int32] Height init
+  System.Nullable`1[System.Int32] Width init
+  System.Nullable`1[System.Int32] X init
+  System.Nullable`1[System.Int32] Y init
+  System.Nullable`1[System.Int32] get_Height() []
+  System.Nullable`1[System.Int32] get_Width() []
+  System.Nullable`1[System.Int32] get_X() []
+  System.Nullable`1[System.Int32] get_Y() []
+  System.String Title init
+  System.String ToString() []
+  System.String get_Title() []
+  UInt32 Id init
+  UInt32 get_Id() []
+  Void .ctor(UInt32, Boolean, Boolean) [Id, Created, Deleted]
+  Void Deconstruct(UInt32 ByRef, Boolean ByRef, Boolean ByRef) [Id, Created, Deleted]
+  Void set_Created(Boolean) [value]
+  Void set_Deleted(Boolean) [value]
+  Void set_Height(System.Nullable`1[System.Int32]) [value]
+  Void set_Id(UInt32) [value]
+  Void set_ShowState(System.Nullable`1[System.Byte]) [value]
+  Void set_Title(System.String) [value]
+  Void set_Width(System.Nullable`1[System.Int32]) [value]
+  Void set_X(System.Nullable`1[System.Int32]) [value]
+  Void set_Y(System.Nullable`1[System.Int32]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRemoteWindow, SuirenSDK.RDP.RdpRemoteWindow) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRemoteWindow, SuirenSDK.RDP.RdpRemoteWindow) [left, right]
+sealed SuirenSDK.RDP.RdpRevocationWarning : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRevocationWarning]
+  Boolean Equals(SuirenSDK.RDP.RdpRevocationWarning) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpRevocationWarning <Clone>$() []
+  System.DateTimeOffset ExpiresAt init
+  System.DateTimeOffset get_ExpiresAt() []
+  System.String Host init
+  System.String Issuer init
+  System.String Sha256Fingerprint init
+  System.String ToString() []
+  System.String get_Host() []
+  System.String get_Issuer() []
+  System.String get_Sha256Fingerprint() []
+  Void .ctor(System.String, Int32, System.String, System.DateTimeOffset, System.String) [Host, Port, Issuer, ExpiresAt, Sha256Fingerprint]
+  Void Deconstruct(System.String ByRef, Int32 ByRef, System.String ByRef, System.DateTimeOffset ByRef, System.String ByRef) [Host, Port, Issuer, ExpiresAt, Sha256Fingerprint]
+  Void set_ExpiresAt(System.DateTimeOffset) [value]
+  Void set_Host(System.String) [value]
+  Void set_Issuer(System.String) [value]
+  Void set_Port(Int32) [value]
+  Void set_Sha256Fingerprint(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRevocationWarning, SuirenSDK.RDP.RdpRevocationWarning) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRevocationWarning, SuirenSDK.RDP.RdpRevocationWarning) [left, right]
+sealed SuirenSDK.RDP.RdpScanKey : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpScanKey]
+  Boolean Equals(SuirenSDK.RDP.RdpScanKey) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Extended init
+  Boolean get_Extended() []
+  Byte Code init
+  Byte get_Code() []
+  Int32 GetHashCode() []
+  System.String ToString() []
+  Void .ctor(Byte, Boolean) [Code, Extended=False]
+  Void Deconstruct(Byte ByRef, Boolean ByRef) [Code, Extended]
+  Void set_Code(Byte) [value]
+  Void set_Extended(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpScanKey, SuirenSDK.RDP.RdpScanKey) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpScanKey, SuirenSDK.RDP.RdpScanKey) [left, right]
+abstract sealed SuirenSDK.RDP.RdpScreenCapture : System.Object
+  static SuirenSDK.RDP.RdpBitmap Copy(SuirenSDK.RDP.RdpDesktopBuffer, SuirenSDK.RDP.RdpRegion, System.Nullable`1[System.Int32]) [desktop, region, maximumWidth=default]
+sealed SuirenSDK.RDP.RdpSelfSignedWarning : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSelfSignedWarning]
+  Boolean Equals(SuirenSDK.RDP.RdpSelfSignedWarning) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean NameMismatch init
+  Boolean get_NameMismatch() []
+  Int32 GetHashCode() []
+  Int32 Port init
+  Int32 get_Port() []
+  SuirenSDK.RDP.RdpSelfSignedWarning <Clone>$() []
+  System.DateTimeOffset ExpiresAt init
+  System.DateTimeOffset get_ExpiresAt() []
+  System.String CertificateName init
+  System.String Host init
+  System.String Sha256Fingerprint init
+  System.String ToString() []
+  System.String get_CertificateName() []
+  System.String get_Host() []
+  System.String get_Sha256Fingerprint() []
+  Void .ctor(System.String, Int32, System.String, Boolean, System.DateTimeOffset, System.String) [Host, Port, CertificateName, NameMismatch, ExpiresAt, Sha256Fingerprint]
+  Void Deconstruct(System.String ByRef, Int32 ByRef, System.String ByRef, Boolean ByRef, System.DateTimeOffset ByRef, System.String ByRef) [Host, Port, CertificateName, NameMismatch, ExpiresAt, Sha256Fingerprint]
+  Void set_CertificateName(System.String) [value]
+  Void set_ExpiresAt(System.DateTimeOffset) [value]
+  Void set_Host(System.String) [value]
+  Void set_NameMismatch(Boolean) [value]
+  Void set_Port(Int32) [value]
+  Void set_Sha256Fingerprint(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSelfSignedWarning, SuirenSDK.RDP.RdpSelfSignedWarning) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSelfSignedWarning, SuirenSDK.RDP.RdpSelfSignedWarning) [left, right]
+sealed SuirenSDK.RDP.RdpSession : System.Object
+  implements System.IAsyncDisposable
+  Boolean IsActive
+  Boolean IsClosed
+  Boolean ViewOnly
+  Boolean get_IsActive() []
+  Boolean get_IsClosed() []
+  Boolean get_ViewOnly() []
+  SuirenSDK.RDP.RdpConnectionQuality ConnectionQuality
+  SuirenSDK.RDP.RdpConnectionQuality get_ConnectionQuality() []
+  SuirenSDK.RDP.RdpConnectionSecurity Security
+  SuirenSDK.RDP.RdpConnectionSecurity get_Security() []
+  SuirenSDK.RDP.RdpGraphicsStatistics GraphicsStatistics
+  SuirenSDK.RDP.RdpGraphicsStatistics get_GraphicsStatistics() []
+  SuirenSDK.RDP.RdpPeerCertificate PeerCertificate
+  SuirenSDK.RDP.RdpPeerCertificate get_PeerCertificate() []
+  SuirenSDK.RDP.RdpSessionInfo Info
+  SuirenSDK.RDP.RdpSessionInfo get_Info() []
+  SuirenSDK.RDP.RdpSessionSample Sample() []
+  SuirenSDK.RDP.RdpTrafficStatistics TrafficStatistics
+  SuirenSDK.RDP.RdpTrafficStatistics get_TrafficStatistics() []
+  System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpRemoteWindow] RemoteWindows
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpRemoteWindow] get_RemoteWindows() []
+  System.Threading.Tasks.Task PresentAsync(System.Func`3[SuirenSDK.RDP.RdpPresentation,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Boolean]], System.Threading.SynchronizationContext, System.Threading.CancellationToken) [present, context=default, token=default]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] get_Completion() []
+  System.Threading.Tasks.ValueTask CancelClipboardFileRequestAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask ClearClipboardOfferAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask ConfirmAudioAsync(SuirenSDK.RDP.RdpAudioBlock, System.Threading.CancellationToken) [block, token=default]
+  System.Threading.Tasks.ValueTask ControlRemoteWindowAsync(SuirenSDK.RDP.RdpRemoteWindow, SuirenSDK.RDP.RdpWindowCommand, System.Threading.CancellationToken) [window, command, token=default]
+  System.Threading.Tasks.ValueTask DisconnectAsync() []
+  System.Threading.Tasks.ValueTask DisposeAsync() []
+  System.Threading.Tasks.ValueTask MoveRemoteWindowAsync(SuirenSDK.RDP.RdpRemoteWindow, Int32, Int32, Int32, Int32, System.Threading.CancellationToken) [window, x, y, width, height, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [format, data, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardFileAsync(System.String, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [name, data, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardFilesAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardUpload], System.Threading.CancellationToken) [files, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
+  System.Threading.Tasks.ValueTask ReleasePressedKeysAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.Threading.CancellationToken) [format, token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardFileChunkAsync(SuirenSDK.RDP.RdpClipboardFile, Int64, Int32, System.Threading.CancellationToken) [file, offset, count=65536, token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardFilesAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardTextAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RequestDesktopResizeAsync(Int32, Int32, Int32, System.Threading.CancellationToken) [width, height, desktopScalePercent=100, token=default]
+  System.Threading.Tasks.ValueTask RequestMonitorLayoutAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor], System.Threading.CancellationToken) [monitors, token=default]
+  System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RespondToDeviceAsync(SuirenSDK.RDP.RdpDeviceRequest, Boolean, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, allow=False, response=default, token=default]
+  System.Threading.Tasks.ValueTask SendApplicationDataAsync(SuirenSDK.RDP.RdpApplicationChannelOpened, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [channel, data, token=default]
+  System.Threading.Tasks.ValueTask SendAudioAsync(SuirenSDK.RDP.RdpAudioInputReady, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [request, pcm, token=default]
+  System.Threading.Tasks.ValueTask SendCommittedTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
+  System.Threading.Tasks.ValueTask SendKeyAsync(Byte, Boolean, Boolean, System.Threading.CancellationToken) [scanCode, pressed, extended=False, token=default]
+  System.Threading.Tasks.ValueTask SendKeyChordAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpScanKey], System.Threading.CancellationToken) [keys, token=default]
+  System.Threading.Tasks.ValueTask SendPauseAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask SendPenAsync(SuirenSDK.RDP.RdpContact, System.Threading.CancellationToken) [contact, token=default]
+  System.Threading.Tasks.ValueTask SendPointerAsync(Int32, Int32, SuirenSDK.RDP.RdpPointerAction, System.Threading.CancellationToken) [x, y, action, token=default]
+  System.Threading.Tasks.ValueTask SendScrollAsync(Int32, Int32, Int16, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
+  System.Threading.Tasks.ValueTask SendTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
+  System.Threading.Tasks.ValueTask SendTouchFrameAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpContact], System.Threading.CancellationToken) [contacts, token=default]
+  System.Threading.Tasks.ValueTask SendWheelAsync(Int32, Int32, Int32, Boolean, System.Threading.CancellationToken) [x, y, delta, horizontal=False, token=default]
+  System.Threading.Tasks.ValueTask SynchronizeKeyboardAsync(SuirenSDK.RDP.RdpToggleKeys, System.Threading.CancellationToken) [toggles, token=default]
+  System.Threading.Tasks.ValueTask`1[SuirenSDK.RDP.RdpEvent] ReadEventAsync(System.Threading.CancellationToken) [token=default]
+  System.TimeSpan InputIdleTime
+  System.TimeSpan Uptime
+  System.TimeSpan get_InputIdleTime() []
+  System.TimeSpan get_Uptime() []
+sealed SuirenSDK.RDP.RdpSessionDeactivated : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionDeactivated]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpSessionDeactivated) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpSessionDeactivated <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionDeactivated, SuirenSDK.RDP.RdpSessionDeactivated) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionDeactivated, SuirenSDK.RDP.RdpSessionDeactivated) [left, right]
+sealed SuirenSDK.RDP.RdpSessionInfo : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionInfo]
+  Boolean DrawingOrdersEnabled init
+  Boolean Equals(SuirenSDK.RDP.RdpSessionInfo) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean ReceivePointerUpdates init
+  Boolean SupportsExtendedMouse init
+  Boolean SupportsHorizontalWheel init
+  Boolean SupportsRefreshRect init
+  Boolean SupportsScanCodes
+  Boolean SupportsUnicodeInput init
+  Boolean get_DrawingOrdersEnabled() []
+  Boolean get_ReceivePointerUpdates() []
+  Boolean get_SupportsExtendedMouse() []
+  Boolean get_SupportsHorizontalWheel() []
+  Boolean get_SupportsRefreshRect() []
+  Boolean get_SupportsScanCodes() []
+  Boolean get_SupportsUnicodeInput() []
+  Int32 BitsPerPixel init
+  Int32 GetHashCode() []
+  Int32 Height init
+  Int32 MaxFastPathUpdateBytes init
+  Int32 Width init
+  Int32 get_BitsPerPixel() []
+  Int32 get_Height() []
+  Int32 get_MaxFastPathUpdateBytes() []
+  Int32 get_Width() []
+  SuirenSDK.RDP.RdpSessionInfo <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds] Monitors init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds] get_Monitors() []
+  System.String SecurityProtocol
+  System.String ToString() []
+  System.String get_SecurityProtocol() []
+  Void .ctor(Int32, Int32, Int32) [Width, Height, BitsPerPixel]
+  Void Deconstruct(Int32 ByRef, Int32 ByRef, Int32 ByRef) [Width, Height, BitsPerPixel]
+  Void set_BitsPerPixel(Int32) [value]
+  Void set_DrawingOrdersEnabled(Boolean) [value]
+  Void set_Height(Int32) [value]
+  Void set_MaxFastPathUpdateBytes(Int32) [value]
+  Void set_Monitors(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitorBounds]) [value]
+  Void set_ReceivePointerUpdates(Boolean) [value]
+  Void set_SupportsExtendedMouse(Boolean) [value]
+  Void set_SupportsHorizontalWheel(Boolean) [value]
+  Void set_SupportsRefreshRect(Boolean) [value]
+  Void set_SupportsUnicodeInput(Boolean) [value]
+  Void set_Width(Int32) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpSessionInfo) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionInfo, SuirenSDK.RDP.RdpSessionInfo) [left, right]
+sealed SuirenSDK.RDP.RdpSessionManager : System.Object
+  implements System.IAsyncDisposable
+  Int32 Capacity
+  Int32 get_Capacity() []
+  SuirenSDK.RDP.RdpSession Get(System.Guid) [id]
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpSessionStatus] Snapshot() []
+  System.Guid Add(SuirenSDK.RDP.RdpSession) [session]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Guid, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [id, credential, options, progress=default, cancellationToken=default]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] RecoverAsync(System.Guid, SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpRecoveryPolicy, System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Net.NetworkCredential]], System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [id, options, policy, acquire, progress=default, cancellationToken=default]
+  System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[System.Guid]] OpenBatchAsync(System.Collections.Generic.IReadOnlyList`1[System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession]]], Int32, System.Threading.CancellationToken) [factories, maxConcurrent=4, cancellationToken=default]
+  System.Threading.Tasks.Task`1[System.Int32] RemoveBatchAsync(System.Collections.Generic.IEnumerable`1[System.Guid]) [ids]
+  System.Threading.Tasks.ValueTask DisposeAsync() []
+  System.Threading.Tasks.ValueTask`1[System.Boolean] RemoveAsync(System.Guid) [id]
+  Void .ctor() []
+  Void .ctor(Int32) [capacity]
+sealed SuirenSDK.RDP.RdpSessionRates : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionRates]
+  Boolean Equals(SuirenSDK.RDP.RdpSessionRates) [other]
+  Boolean Equals(System.Object) [obj]
+  Double PixelsPerSecond init
+  Double ReceivedBytesPerSecond init
+  Double RectanglesPerSecond init
+  Double SentBytesPerSecond init
+  Double get_PixelsPerSecond() []
+  Double get_ReceivedBytesPerSecond() []
+  Double get_RectanglesPerSecond() []
+  Double get_SentBytesPerSecond() []
+  Int32 GetHashCode() []
+  System.String ToString() []
+  System.TimeSpan DecodeTime init
+  System.TimeSpan Interval init
+  System.TimeSpan get_DecodeTime() []
+  System.TimeSpan get_Interval() []
+  Void .ctor(System.TimeSpan, Double, Double, Double, Double, System.TimeSpan) [Interval, ReceivedBytesPerSecond, SentBytesPerSecond, RectanglesPerSecond, PixelsPerSecond, DecodeTime]
+  Void Deconstruct(System.TimeSpan ByRef, Double ByRef, Double ByRef, Double ByRef, Double ByRef, System.TimeSpan ByRef) [Interval, ReceivedBytesPerSecond, SentBytesPerSecond, RectanglesPerSecond, PixelsPerSecond, DecodeTime]
+  Void set_DecodeTime(System.TimeSpan) [value]
+  Void set_Interval(System.TimeSpan) [value]
+  Void set_PixelsPerSecond(Double) [value]
+  Void set_ReceivedBytesPerSecond(Double) [value]
+  Void set_RectanglesPerSecond(Double) [value]
+  Void set_SentBytesPerSecond(Double) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionRates, SuirenSDK.RDP.RdpSessionRates) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionRates, SuirenSDK.RDP.RdpSessionRates) [left, right]
+sealed SuirenSDK.RDP.RdpSessionReactivated : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionReactivated]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpSessionReactivated) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpSessionInfo Info init
+  SuirenSDK.RDP.RdpSessionInfo get_Info() []
+  SuirenSDK.RDP.RdpSessionReactivated <Clone>$() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo) [Info]
+  Void Deconstruct(SuirenSDK.RDP.RdpSessionInfo ByRef) [Info]
+  Void set_Info(SuirenSDK.RDP.RdpSessionInfo) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionReactivated, SuirenSDK.RDP.RdpSessionReactivated) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionReactivated, SuirenSDK.RDP.RdpSessionReactivated) [left, right]
+sealed SuirenSDK.RDP.RdpSessionSample : System.Object
+  Boolean TryMeasureSince(SuirenSDK.RDP.RdpSessionSample, SuirenSDK.RDP.RdpSessionRates ByRef) [previous, rates]
+  SuirenSDK.RDP.RdpGraphicsStatistics Graphics
+  SuirenSDK.RDP.RdpGraphicsStatistics get_Graphics() []
+  SuirenSDK.RDP.RdpTrafficStatistics Traffic
+  SuirenSDK.RDP.RdpTrafficStatistics get_Traffic() []
+sealed SuirenSDK.RDP.RdpSessionStatus : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSessionStatus]
+  Boolean Equals(SuirenSDK.RDP.RdpSessionStatus) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean IsActive init
+  Boolean IsReconnecting init
+  Boolean get_IsActive() []
+  Boolean get_IsReconnecting() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpGraphicsStatistics Graphics init
+  SuirenSDK.RDP.RdpGraphicsStatistics get_Graphics() []
+  SuirenSDK.RDP.RdpSessionStatus <Clone>$() []
+  SuirenSDK.RDP.RdpTermination Termination init
+  SuirenSDK.RDP.RdpTermination get_Termination() []
+  SuirenSDK.RDP.RdpTrafficStatistics Traffic init
+  SuirenSDK.RDP.RdpTrafficStatistics get_Traffic() []
+  System.Guid Id init
+  System.Guid get_Id() []
+  System.String ToString() []
+  Void .ctor(System.Guid, Boolean, SuirenSDK.RDP.RdpTermination, SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpGraphicsStatistics) [Id, IsActive, Termination, Traffic, Graphics]
+  Void Deconstruct(System.Guid ByRef, Boolean ByRef, SuirenSDK.RDP.RdpTermination ByRef, SuirenSDK.RDP.RdpTrafficStatistics ByRef, SuirenSDK.RDP.RdpGraphicsStatistics ByRef) [Id, IsActive, Termination, Traffic, Graphics]
+  Void set_Graphics(SuirenSDK.RDP.RdpGraphicsStatistics) [value]
+  Void set_Id(System.Guid) [value]
+  Void set_IsActive(Boolean) [value]
+  Void set_IsReconnecting(Boolean) [value]
+  Void set_Termination(SuirenSDK.RDP.RdpTermination) [value]
+  Void set_Traffic(SuirenSDK.RDP.RdpTrafficStatistics) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSessionStatus, SuirenSDK.RDP.RdpSessionStatus) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSessionStatus, SuirenSDK.RDP.RdpSessionStatus) [left, right]
+sealed SuirenSDK.RDP.RdpSspiPackage : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Kerberos = 1
+  Ntlm = 2
+  Other = 0
+sealed SuirenSDK.RDP.RdpStage : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  ActivationRequestsSent = 31
+  CapabilitiesReceived = 13
+  ChannelsJoined = 2
+  ClientInfoSent = 11
+  ControlCooperated = 34
+  ControlGranted = 35
+  CredSspStarted = 7
+  CredentialsDelegated = 1
+  FastPathOutputAdvertised = 16
+  FirstBitmapPdu = 15
+  FirstFastPathPdu = 17
+  FirstReliableUdpData = 25
+  FirstSessionData = 14
+  FontMapReceived = 36
+  GatewayAuthenticationRequested = 27
+  GatewayChannelReady = 29
+  GatewayConnecting = 26
+  GatewayTunnelCreated = 28
+  KerberosSelected = 18
+  LicenseAccepted = 12
+  McsConnectConfirmed = 9
+  McsUserAttached = 10
+  MonitorLayoutReceived = 32
+  NlaSelected = 5
+  NtlmSelected = 19
+  OtherSspiPackage = 20
+  ReliableUdpConnecting = 22
+  ReliableUdpReady = 23
+  ReliableUdpUnavailable = 24
+  RemoteGuardVerified = 30
+  ServerBindingVerified = 8
+  ServerSynchronized = 33
+  SessionActive = 3
+  TcpConnected = 0
+  TcpConnecting = 4
+  TcpRetrying = 21
+  TlsEstablished = 6
+sealed SuirenSDK.RDP.RdpSystemPointer : SuirenSDK.RDP.RdpPointerUpdate
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpPointerUpdate]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpSystemPointer]
+  Boolean Equals(SuirenSDK.RDP.RdpPointerUpdate) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpSystemPointer) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Hidden init
+  Boolean get_Hidden() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpSystemPointer <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Boolean) [Hidden]
+  Void Deconstruct(Boolean ByRef) [Hidden]
+  Void set_Hidden(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpSystemPointer, SuirenSDK.RDP.RdpSystemPointer) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpSystemPointer, SuirenSDK.RDP.RdpSystemPointer) [left, right]
+sealed SuirenSDK.RDP.RdpTermination : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTermination]
+  Boolean Equals(SuirenSDK.RDP.RdpTermination) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDisconnectReason Reason init
+  SuirenSDK.RDP.RdpDisconnectReason get_Reason() []
+  SuirenSDK.RDP.RdpTermination <Clone>$() []
+  System.Nullable`1[System.UInt32] ServerErrorInfo init
+  System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+  System.String ToString() []
+  Void .ctor(SuirenSDK.RDP.RdpDisconnectReason, System.Nullable`1[System.UInt32]) [Reason, ServerErrorInfo]
+  Void Deconstruct(SuirenSDK.RDP.RdpDisconnectReason ByRef, System.Nullable`1[System.UInt32] ByRef) [Reason, ServerErrorInfo]
+  Void set_Reason(SuirenSDK.RDP.RdpDisconnectReason) [value]
+  Void set_ServerErrorInfo(System.Nullable`1[System.UInt32]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTermination, SuirenSDK.RDP.RdpTermination) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTermination, SuirenSDK.RDP.RdpTermination) [left, right]
+sealed SuirenSDK.RDP.RdpToggleKeys : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  CapsLock = 4
+  KanaLock = 8
+  None = 0
+  NumLock = 2
+  ScrollLock = 1
+sealed SuirenSDK.RDP.RdpTouchReady : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTouchReady]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpTouchReady) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean SupportsPen init
+  Boolean get_SupportsPen() []
+  Int32 GetHashCode() []
+  Int32 MaximumContacts init
+  Int32 get_MaximumContacts() []
+  SuirenSDK.RDP.RdpTouchReady <Clone>$() []
+  System.String ToString() []
+  Void .ctor(Boolean, Int32) [SupportsPen, MaximumContacts]
+  Void Deconstruct(Boolean ByRef, Int32 ByRef) [SupportsPen, MaximumContacts]
+  Void set_MaximumContacts(Int32) [value]
+  Void set_SupportsPen(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTouchReady, SuirenSDK.RDP.RdpTouchReady) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTouchReady, SuirenSDK.RDP.RdpTouchReady) [left, right]
+sealed SuirenSDK.RDP.RdpTouchSuspended : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTouchSuspended]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpTouchSuspended) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpTouchSuspended <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTouchSuspended, SuirenSDK.RDP.RdpTouchSuspended) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTouchSuspended, SuirenSDK.RDP.RdpTouchSuspended) [left, right]
+sealed SuirenSDK.RDP.RdpTrafficStatistics : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpTrafficStatistics]
+  Boolean Equals(SuirenSDK.RDP.RdpTrafficStatistics) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 ReceivedBytes init
+  Int64 ReceivedPackets init
+  Int64 SentBytes init
+  Int64 SentPackets init
+  Int64 get_ReceivedBytes() []
+  Int64 get_ReceivedPackets() []
+  Int64 get_SentBytes() []
+  Int64 get_SentPackets() []
+  System.Nullable`1[System.TimeSpan] SinceLastReceive init
+  System.Nullable`1[System.TimeSpan] SinceLastSend init
+  System.Nullable`1[System.TimeSpan] get_SinceLastReceive() []
+  System.Nullable`1[System.TimeSpan] get_SinceLastSend() []
+  System.String ToString() []
+  Void .ctor(Int64, Int64, Int64, Int64, System.Nullable`1[System.TimeSpan], System.Nullable`1[System.TimeSpan]) [ReceivedBytes, SentBytes, ReceivedPackets, SentPackets, SinceLastReceive, SinceLastSend]
+  Void Deconstruct(Int64 ByRef, Int64 ByRef, Int64 ByRef, Int64 ByRef, System.Nullable`1[System.TimeSpan] ByRef, System.Nullable`1[System.TimeSpan] ByRef) [ReceivedBytes, SentBytes, ReceivedPackets, SentPackets, SinceLastReceive, SinceLastSend]
+  Void set_ReceivedBytes(Int64) [value]
+  Void set_ReceivedPackets(Int64) [value]
+  Void set_SentBytes(Int64) [value]
+  Void set_SentPackets(Int64) [value]
+  Void set_SinceLastReceive(System.Nullable`1[System.TimeSpan]) [value]
+  Void set_SinceLastSend(System.Nullable`1[System.TimeSpan]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpTrafficStatistics) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpTrafficStatistics, SuirenSDK.RDP.RdpTrafficStatistics) [left, right]
+sealed SuirenSDK.RDP.RdpViewport : System.Object
+  Boolean TryMapPointer(Int32, Int32, Int32 ByRef, Int32 ByRef) [clientX, clientY, desktopX, desktopY]
+  SuirenSDK.RDP.RdpRegion Bounds
+  SuirenSDK.RDP.RdpRegion get_Bounds() []
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32) [desktop, clientWidth, clientHeight]
+  Void .ctor(SuirenSDK.RDP.RdpSessionInfo, Int32, Int32, Boolean) [desktop, clientWidth, clientHeight, maintainAspectRatio]
+sealed SuirenSDK.RDP.RdpWindowCommand : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Activate = 0
+  Deactivate = 1
+  Maximize = 3
+  Minimize = 2
+  Restore = 4
+abstract sealed SuirenSDK.RDP.SecurityNegotiation : System.Object
+  static Byte[] CreateRequest() []
+  static SuirenSDK.RDP.SecuritySelection ParseConfirm(System.ReadOnlySpan`1[System.Byte]) [data]
+  static System.Threading.Tasks.ValueTask`1[SuirenSDK.RDP.SecuritySelection] ReadConfirmAsync(System.IO.Stream, System.Threading.CancellationToken) [stream, cancellationToken=default]
+sealed SuirenSDK.RDP.SecuritySelection : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.SecuritySelection]
+  Boolean Equals(SuirenSDK.RDP.SecuritySelection) [other]
+  Boolean Equals(System.Object) [obj]
+  Byte ServerFlags init
+  Byte get_ServerFlags() []
+  Int32 GetHashCode() []
+  System.String ToString() []
+  Void .ctor(Byte) [ServerFlags]
+  Void Deconstruct(Byte ByRef) [ServerFlags]
+  Void set_ServerFlags(Byte) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.SecuritySelection, SuirenSDK.RDP.SecuritySelection) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.SecuritySelection, SuirenSDK.RDP.SecuritySelection) [left, right]
