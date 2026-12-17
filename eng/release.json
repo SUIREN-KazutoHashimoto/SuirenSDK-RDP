@@ -1,6 +1,6 @@
 {
-  "version": "4.0.1-preview.1",
-  "previousVersion": "4.0.0",
-  "baseCommit": "1ed9b0e71ee55f2b1396a5aa8772b6551765c9e73f423ba564749b933638cbc0",
-  "notes": "## SuirenSDK.RDP 4.0.1-preview.1　Progressive の差分描画と受信診断\n\nRemoteFX Progressive の差分更新の基準を描画面ごとに保持します。画質を更新するための情報はコーデックの削除時に破棄します。領域数の予告が実際より多い場合、同じフレームの複数領域がタイルを共有する場合にも対応しました。Progressive デコーダー内での切断時は `Command=2 Codec=9` に加えて `Check=Progressive…` でどの検査に失敗したか確認できます。固定 1920×1080 の合成試験で再現したパターンを修正しました。実機での再確認は未完了です。接続を終了したときの入力処理と SDK 版の確認方法をガイドに追加しました。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は x64・ARM64 の検証用 CLI です。ARM64 はクロスビルドのみです。[導入と確認の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1-preview.1/docs/validation-4.0.md)"
+  "version": "4.0.1",
+  "previousVersion": "4.0.1-preview.1",
+  "baseCommit": "1bcfbca4ac723f0a17808f2a5a4fb08b03877b3101bf2025fedb9283f618b428",
+  "notes": "## SuirenSDK.RDP 4.0.1　Progressive の差分描画と受信診断\n\nRemoteFX Progressive で画質の更新後に差分画像を受け取ると、セッションが切断される場合がある問題を修正しました。描画面ごとに差分の基準を保持し、同一フレームでのタイル共有や、予告された領域数より実際の数が少ない場合に対応します。復号エラー時は `Check=Progressive…` で失敗した処理を確認できます。\n\n4.0.1-preview.1 と SDK の実装、公開 API は同じです。\n\nWindows / .NET 10 向けの GUI 非依存 SDK です。ZIP には検証用 CLI が入っています。ARM64 はクロスビルドと配布物の検査までです。[導入と確認の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1/docs/validation-4.0.md)"
 }

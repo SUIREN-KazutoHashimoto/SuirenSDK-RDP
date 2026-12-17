@@ -10,12 +10,12 @@
 4. 問題が起きた場合は接続を閉じ、以前の参照とロックファイルを一緒に戻して復元します。SDK は接続プロファイルや証明書ストアを自動で変更しません。
 
 ```powershell
-$version = '4.0.1-preview.1'
+$version = '4.0.1'
 dotnet add package SuirenSDK.RDP --version $version --source https://api.nuget.org/v3/index.json
 dotnet build -c Release
 ```
 
-バージョンを固定する場合はプロジェクト内の参照に `Version="[4.0.1-preview.1]"` と指定します。nuget.org からの取得に GitHub のトークンは不要です。GitHub Packages を使う場合の認証は別です。
+バージョンを固定する場合はプロジェクト内の参照に `Version="[4.0.1]"` と指定します。nuget.org からの取得に GitHub のトークンは不要です。GitHub Packages を使う場合の認証は別です。
 
 ## 機能を選ぶ
 
@@ -53,7 +53,7 @@ await mock.PresentAsync((frame, token) =>
 Release の `SHA256SUMS.txt` と ZIP を同じフォルダーに保存します。PowerShell で次を実行します。ARM64 の場合は `win-arm64` に変更します。ZIP は .NET 10 ランタイムが必要です。nuget.org の署名後にはパッケージ全体のバイト列が変わることがあります。配布工程では署名前の nupkg と復元後の SDK DLL を別々に照合します。
 
 ```powershell
-$version = '4.0.1-preview.1'
+$version = '4.0.1'
 $rid = 'win-x64'
 $file = "SuirenSDK-RDP-v$version-$rid.zip"
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
@@ -129,7 +129,7 @@ Console.WriteLine($"SuirenSDK.RDP {version}");
 ## 検証の範囲
 
 - Windows Server 2022 と 2025 の CI は合成通信・ループバック・描画用ウィンドウ、配布パッケージと旧版を使った互換性検査を分担します。ARM64 の検証はクロスビルド、起動ファイルの形式、共通 DLL の一致までです。
-- 過去に 2.0.0-rc.1 で実機の基本操作を確認しました。4.0 系の実機ログオン、RDS、RD Gateway、UDP、デバイス、実際の GPU、複数画面、音声、タッチ、ARM64 の動作は未確認です。
+- 過去に 2.0.0-rc.1 で実機の基本操作を確認しました。4.0.1 正式版での実機ログオン、RDS、RD Gateway、UDP、デバイス、実際の GPU、複数画面、音声、タッチ、ARM64 の動作は未確認です。
 - 完全なゼロコピーの描画、汎用 USB、物理ドライブ全体の共有、フォルダー単位の転送、Easy Print、動画リダイレクト、圧縮音声は含みません。記録形式は無圧縮の画像列です。SHA-256 の一致で発行元の身元までは証明できません。
 - 合成連続試験とベンチマークは障害の再発を検出するための短時間の試験です。長期稼働や実機の応答速度を保証しません。
 
