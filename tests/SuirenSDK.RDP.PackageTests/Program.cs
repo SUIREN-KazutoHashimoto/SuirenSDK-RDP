@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    if (new RdpRecoveryPolicy().Timeout <= TimeSpan.Zero || new RdpClientOptions().TcpRetryDelay.TotalMilliseconds!=250) throw new Exception();
+}
+
+{
     await using var manager = new RdpSessionManager(1);
     if(manager.Capacity != 1 || new RdpPaintQueue().TryTake(out _)) throw new Exception();
 }

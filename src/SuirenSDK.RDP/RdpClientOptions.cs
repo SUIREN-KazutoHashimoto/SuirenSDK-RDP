@@ -79,6 +79,7 @@ public sealed record RdpClientOptions
     /// <summary>Optional additional SHA-256 of the DER leaf certificate. Strict PKI validation is always required.</summary>
     public string? ServerCertificateSha256 { get; init; }
     /// <summary>Extra TCP establishment attempts (0–3). The overall connection deadline never resets.</summary>
+    public TimeSpan TcpRetryDelay { get; init; } = TimeSpan.FromMilliseconds(250);
     public int TcpRetryCount { get; init; }
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -138,6 +139,8 @@ public sealed record RdpClientOptions
         if (EnableGraphicsPipeline && BitsPerPixel != 32)
             throw new ArgumentException("Graphics pipeline requires a 32 bpp request.", nameof(BitsPerPixel));
         if (KeyboardLayout == 0) throw new ArgumentOutOfRangeException(nameof(KeyboardLayout));
+        if (TcpRetryDelay < TimeSpan.FromMilliseconds(100) || TcpRetryDelay > TimeSpan.FromSeconds(15))
+            throw new ArgumentOutOfRangeException(nameof(TcpRetryDelay));
         if (TcpRetryCount is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(TcpRetryCount));
         if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(ConnectTimeout));

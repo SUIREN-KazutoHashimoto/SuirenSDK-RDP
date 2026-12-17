@@ -101,7 +101,7 @@ public static partial class RdpClient
             else
             {
                 socket = await ConnectTcpAsync(options.TcpRetryCount, progress,
-                    (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token).ConfigureAwait(false);
+                    (s, ct) => s.ConnectAsync(host, port, ct), deadline.Token, options.TcpRetryDelay).ConfigureAwait(false);
                 address = ((IPEndPoint)socket.LocalEndPoint!).Address;
                 peer = (IPEndPoint)socket.RemoteEndPoint!;
                 transport = new NetworkStream(socket, ownsSocket: true);
@@ -164,7 +164,7 @@ public static partial class RdpClient
 
     // This loop ends before X.224, TLS or SSPI. A failed handshake can never repeat a credential attempt.
     internal static async Task<Socket> ConnectTcpAsync(int retries, IProgress<RdpStage>? progress,
-        Func<Socket, CancellationToken, ValueTask> connect, CancellationToken token)
+        Func<Socket, CancellationToken, ValueTask> connect, CancellationToken token, TimeSpan? initialDelay = null)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -182,7 +182,7 @@ public static partial class RdpClient
             {
                 socket.Dispose();
                 progress?.Report(RdpStage.TcpRetrying);
-                await Task.Delay(250 << attempt, token).ConfigureAwait(false);
+                await Task.Delay((initialDelay ?? TimeSpan.FromMilliseconds(250)) * (1 << attempt), token).ConfigureAwait(false);
             }
             catch
             {

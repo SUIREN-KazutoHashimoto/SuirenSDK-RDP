@@ -18,6 +18,7 @@ if (args is not ([] or ["--viewer-smoke"] or ["--benchmark"] or ["--soak"] or
     return;
 }
 PublicApi.Verify();
+await Feature330Tests.Run();
 await Feature320Tests.Run();
 Feature310Tests.Run();
 static void Check(bool pass, string name)

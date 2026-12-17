@@ -1,6 +1,6 @@
 {
-  "version": "3.2.0",
-  "previousVersion": "3.1.0",
-  "baseCommit": "dfa75b5bb3258d5942bba99e4637a54f5b9f4d8a7c0aaed2660de40f9c15d6a0",
-  "notes": "## SuirenSDK.RDP 3.2.0　複数セッションの管理と描画の一時停止\n\n`RdpSessionManager(capacity)` で登録枠を設定できます。`OpenBatchAsync` は指定した接続処理を上限付きで実行し、全件成功後にまとめて登録します。失敗・中断時には今回の接続を閉じます。`RemoveBatchAsync` で選択した接続だけを閉じられます。`Uptime` と `InputIdleTime` はクライアント側の経過時間です。`RdpPaintQueue` で受信を継続したまま描画を止め、再開時に更新領域を取り出せます。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.3.0",
+  "previousVersion": "3.2.0",
+  "baseCommit": "3581b34b98856d6302b5e94f4b144650d7c76e706a2cdcc902a7348722c412b9",
+  "notes": "## SuirenSDK.RDP 3.3.0　通信復旧と再接続\n\n`RdpSessionManager.RecoverAsync` を通信断またはタイムアウト後に呼ぶと、ネットワーク復帰を待って同じ接続先へ接続します。VPN やスリープ復帰時には `RdpRecoveryPolicy.WaitForNetworkAsync` にアプリの準備完了処理を渡せます。自動再試行は認証前の TCP 確立だけです。`TcpRetryCount` と `TcpRetryDelay` は回数と初回待ち時間を指定します。再接続先で既存のデスクトップに戻れるかはサーバーの設定によります。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

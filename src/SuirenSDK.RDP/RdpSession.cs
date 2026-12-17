@@ -56,6 +56,9 @@ public sealed partial class RdpSession : IAsyncDisposable
         if (this.options.EnableGraphicsPipeline) graphicsChannel = new(this.options.GraphicsMode);
         if (this.options.EnableAudioInput) inputAudio = new();
         if (this.options.EnableAudioOutput) outputAudio = new();
+        gatewayHost = options?.Gateway?.Host;
+        gatewayPort = options?.Gateway?.Port;
+        gatewayProxy = options?.Gateway?.Proxy;
         this.host = host;
         this.port = port;
         this.share = share;

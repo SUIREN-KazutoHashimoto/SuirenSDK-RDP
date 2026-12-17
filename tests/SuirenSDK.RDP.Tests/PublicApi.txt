@@ -196,7 +196,9 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   System.String get_RemoteAppAlias() []
   System.String get_ServerCertificateSha256() []
   System.TimeSpan ConnectTimeout init
+  System.TimeSpan TcpRetryDelay init
   System.TimeSpan get_ConnectTimeout() []
+  System.TimeSpan get_TcpRetryDelay() []
   UInt32 KeyboardLayout init
   UInt32 get_KeyboardLayout() []
   Void .ctor() []
@@ -229,6 +231,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_RequireKerberosForDelegation(Boolean) [value]
   Void set_ServerCertificateSha256(System.String) [value]
   Void set_TcpRetryCount(Int32) [value]
+  Void set_TcpRetryDelay(System.TimeSpan) [value]
   Void set_Width(Int32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpClientOptions) [left, right]
@@ -1003,6 +1006,25 @@ sealed SuirenSDK.RDP.RdpProfile : System.Object
   static SuirenSDK.RDP.RdpProfile Parse(System.String, SuirenSDK.RDP.RdpProfile) [text, template=default]
 sealed SuirenSDK.RDP.RdpReadOnlyDrive : System.Object
   Void .ctor(System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.Byte[]]) [files]
+sealed SuirenSDK.RDP.RdpRecoveryPolicy : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpRecoveryPolicy]
+  Boolean Equals(SuirenSDK.RDP.RdpRecoveryPolicy) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpRecoveryPolicy <Clone>$() []
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task] WaitForNetworkAsync init
+  System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task] get_WaitForNetworkAsync() []
+  System.String ToString() []
+  System.TimeSpan StabilizationDelay init
+  System.TimeSpan Timeout init
+  System.TimeSpan get_StabilizationDelay() []
+  System.TimeSpan get_Timeout() []
+  Void .ctor() []
+  Void set_StabilizationDelay(System.TimeSpan) [value]
+  Void set_Timeout(System.TimeSpan) [value]
+  Void set_WaitForNetworkAsync(System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpRecoveryPolicy, SuirenSDK.RDP.RdpRecoveryPolicy) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpRecoveryPolicy, SuirenSDK.RDP.RdpRecoveryPolicy) [left, right]
 sealed SuirenSDK.RDP.RdpRegion : System.ValueType
   implements System.IEquatable`1[SuirenSDK.RDP.RdpRegion]
   Boolean Equals(SuirenSDK.RDP.RdpRegion) [other]
@@ -1279,6 +1301,7 @@ sealed SuirenSDK.RDP.RdpSessionManager : System.Object
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpSessionStatus] Snapshot() []
   System.Guid Add(SuirenSDK.RDP.RdpSession) [session]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Guid, System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [id, credential, options, progress=default, cancellationToken=default]
+  System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] RecoverAsync(System.Guid, SuirenSDK.RDP.RdpClientOptions, SuirenSDK.RDP.RdpRecoveryPolicy, System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Net.NetworkCredential]], System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [id, options, policy, acquire, progress=default, cancellationToken=default]
   System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[System.Guid]] OpenBatchAsync(System.Collections.Generic.IReadOnlyList`1[System.Func`2[System.Threading.CancellationToken,System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession]]], Int32, System.Threading.CancellationToken) [factories, maxConcurrent=4, cancellationToken=default]
   System.Threading.Tasks.Task`1[System.Int32] RemoveBatchAsync(System.Collections.Generic.IEnumerable`1[System.Guid]) [ids]
   System.Threading.Tasks.ValueTask DisposeAsync() []
