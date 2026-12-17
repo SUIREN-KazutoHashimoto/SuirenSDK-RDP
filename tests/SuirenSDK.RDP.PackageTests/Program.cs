@@ -2,6 +2,11 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    using var surfaceGpu=RdpGpuSurface.Create(true);
+    if (!OperatingSystem.IsWindows() && surfaceGpu.Backend!=RdpGpuBackend.Unavailable) throw new Exception();
+}
+
+{
     if (new RdpConnectionQuality(null,null,null).UdpRetransmissionRatio.HasValue) throw new Exception();
 }
 

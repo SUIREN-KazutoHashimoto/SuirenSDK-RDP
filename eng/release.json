@@ -1,6 +1,6 @@
 {
-  "version": "3.4.0",
-  "previousVersion": "3.3.0",
-  "baseCommit": "8a1508c05570eacdfda08611cd7d808b5c272512b4978479f492ffdd72cb72b0",
-  "notes": "## SuirenSDK.RDP 3.4.0　通信品質の計測と描画レート制御\n\n`session.ConnectionQuality` は Windows 直結時の TCP 往復時間と、利用可能なら信頼性付き UDP のデータグラム送信数・再送数を返します。取得不能な値は null です。再送割合は損失率の推定値ではありません。`RdpSessionSample.TryMeasureSince` の実効転送量と合わせ、`RdpPaintQueue.TryTakeAtRate` に `RecommendedFramesPerSecond` を渡すと回線状況に応じて描画を間引けます。`ReceiveBytesPerSecond` は TLS 内の主経路で受け取るアプリデータに上限を設定します。追加 UDP 経路との併用はできません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.5.0",
+  "previousVersion": "3.4.0",
+  "baseCommit": "4c009dc69b962181ac0aa9467f94105abc0ea86da328b71f8ca7db6c975acc1c",
+  "notes": "## SuirenSDK.RDP 3.5.0　Direct3D テクスチャへの描画\n\nWindows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA の Direct3D 11 テクスチャへ転送できます。`TryPresent` の同期コールバック中だけ、借用した ID3D11Texture2D とデバイスを使用できます。ハードウェアが使えない場合は WARP を試し、失敗時は false を返して元の CPU バッファを残します。D3D12 アプリ向けには D3D11On12 での作成に対応します。圧縮画像の復号から表示までの完全なゼロコピーは未対応です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }

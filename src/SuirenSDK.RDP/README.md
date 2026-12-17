@@ -2,7 +2,11 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
-## 3.4.0 の対応範囲
+## 3.5.0 の対応範囲
+
+### 3.5.0　Direct3D テクスチャへの描画
+
+Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA の Direct3D 11 テクスチャへ転送できます。`TryPresent` の同期コールバック中だけ、借用した ID3D11Texture2D とデバイスを使用できます。ハードウェアが使えない場合は WARP を試し、失敗時は false を返して元の CPU バッファを残します。D3D12 アプリ向けには D3D11On12 での作成に対応します。圧縮画像の復号から表示までの完全なゼロコピーは未対応です。
 
 ### 3.4.0　通信品質の計測と描画レート制御
 
@@ -173,4 +177,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.4.0)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v3.5.0)

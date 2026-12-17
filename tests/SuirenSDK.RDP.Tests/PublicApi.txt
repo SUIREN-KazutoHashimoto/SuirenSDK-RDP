@@ -637,6 +637,23 @@ sealed SuirenSDK.RDP.RdpGatewayOptions : System.Object
   Void set_UseWindowsAuthentication(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpGatewayOptions, SuirenSDK.RDP.RdpGatewayOptions) [left, right]
+sealed SuirenSDK.RDP.RdpGpuBackend : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Direct3D11 = 1
+  Direct3D11On12 = 3
+  Unavailable = 0
+  Warp = 2
+sealed SuirenSDK.RDP.RdpGpuSurface : System.Object
+  implements System.IDisposable
+  Boolean TryPresent(SuirenSDK.RDP.RdpDesktopBuffer, SuirenSDK.RDP.RdpRegion, System.Action`2[System.IntPtr,System.IntPtr]) [desktop, dirty, render]
+  SuirenSDK.RDP.RdpGpuBackend Backend
+  SuirenSDK.RDP.RdpGpuBackend get_Backend() []
+  Void Dispose() []
+  static SuirenSDK.RDP.RdpGpuSurface Create(Boolean) [softwareOnly=False]
+  static SuirenSDK.RDP.RdpGpuSurface CreateOn12(IntPtr, IntPtr) [device12, directQueue]
 sealed SuirenSDK.RDP.RdpGraphicsMode : System.Enum
   implements System.IComparable
   implements System.IConvertible
