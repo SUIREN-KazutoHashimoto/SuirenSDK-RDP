@@ -13,6 +13,6 @@
     <Compile Remove="Program.cs" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="SuirenSDK.RDP" Version="[3.10.0]" />
+    <PackageReference Include="SuirenSDK.RDP" Version="[3.11.0]" />
   </ItemGroup>
 </Project>

@@ -272,6 +272,23 @@ sealed SuirenSDK.RDP.RdpClipboardData : SuirenSDK.RDP.RdpEvent
   Void set_Success(Boolean) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardData, SuirenSDK.RDP.RdpClipboardData) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardData, SuirenSDK.RDP.RdpClipboardData) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardDownload : System.Object
+  implements System.IDisposable
+  Boolean Complete
+  Boolean get_Complete() []
+  Double Progress
+  Double get_Progress() []
+  Int64 BytesWritten
+  Int64 Size
+  Int64 get_BytesWritten() []
+  Int64 get_Size() []
+  System.String Sha256
+  System.String get_Sha256() []
+  System.Threading.Tasks.ValueTask AppendAsync(SuirenSDK.RDP.RdpClipboardFileChunk, System.Threading.CancellationToken) [chunk, token=default]
+  System.Threading.Tasks.ValueTask RequestNextAsync(SuirenSDK.RDP.RdpSession, Int32, System.Threading.CancellationToken) [session, chunkBytes=65536, token=default]
+  Void .ctor(SuirenSDK.RDP.RdpClipboardFile, System.IO.Stream, System.String) [file, destination, expectedSha256=default]
+  Void Dispose() []
+  static System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpClipboardDownload] ResumeAsync(SuirenSDK.RDP.RdpClipboardFile, System.IO.Stream, System.String, System.Threading.CancellationToken) [file, partial, expectedSha256, token=default]
 sealed SuirenSDK.RDP.RdpClipboardFile : System.Object
   Int64 Size
   Int64 get_Size() []
@@ -439,6 +456,23 @@ sealed SuirenSDK.RDP.RdpClipboardText : SuirenSDK.RDP.RdpEvent
   Void set_Text(System.String) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardUpload : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardUpload]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardUpload) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardUpload <Clone>$() []
+  System.ReadOnlyMemory`1[System.Byte] Content init
+  System.ReadOnlyMemory`1[System.Byte] get_Content() []
+  System.String Name init
+  System.String ToString() []
+  System.String get_Name() []
+  Void .ctor(System.String, System.ReadOnlyMemory`1[System.Byte]) [Name, Content]
+  Void Deconstruct(System.String ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [Name, Content]
+  Void set_Content(System.ReadOnlyMemory`1[System.Byte]) [value]
+  Void set_Name(System.String) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardUpload, SuirenSDK.RDP.RdpClipboardUpload) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardUpload, SuirenSDK.RDP.RdpClipboardUpload) [left, right]
 sealed SuirenSDK.RDP.RdpConnectionQuality : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpConnectionQuality]
   Boolean Equals(SuirenSDK.RDP.RdpConnectionQuality) [other]
@@ -1395,6 +1429,7 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask DisposeAsync() []
   System.Threading.Tasks.ValueTask OfferClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [format, data, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardFileAsync(System.String, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [name, data, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardFilesAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardUpload], System.Threading.CancellationToken) [files, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
   System.Threading.Tasks.ValueTask ReleasePressedKeysAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.Threading.CancellationToken) [format, token=default]

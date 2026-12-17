@@ -44,7 +44,7 @@ public sealed partial class RdpSession
 internal sealed partial class TextClipboard
 {
     private const int MaxOffer = 16 * 1024 * 1024, MaxChunk = 1024 * 1024;
-    private volatile byte[]? file;
+    private volatile byte[][]? files;
     private RdpClipboardFile[] descriptors = [];
     private sealed record Chunk(uint Stream, RdpClipboardFile File, long Offset, int Count);
     private Chunk? pendingChunk;
@@ -59,33 +59,46 @@ internal sealed partial class TextClipboard
             !(stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]));
     }
 
-    internal byte[] OfferFile(string name, ReadOnlyMemory<byte> data)
+    internal byte[] OfferFile(string name, ReadOnlyMemory<byte> data) => OfferFiles([new(name,data)]);
+
+    internal byte[] OfferFiles(RdpClipboardUpload[] batch)
     {
         EnsureOffer();
         if (!streamFiles || !CanSend(RdpClipboardKinds.Files)) throw new RdpException(RdpError.Unsupported);
-        if (!SafeName(name)) throw new ArgumentException("Expected a single display name.", nameof(name));
-        if (!options.ClipboardPolicy.Allows(name,data.Length)) throw new ArgumentException("Clipboard policy denied the file.");
-        if (data.Length > MaxOffer) throw new ArgumentOutOfRangeException(nameof(data));
-        var bytes = Utf16.GetBytes(name);
-        var descriptor = RdpWire.Build(w =>
+        if (batch.Length is < 1 or > 128) throw new ArgumentOutOfRangeException(nameof(batch));
+        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int total=0;
+        foreach(var item in batch)
         {
-            w.Write(1u); // one FILEDESCRIPTORW
-            w.Write(0x00000044u); w.Write(new byte[32]); // FD_ATTRIBUTES | FD_FILESIZE
-            w.Write(0x80u); w.Write(new byte[24]); // normal file, no timestamps
-            w.Write(0u); w.Write(data.Length);
-            w.Write(bytes); w.Write(new byte[520 - bytes.Length]);
+            if (item is null || !SafeName(item.Name) || !names.Add(item.Name) ||
+                !options.ClipboardPolicy.Allows(item.Name,item.Content.Length))
+                throw new ArgumentException("Invalid, duplicate or disallowed file.");
+            if (item.Content.Length>MaxOffer-total) throw new ArgumentOutOfRangeException(nameof(batch));
+            total+=item.Content.Length;
+        }
+        var descriptor=RdpWire.Build(w=>
+        {
+            w.Write(batch.Length);
+            foreach(var item in batch)
+            {
+                var bytes=Utf16.GetBytes(item.Name);
+                w.Write(0x44u); w.Write(new byte[32]); w.Write(0x80u); w.Write(new byte[24]);
+                w.Write(0u); w.Write(item.Content.Length);
+                w.Write(bytes); w.Write(new byte[520-bytes.Length]);
+            }
         });
-        var copy = data.ToArray();
+        var copies=batch.Select(f=>f.Content.ToArray()).ToArray();
         StartOffer();
-        binary = new(FileId, descriptor);
-        file = copy;
-        return Advertise(FileId, "FileGroupDescriptorW");
+        binary=new(FileId,descriptor);
+        files=copies;
+        return Advertise(FileId,"FileGroupDescriptorW");
     }
 
     private static RdpClipboardFile[] ParseFiles(PacketReader p)
     {
         uint count = p.U32();
         if (count > 128 || p.Remaining != count * 592) throw new InvalidDataException("Invalid clipboard file list.");
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new RdpClipboardFile[count];
         for (int i = 0; i < count; i++)
         {
@@ -102,7 +115,7 @@ internal sealed partial class TextClipboard
             string name;
             try { name = Utf16.GetString(raw[..n]); }
             catch (DecoderFallbackException) { throw new InvalidDataException("Invalid file name."); }
-            if (!SafeName(name)) throw new InvalidDataException("Invalid file name.");
+            if (!SafeName(name) || !names.Add(name)) throw new InvalidDataException("Invalid file name.");
             result[i] = new(name, low);
         }
         return result;
@@ -113,10 +126,11 @@ internal sealed partial class TextClipboard
         uint id = p.U32(), index = p.U32(), flags = p.U32(), offset = p.U32(), high = p.U32(), size = p.U32();
         if (p.Remaining == 4) p.U32(); // optional clipDataId is ignored without locking
         p.End();
-        var data = file;
+        var snapshot = files;
+        var data = snapshot != null && index < snapshot.Length ? snapshot[index] : null;
         byte[] Reply(bool accepted, ReadOnlyMemory<byte> bytes) =>
             Pdu(9, accepted ? 1 : 2, RdpWire.Build(w => { w.Write(id); w.Write(bytes.Span); }));
-        if (awaitingAcceptance || index != 0 || data is null || high != 0) return Reply(false, default);
+        if (awaitingAcceptance || data is null || high != 0) return Reply(false, default);
         if (flags == 1 && size == 8 && offset == 0) return Reply(true, RdpWire.Build(w => w.Write((long)data.Length)));
         if (flags != 2 || size is 0 or > MaxChunk || offset > data.Length) return Reply(false, default);
         return Reply(true, data.AsMemory((int)offset, Math.Min((int)size, data.Length - (int)offset)));

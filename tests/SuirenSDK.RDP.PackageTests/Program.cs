@@ -2,6 +2,10 @@ using System.Net;
 using SuirenSDK.RDP;
 
 {
+    _ = new RdpClipboardUpload("test.txt", ReadOnlyMemory<byte>.Empty);
+}
+
+{
     _ = new RdpClipboardPolicy { Send=RdpClipboardKinds.None, Receive=RdpClipboardKinds.Text };
 }
 

@@ -47,7 +47,7 @@ internal sealed partial class TextClipboard
     {
         offered = null;
         binary = null;
-        file = null;
+        files = null;
     }
 
     internal byte[] Offer(string? value)

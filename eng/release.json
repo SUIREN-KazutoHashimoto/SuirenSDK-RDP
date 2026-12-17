@@ -1,6 +1,6 @@
 {
-  "version": "3.10.0",
-  "previousVersion": "3.9.0",
-  "baseCommit": "89d8f8580294a5da96060058da07b70e8213b673235fa7da3efcc0b1c9dc76f5",
-  "notes": "## SuirenSDK.RDP 3.10.0　クリップボードの方向と形式の制限\n\n`ClipboardPolicy` の `Send` と `Receive` を別々に設定できます。テキスト・画像・HTML・RTF・ファイルの各形式は、従来の有効化設定と方向別の許可が両方ある場合だけ使えます。`MaximumFileBytes` と `FileExtensions` で送受信を制限できます。ローカルのクリップボードを自動で読み書きしません。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
+  "version": "3.11.0",
+  "previousVersion": "3.10.0",
+  "baseCommit": "9804b195846bc208c7ba41958276c946e7e0a5751596f3e02fa4117e23a39855",
+  "notes": "## SuirenSDK.RDP 3.11.0　複数ファイルとストリーミング受信\n\n`OfferClipboardFilesAsync` は明示した通常ファイルを最大128件、合計16 MiBまでまとめて提示します。`RdpClipboardDownload` は受信イベントを `AppendAsync` でアプリ指定のストリームへ書き込み、進捗と SHA-256 を返します。`RequestNextAsync` で次の範囲を要求し、中止時には `CancelClipboardFileRequestAsync` を呼びます。`ResumeAsync` は既知の SHA-256 と部分保存したストリームを受け取り、保存済みの先頭部分も含めて検証します。受信は各 4 GiB未満です。保存先やローカルのパスは SDK が選びません。フォルダー単位の転送は対象外です。\n\nWindows / .NET 10 用の GUI 非依存 SDK です。ZIP は検証用です。自動検証は合成・ループバック・Windows のパッケージ試験を含みます。実機での相互運用は別途確認が必要です。"
 }
