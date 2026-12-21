@@ -6,7 +6,9 @@ namespace SuirenSDK.RDP;
 // MS-RDPEGFX 2.2.4.1. These caches live only for the negotiated channel.
 internal sealed class ClearBitmap
 {
-    private readonly Dictionary<int, (int Width, byte[] Data)> glyphs = [];
+    // MS-RDPEGFX Example 5: a cached glyph is a linear pixel stream.
+    // Each destination rectangle supplies its own row width.
+    private readonly Dictionary<int, byte[]> glyphs = [];
     private readonly uint[]?[] bars = new uint[32768][], shortBars = new uint[16384][];
     private int barIndex, shortIndex, sequence;
 
@@ -42,13 +44,14 @@ internal sealed class ClearBitmap
         sequence = (sequence + 1) & 255;
         if ((flags & 4) != 0) barIndex = shortIndex = 0;
         int glyph = (flags & 1) != 0 ? p.U16() : -1;
-        if (glyph >= 4000 || (glyph >= 0 && area > 1024)) throw Bad("ClearCodecGlyph");
+        if (glyph >= 4000) throw Bad("ClearCodecGlyphIndex");
+        if (glyph >= 0 && area > 1024) throw Bad("ClearCodecGlyphArea");
         if ((flags & 2) != 0)
         {
-            if (!glyphs.TryGetValue(glyph, out var cached) || cached.Width != width || cached.Data.Length != area * 4)
-                throw Bad("ClearCodecGlyph");
+            if (!glyphs.TryGetValue(glyph, out var cached)) throw Bad("ClearCodecGlyphMiss");
+            if (cached.Length != area * 4) throw Bad("ClearCodecGlyphSize");
             p.End();
-            return cached.Data;
+            return cached;
         }
         int a = (int)p.U32(), b = (int)p.U32(), c = (int)p.U32();
         var residual = new PacketReader(p.Take(a));
@@ -81,7 +84,8 @@ internal sealed class ClearBitmap
         {
             int left = bands.U16(), right = bands.U16(), top = bands.U16(), bottom = bands.U16();
             int h = bottom - top + 1;
-            if (left > right || right >= width || h is < 1 or > 64 || bottom >= height ||
+            // MS-RDPEGFX 2.2.4.1.1.2.1: both end coordinates are inclusive.
+            if (left > right || right >= width || h is < 1 or > 52 || bottom >= height ||
                 (budget -= (right - left + 1) * h) < 0) throw Bad("ClearCodecBand");
             uint background = Color(bands);
             for (int x = left; x <= right; x++)
@@ -135,7 +139,7 @@ internal sealed class ClearBitmap
             if (count != w * h) throw Bad("ClearCodecSubcodec");
         }
         if (suffix != null && !suffix.HasAllSet()) throw Bad("ClearCodecResidual");
-        if (glyph >= 0) glyphs[glyph] = (width, pixels);
+        if (glyph >= 0) glyphs[glyph] = pixels;
         return pixels;
     }
 
@@ -176,7 +180,7 @@ internal sealed class ClearBitmap
 
     internal void Clear()
     {
-        foreach (var glyph in glyphs.Values) Array.Clear(glyph.Data);
+        foreach (var glyph in glyphs.Values) Array.Clear(glyph);
         glyphs.Clear();
         foreach (var bar in bars) if (bar is not null) Array.Clear(bar);
         foreach (var bar in shortBars) if (bar is not null) Array.Clear(bar);

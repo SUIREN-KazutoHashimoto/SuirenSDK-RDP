@@ -2,9 +2,9 @@
 
 C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 4.0.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v4.0.1) では、SDK と Windows x64・ARM64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
-## 5.0.0-beta.2 の検証候補
+## 5.0.0-beta.3 の検証候補
 
-[変更点と診断の使い方](docs/release-5.0.0-beta.2.md)と[Classic の合成試験](docs/classic-repaint-v5.md)を参照してください。このブランチの版番号は配信状況を示しません。
+[変更点と診断の使い方](docs/release-5.0.0-beta.3.md)と[Classic の合成試験](docs/classic-repaint-v5.md)を参照してください。このブランチの版番号は配信状況を示しません。
 
 ## 4.0.1 の検証範囲
 
@@ -183,7 +183,7 @@ Windows の検証 CLI で、下のどちらかを実行してください。接�
 
 `GraphicsPipelineReady` はサーバーが RDP 8 の能力を選択したことを示します。画面の初回表示、更新中のスクロールと文字の読みやすさを確認してください。既存の描画方式に戻すにはウィンドウを閉じ、上記の描画オプションを外して手動で再接続します。
 
-* `RemoteFx` は THINCLIENT を、`Progressive` は SMALL_CACHE を要求します。どちらもセッション内の画像キャッシュは 16 MiB が上限です。描画面は合計 33,177,600 画素、圧縮メッセージと展開結果はそれぞれ 16 MiB、Progressive は 4,096 タイルまでです。大きな画面ではメモリ使用量が数百 MiB になる場合があります。
+* `RemoteFx` は THINCLIENT を、`Progressive` は SMALL_CACHE を要求します。サーバーの選択で THINCLIENT または SMALL_CACHE が有効なら画像キャッシュは最大 4,096 枠・16 MiB、それ以外は最大 25,600 枠・100 MiB です。描画面は合計 33,177,600 画素、圧縮メッセージと展開結果はそれぞれ 16 MiB、Progressive は 4,096 タイルまでです。大きな画面ではメモリ使用量が数百 MiB になる場合があります。
 * ZGFX、非圧縮、可逆の平面形式、ClearCodec の一部、Alpha、RemoteFX、Progressive の更新を処理します。確認応答はフレーム内容を SDK の出力用にコピーした時点で返します。GUI の描画完了や OS のログオン成功は別に確認してください。
 * チャネルが開かれなければ従来の更新を受けられます。交渉後に未対応形式が届いた場合、古い画面を使い続けないようセッションを閉じます。
 * [MS-RDPEGFX](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpegfx/) と [MS-RDPRFX](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdprfx/) を参照しました。開発時の照合では MS-RDPRFX 第 4.2.4 節の 64 × 64 タイルで RGB 各成分の絶対誤差は最大 1 でした。実機の動画性能や画質を保証する値ではありません。

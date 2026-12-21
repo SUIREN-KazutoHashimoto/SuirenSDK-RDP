@@ -98,11 +98,14 @@ try {
         '3.0.0' = 'a8b99bfb5ed7f83da266eb0775b113bc79ceb54e2e807e73c73e4db7a6b65ec2'
         '2.8.0' = '1de3d2a1abc36190edc26d9a8e1e11781fef06df0cb0fbbe6730ceb2592f112b'
     }
-    if ($version -cin @('5.0.0-beta.1', '5.0.0-beta.2')) {
+    if ($version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3')) {
         $baselines['4.0.1'] = '0fde279dd4fe67e2ca67a989df2b33626f4b7e85ae19e89aa6cdeb5f69d6ec18'
     }
-    if ($version -ceq '5.0.0-beta.2') {
+    if ($version -cin @('5.0.0-beta.2', '5.0.0-beta.3')) {
         $baselines['5.0.0-beta.1'] = 'c63fe30338a4699f3e9f574c1d5e2c804a2c4bbdcf35cd48f832ab84e61485e7'
+    }
+    if ($version -ceq '5.0.0-beta.3') {
+        $baselines['5.0.0-beta.2'] = 'acedad2f0e7700da22cc467e15d06b5fe9f936e5885e1d01c93e9f801660eb70'
     }
     foreach ($baseline in $baselines.Keys) {
         $legacy = (New-Item -ItemType Directory -Path (Join-Path $root "legacy-$baseline")).FullName

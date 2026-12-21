@@ -50,6 +50,7 @@ Feature390Tests.Run();
 await Feature380Tests.Run();
 Feature370Tests.Run();
 Feature360Tests.Run();
+GraphicsCacheTests.Run();
 GraphicsBeta2Tests.Avc();
 Feature350Tests.Run();
 await Feature340Tests.Run();

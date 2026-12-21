@@ -3,10 +3,10 @@ using static ChannelTests;
 
 internal static class GraphicsBeta2Tests
 {
-    private static byte[] Wire(int codec, byte[] body) => RdpWire.Build(w =>
+    private static byte[] Wire(int codec, byte[] body, int width = 4, int height = 2) => RdpWire.Build(w =>
     {
         w.U16(1); w.U16(codec); w.Write((byte)32);
-        w.U16(0); w.U16(0); w.U16(4); w.U16(2);
+        w.U16(0); w.U16(0); w.U16(width); w.U16(height);
         w.Write(body.Length); w.Write(body);
     });
 
@@ -90,8 +90,61 @@ internal static class GraphicsBeta2Tests
             ..Indication(1008,update)];
     }
 
+    private static async Task GlyphAsync()
+    {
+        static void Reject(int slot, int width, int height, string check)
+        {
+            var hit = RdpWire.Build(w => { w.U16(3); w.U16(slot); });
+            try { new ClearBitmap().Decode(new(hit), width, height); throw new Exception("Unexpected glyph hit"); }
+            catch (InvalidDataException e)
+            {
+                McsTests.Check(ClearBitmap.Diagnostic(e) == check, $"ClearCodec separates {check}");
+            }
+        }
+        Reject(4000, 2, 8, "ClearCodecGlyphIndex");
+        Reject(3999, 33, 32, "ClearCodecGlyphArea");
+        Reject(3999, 32, 32, "ClearCodecGlyphMiss");
+
+        // MS-RDPEGFX Example 5. The same sixteen pixels may be requested
+        // with any of these destination shapes. Use distinct colors to check order.
+        var expected = Enumerable.Range(1,16).SelectMany(i => new byte[]{(byte)i,2,3,255}).ToArray();
+        byte[] insert = RdpWire.Build(w =>
+        {
+            w.Write((byte)1); w.Write((byte)0); w.U16(4);
+            w.Write(16 * 4); w.Write(0); w.Write(0);
+            for (byte i = 1; i <= 16; i++) w.Write(new byte[]{i,2,3,1});
+        });
+        byte[] Draw(int width, int height, byte[] data) => Indication(1008, [0x30,1,0xe0,4,
+            ..Command(11,new byte[8]), ..Command(1,Wire(8,data,width,height)), ..Command(12,new byte[4])]);
+        byte[] stream = [..Indication(1008,[0x50,0,1,0]),
+            ..Indication(1008,[0x10,1,.."Microsoft::Windows::RDS::Graphics\0"u8]),
+            ..Indication(1008,[0x30,1,0xe0,4,..Command(0x13,[4,0,8,0,4,0,0,0,2,0,0,0]),
+                ..Command(9,[1,0,8,0,8,0,32]), ..Command(15,[1,0,.. new byte[10]])]),
+            ..Draw(2,8,insert), ..Draw(4,4,[3,1,4,0]), ..Draw(8,2,[3,2,4,0]), ..Draw(2,8,[3,3,4,0]),
+            ..Draw(4,3,[3,4,4,0])];
+        var mcs = new McsConnection(new ScriptedStream(stream),1010,1007)
+            { Channels = new Dictionary<string,int> {{"drdynvc",1008}} };
+        var opts = new RdpClientOptions { GraphicsMode = RdpGraphicsMode.Progressive, BitsPerPixel = 32 };
+        await using var session = new RdpSession(new(mcs,1,1002,new(1920,1080,32)),new(mcs),options:opts);
+        if (await session.ReadEventAsync() is not RdpGraphicsPipelineReady) throw new Exception();
+        foreach (var (width, height) in new[] { (2,8), (4,4), (8,2), (2,8) })
+        {
+            var frame = (RdpBitmap)await session.ReadEventAsync();
+            McsTests.Check(frame.Width == width && frame.Height == height && frame.Bgra32.Span.SequenceEqual(expected)
+                && session.IsActive && session.FailureReport == null,
+                $"ClearCodec linear glyph preserves all pixels at {width}x{height}");
+        }
+        try { await session.ReadEventAsync(); throw new Exception("Incorrect glyph area accepted"); }
+        catch (RdpException e) when (e.Error == RdpError.InvalidMessage)
+        {
+            McsTests.Check(e.FailureReport is { Receive:"Graphics", Command:1, Codec:8, Check:"ClearCodecGlyphSize" },
+                "ClearCodec rejects a mismatched pixel count on cache hit");
+        }
+    }
+
     internal static async Task ClearAsync()
     {
+        await GlyphAsync();
         var expected = Convert.FromHexString("010203FF010203FF010203FF010203FF040506FF040506FF070809FF0A0B0CFF");
         var overlap = Composite(4);
         overlap[^19] = 1; // Draw one pixel twice and leave the last one untouched.
