@@ -140,6 +140,9 @@ internal static class TlsTests
             error.Message.Contains("RemoteCertificateNameMismatch") && error.Message.Contains("UntrustedRoot") &&
             error.Message.Contains("CertificatePrompt=Strict") && !error.Message.Contains("localhost") && !error.Message.Contains("127.0.0.1"))
         {
+            McsTests.Check(error.FailureReport is { FailureCode: RdpFailureCode.CertificateValidation,
+                LastStage: RdpStage.NlaSelected, History.Count: 0, CertificateChainErrors: not null },
+                "TLS failure report has no session history");
             try { await server; }
             catch (PeerTlsException) { }
         }
@@ -155,9 +158,10 @@ internal static class TlsTests
     {
         await VerifyCliAsync(file,false);
         await VerifyCliAsync(file,true);
+        await VerifyCliAsync(file,false,true);
     }
 
-    private static async Task VerifyCliAsync(string file, bool pin)
+    private static async Task VerifyCliAsync(string file, bool pin, bool report = false)
     {
         if (Path.GetFileName(file) is not ("SuirenSDK.RDP.Cli" or "SuirenSDK.RDP.Cli.exe" or "SuirenSDK.RDP.Cli.dll") || !File.Exists(file))
             throw new ArgumentException("Expected the published CLI executable.", nameof(file));
@@ -173,6 +177,7 @@ internal static class TlsTests
             ArgumentList = { "--host", "127.0.0.1", "--port", port, "--check-tls", "--strict-tls", "--debug" }
         };
         string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+        if (report) start.ArgumentList.Add("--failure-report");
         if (pin)
         {
             start.ArgumentList.Add("--cert-sha256");
@@ -202,6 +207,16 @@ internal static class TlsTests
             if (client.ExitCode != 1 || !messages.Contains("TcpConnected") || !log.Contains("NlaSelected") ||
                 !log.Contains("TlsValidation") || !log.Contains("RemoteCertificateNameMismatch") || !log.Contains("UntrustedRoot"))
                 throw new Exception("Missing certificate failure or wrong CLI exit status.");
+            if (report)
+            {
+                string line = log.Split('\n').Single(x => x.StartsWith('{'));
+                using var doc = System.Text.Json.JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                if (root.GetProperty("failureCode").GetString() != "CertificateValidation" ||
+                    root.GetProperty("history").GetArrayLength() != 0 || root.GetProperty("lastStage").GetString() != "NlaSelected")
+                    throw new Exception("Unexpected failure report.");
+                Console.WriteLine("PASS Packaged CLI exports structured failure only, without diagnostic history");
+            }
             string combined = messages + log;
             foreach (var forbidden in new[] { fingerprint, "127.0.0.1", "localhost", "User:", "Password:", "Domain (optional):",
                                               "ContinueOnce", "CredSspStarted", "CredentialsDelegated", "SessionActive", "Finished" })

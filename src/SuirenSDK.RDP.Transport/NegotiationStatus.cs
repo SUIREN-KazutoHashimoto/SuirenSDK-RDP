@@ -11,7 +11,12 @@ internal sealed class RdpTlsException(SslPolicyErrors policy, X509ChainStatusFla
     : AuthenticationException(mismatch ? "The server certificate does not match the configured SHA-256 fingerprint." :
         policy == SslPolicyErrors.None && chain == X509ChainStatusFlags.NoError
         ? "TLS handshake failed without a certificate policy error."
-        : $"Policy={policy}. Chain={chain}. CertificatePrompt={prompt}.");
+        : $"Policy={policy}. Chain={chain}. CertificatePrompt={prompt}.")
+{
+    internal SslPolicyErrors Policy { get; } = policy;
+    internal X509ChainStatusFlags Chain { get; } = chain;
+    internal bool Mismatch { get; } = mismatch;
+}
 
 public enum RdpStage
 {

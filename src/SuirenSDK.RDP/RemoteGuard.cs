@@ -35,11 +35,11 @@ public static partial class RdpClient
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(options);
         var guarded = options with { KerberosOnly = true, RemoteGuard = true };
-        return OpenAsync(host, null, guarded, port, progress, async (mcs, address, token) =>
+        return OpenAsync(host, null, guarded, port, progress, async (mcs, address, token, diagnostics) =>
         {
-            var (share, reader) = await SessionActivation.OpenAsync(mcs, guarded, address, token, progress).ConfigureAwait(false);
-            progress?.Report(RdpStage.SessionActive);
-            return new RdpSession(share, reader, progress, guarded, host, port);
+            var (share, reader) = await SessionActivation.OpenAsync(mcs, guarded, address, token, diagnostics).ConfigureAwait(false);
+            diagnostics.Report(RdpStage.SessionActive);
+            return new RdpSession(share, reader, diagnostics, guarded, host, port);
         }, cancellationToken, provider);
     }
 }

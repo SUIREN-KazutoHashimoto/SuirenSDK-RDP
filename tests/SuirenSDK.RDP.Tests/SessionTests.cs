@@ -1,7 +1,7 @@
 using System.Net;
 using SuirenSDK.RDP;
 
-internal static class SessionTests
+internal static partial class SessionTests
 {
     private const int User = 1010, Server = 1002, Io = 1007;
     private const uint ShareId = 0x000103ea;
@@ -9,6 +9,7 @@ internal static class SessionTests
 
     internal static async Task RunAsync()
     {
+        await ClassicResizeAsync();
         var options = new RdpClientOptions { Width = 1024, Height = 768 };
         // Server negotiates a different fixed desktop size; no client setting is echoed as fact.
         byte[] general = Convert.FromHexString("010018000100030000020000000000000000000000000000");

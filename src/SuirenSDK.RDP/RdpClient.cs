@@ -10,6 +10,7 @@ public enum RdpError { Configuration, Connection, Timeout, TlsValidation, Authen
 public sealed class RdpException : IOException
 {
     public RdpError Error { get; }
+    public RdpFailureReport? FailureReport => RdpFailureReport.FromException(this);
     /// <summary>Present only for a received Set Error Info PDU. No peer-controlled text is included.</summary>
     public uint? ServerErrorInfo { get; }
     internal RdpException(uint code) : this(RdpError.Disconnected, $"Server error info 0x{code:X8}.")
@@ -34,8 +35,10 @@ public static partial class RdpClient
     private static async Task ProbeTlsCoreAsync(string host, string? sha256, int port,
         IProgress<RdpStage>? progress, CancellationToken cancellationToken)
     {
+        var diagnostics = new ConnectionDiagnostics(progress, null);
+        progress = diagnostics;
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown || port is < 1 or > 65535)
-            throw new RdpException(RdpError.Configuration);
+            throw diagnostics.Wrap(RdpError.Configuration);
         var timeout = new RdpClientOptions().ConnectTimeout;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
@@ -51,25 +54,28 @@ public static partial class RdpClient
                 deadline.Token, port: port, progress: progress, expectedSha256: sha256).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
-        { throw new RdpException(RdpError.Timeout); }
+        { throw diagnostics.Wrap(RdpError.Timeout); }
         catch (Exception error) when (Classify(error) is RdpError category)
-        { throw new RdpException(category, SafeDetail(error)); }
+        { throw diagnostics.Wrap(category, error); }
+        catch (Exception error) { diagnostics.Record(error); throw; }
     }
 
     /// <summary>Closes the transport after the server confirms both MCS joins.</summary>
     public static async Task ProbeChannelsAsync(string host, NetworkCredential credential, RdpClientOptions options,
         int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default)
     {
-        var channels = await OpenAsync(host, credential, options, port, progress, (mcs, _, _) => Task.FromResult(mcs),
+        var channels = await OpenAsync(host, credential, options, port, progress, (mcs, _, _, _) => Task.FromResult(mcs),
             cancellationToken).ConfigureAwait(false);
         channels.Tunnel?.Dispose();
         await channels.Stream.DisposeAsync().ConfigureAwait(false);
     }
 
     private static async Task<T> OpenAsync<T>(string host, NetworkCredential? credential, RdpClientOptions options,
-        int port, IProgress<RdpStage>? progress, Func<McsConnection, IPAddress, CancellationToken, Task<T>> finish,
+        int port, IProgress<RdpStage>? progress, Func<McsConnection, IPAddress, CancellationToken, ConnectionDiagnostics, Task<T>> finish,
         CancellationToken cancellationToken, IRdpRemoteGuardProvider? provider = null)
     {
+        var diagnostics = new ConnectionDiagnostics(progress, options);
+        progress = diagnostics;
         Stream? transport = null;
         RemoteGuardChannel? guard = null;
         Socket? socket = null, direct = null;
@@ -145,21 +151,28 @@ public static partial class RdpClient
             }
             mcs = mcs with { Peer = RdpPeerCertificate.Read(secured.Stream.RemoteCertificate!), DirectSocket = direct, Security = secured.Security, Tunnel = tunnel, Guard = guard };
             progress?.Report(RdpStage.ChannelsJoined);
-            var result = await finish(mcs, address, deadline.Token).ConfigureAwait(false);
+            var result = await finish(mcs, address, deadline.Token, diagnostics).ConfigureAwait(false);
             tunnel = null;
             guard = null;
             transport = null; // Ownership passes to the successful caller.
             return result;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
-        { throw new RdpException(RdpError.Timeout); }
+        { throw diagnostics.Wrap(RdpError.Timeout); }
         catch (Exception error) when (Classify(error) is RdpError category)
-        { throw new RdpException(category, SafeDetail(error)); }
+        { throw diagnostics.Wrap(category, error); }
+        catch (Exception error) { diagnostics.Record(error); throw; }
         finally
         {
             guard?.Dispose();
-            tunnel?.Dispose();
-            if (transport is not null) await transport.DisposeAsync().ConfigureAwait(false);
+            // The successful path transferred ownership. Keep the original connection failure on teardown.
+            try { tunnel?.Dispose(); }
+            catch (Exception cleanup) when (IsCleanupError(cleanup)) { }
+            if (transport is not null)
+            {
+                try { await transport.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception cleanup) when (IsCleanupError(cleanup)) { }
+            }
             socket?.Dispose();
         }
     }
@@ -193,6 +206,9 @@ public static partial class RdpClient
             }
         }
     }
+
+    internal static bool IsCleanupError(Exception error) =>
+        error is IOException or ObjectDisposedException or SocketException or OperationCanceledException;
 
     internal static string? SafeDetail(Exception error) =>
         error is InvalidDataException invalid ? SessionActivation.Detail(invalid) :

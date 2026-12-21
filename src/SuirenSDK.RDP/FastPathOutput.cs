@@ -40,7 +40,10 @@ internal static class FastPathOutput
                 if (body.Remaining == 2) body.Take(2);
                 body.End();
                 break;
-            case 2: break; // True color modes ignore palette data.
+            case 2:
+                if (body.U16() != 2) throw new InvalidDataException("Invalid fast-path palette update type.");
+                BitmapUpdate.ReadPalette(body);
+                break;
             case 5 or 6 or 8 or 9 or 10 or 11 or 12:
                 if (pointers is not null) pending.Enqueue(pointers.Read(header & 15, body));
                 break;

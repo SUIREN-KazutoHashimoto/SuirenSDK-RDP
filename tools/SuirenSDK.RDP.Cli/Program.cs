@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Text;
 using SuirenSDK.RDP;
 
-const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444 | --gfx-avc444v2] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--view-only | --local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--debug]";
+const string Usage = "SuirenSDK.RDP.Cli --host DNS-name [--port 3389] [--collection alias] [--remote-app published-alias] [--gateway-windows DNS-name [--gateway-port 443]] [--client-name name] [--layout hex-HKL] [--bpp 16|24|32] [--strict-tls [--cert-sha256 HEX] [--kerberos-only]] [--require-kerberos-for-delegation] [--tcp-retries 0..3] [--graphics-extensions] [--reliable-udp] [--gfx | --gfx-progressive | --gfx-avc420 | --gfx-avc444 | --gfx-avc444v2] [--check-audio | --check-tls | --mcs-only | --observe-minutes 1..4320 | --view [--view-only | --local-ime] [--fit-window | --resize WIDTHxHEIGHT [--monitors N] [--scale PERCENT]]] [--desktop WIDTHxHEIGHT] [--debug] [--failure-report | --diagnostics]";
 if (args is ["--help"] or ["-h"])
 {
     Console.WriteLine(Usage);
@@ -32,6 +32,7 @@ if (args is ["--version"] or ["--self-test"])
     return 0;
 }
 string? host = null, clientName = null, gateway = null, collection = null, remoteApp = null, pin = null;
+int desktopWidth = 1024, desktopHeight = 768;
 int gatewayPort = 443;
 int monitorCount = 1, observeMinutes = 0, tcpRetries = 0, port = 3389, bpp = 16, scale = 100, resizeWidth = 0, resizeHeight = 0;
 uint layout = 0x0409;
@@ -42,7 +43,7 @@ for (int i = 0; i < args.Length; i++)
     string option = args[i];
     if (!seen.Add(option)) return Invalid();
     if (option is "--require-kerberos-for-delegation" or "--strict-tls" or "--kerberos-only") continue;
-    if (option is "--fit-window" or "--reliable-udp") continue;
+    if (option is "--fit-window" or "--reliable-udp" or "--diagnostics" or "--failure-report") continue;
     if (option == "--check-audio") continue;
     if (option is "--local-ime" or "--view-only") continue;
     if (option is "--graphics-extensions" or "--gfx" or "--gfx-progressive" or "--gfx-avc420" or "--gfx-avc444" or "--gfx-avc444v2") continue;
@@ -56,6 +57,12 @@ for (int i = 0; i < args.Length; i++)
         case "--observe-minutes" when int.TryParse(args[i], out observeMinutes) && observeMinutes is >= 1 and <= 4320: break;
         case "--tcp-retries" when int.TryParse(args[i], out tcpRetries) && tcpRetries is >= 0 and <= 3: break;
         case "--monitors" when int.TryParse(args[i], out monitorCount) && monitorCount is >= 1 and <= 16: break;
+        case "--desktop":
+            if (args[i].Split('x') is not [var width, var height] ||
+                !int.TryParse(width, out desktopWidth) || !int.TryParse(height, out desktopHeight) ||
+                desktopWidth is < 200 or > 8192 || desktopHeight is < 200 or > 8192 ||
+                (long)desktopWidth * desktopHeight > 16588800) return Invalid();
+            break;
         case "--resize":
             if (args[i].Split('x') is not [var x, var y] ||
                 !int.TryParse(x, out resizeWidth) || !int.TryParse(y, out resizeHeight) ||
@@ -92,6 +99,10 @@ static bool ValidAlias(string s, int max) => s.Length > 0 && s.Length <= max &&
 if ((remoteApp is not null && !ValidAlias(remoteApp,128)) || (collection is not null && !ValidAlias(collection,64))) return Invalid();
 bool checkAudio = seen.Contains("--check-audio");
 if (checkAudio && (checkTls || mcsOnly || view || observeMinutes > 0)) return Invalid();
+bool diagnostics = seen.Contains("--diagnostics");
+bool reportOnly = seen.Contains("--failure-report");
+if (reportOnly && diagnostics) return Invalid();
+if (seen.Contains("--desktop") && !view) return Invalid();
 bool fitWindow = seen.Contains("--fit-window");
 if (seen.Contains("--reliable-udp") && !view) return Invalid();
 bool progressive = seen.Contains("--gfx-progressive");
@@ -118,6 +129,13 @@ if (!checkTls && (!OperatingSystem.IsWindows() || Console.IsInputRedirected || C
 {
     Console.Error.WriteLine("A Windows interactive console is required.");
     return 2;
+}
+bool reported = false;
+void ReportFailure(RdpFailureReport? report)
+{
+    if ((!diagnostics && !reportOnly) || reported || report == null) return;
+    reported = true;
+    Console.Error.WriteLine(report.ToJson());
 }
 var progress = new StageOutput(Console.Out, debug ? Console.Error : null);
 using var stop = new CancellationTokenSource();
@@ -146,6 +164,8 @@ try
     password.MakeReadOnly();
     var options = new RdpClientOptions
     {
+        Width = desktopWidth, Height = desktopHeight,
+        Diagnostics = diagnostics ? new RdpDiagnosticOptions { Enabled = true } : null,
         Gateway = gateway is null ? null : new RdpGatewayOptions(gateway)
         {
             UseWindowsAuthentication = true, Port = gatewayPort
@@ -205,6 +225,7 @@ try
         }
         finally
         {
+            ReportFailure(session.FailureReport);
             if (debug)
             {
                 var traffic = session.TrafficStatistics;
@@ -226,8 +247,20 @@ catch (RdpBrokerReferralException)
     Console.Error.WriteLine("Broker referral received. No automatic redirection. Verify the destination separately.");
     return 1;
 }
-catch (RdpException error) { progress.Mark(CliStage.Failed); Console.Error.WriteLine(error.Message); return 1; }
-catch (Exception) { progress.Mark(CliStage.Failed); Console.Error.WriteLine("Local CLI operation failed."); return 1; }
+catch (RdpException error)
+{
+    progress.Mark(CliStage.Failed);
+    ReportFailure(error.FailureReport);
+    if (!reported) Console.Error.WriteLine((reportOnly || diagnostics) ? $"RDP operation failed ({error.Error})." : error.Message);
+    return 1;
+}
+catch (Exception error)
+{
+    progress.Mark(CliStage.Failed);
+    ReportFailure(RdpFailureReport.FromException(error));
+    if (!reported) Console.Error.WriteLine("Local CLI operation failed.");
+    return 1;
+}
 
 static int Invalid() { Console.Error.WriteLine(Usage); return 2; }
 

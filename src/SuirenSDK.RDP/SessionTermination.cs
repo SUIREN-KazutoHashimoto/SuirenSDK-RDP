@@ -50,12 +50,19 @@ public sealed partial class RdpSession
     /// <summary>First observed termination. Keep reading events to detect a remote close. Await disposal for transport cleanup.</summary>
     public Task<RdpTermination> Completion => completion.Task;
 
-    private bool BeginClose(RdpTermination status)
+    private readonly object terminationGate = new();
+    private bool BeginClose(RdpTermination status, Exception? error = null,
+        RdpFailureOperation operation = RdpFailureOperation.Send, string? receive = null,
+        int? type = null, string? channel = null)
     {
-        if (Interlocked.Exchange(ref closed, 1) != 0) return false;
-        Volatile.Write(ref endedAt, System.Diagnostics.Stopwatch.GetTimestamp());
-        completion.TrySetResult(status);
-        return true;
+        lock (terminationGate)
+        {
+            if (Interlocked.Exchange(ref closed, 1) != 0) return false;
+            Volatile.Write(ref endedAt, System.Diagnostics.Stopwatch.GetTimestamp());
+            if (error != null) diagnostics.Record(error, operation, status, receive, type, channel);
+            completion.TrySetResult(status);
+            return true;
+        }
     }
 
     // Under the writer gate. A simultaneous receive can still own the channel state,

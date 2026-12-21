@@ -2,6 +2,12 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
+## 5.0.0-beta.1 の変更点
+
+接続や受信に失敗したときは `session?.FailureReport ?? RdpFailureReport.FromException(error)` でレポートを取得し、`ToJson()` で確認できます。詳細な履歴は `RdpClientOptions.Diagnostics` に `new RdpDiagnosticOptions { Enabled = true }` を指定した場合に記録します。ローカル保存は別途有効化します。SDK は自動送信しません。
+
+Classic の 32 bpp 画面で 24 bpp 矩形を受け取る処理、圧縮フラグの判定、パレット更新を修正しました。合成試験での確認です。実際の動的解像度変更後の切断との因果関係や Windows での解消は未確認です。
+
 ## 4.0.1 の対応範囲
 
 ### 4.0.1　Progressive の差分描画と受信診断

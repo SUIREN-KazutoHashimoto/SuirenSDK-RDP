@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
 namespace SuirenSDK.RDP;
 
 public abstract record RdpEvent;
@@ -6,6 +9,15 @@ public sealed record RdpBitmap(int X, int Y, int Width, int Height, ReadOnlyMemo
 
 internal static class BitmapUpdate
 {
+    // MS-RDPBCGR 2.2.9.1.1.3.1.1.1. There are no palette indices in our true-color surfaces.
+    internal static void ReadPalette(PacketReader body)
+    {
+        body.U16(); // padding
+        if (body.U32() != 256) throw new InvalidDataException("Invalid palette entry count.");
+        body.Take(256 * 3);
+        body.End();
+    }
+
     internal static IReadOnlyList<RdpBitmap> Decode(PacketReader p, RdpSessionInfo info)
     {
         int count = p.U16();
@@ -18,7 +30,13 @@ internal static class BitmapUpdate
             int width = p.U16(), height = p.U16(), bpp = p.U16(), flags = p.U16();
             var bitmap = new PacketReader(p.Take(p.U16()));
             int visibleWidth = right - x + 1, visibleHeight = bottom - y + 1;
-            if (bpp != info.BitsPerPixel || bpp is not (16 or 24 or 32)) throw new RdpUnsupportedException("Unsupported bitmap depth.");
+            // TS_BITMAP_DATA describes each rectangle independently of the desktop format.
+            // A BGR24 rectangle on a 32-bit surface is opaque, with its own stride and RLE.
+            if (bpp is not (16 or 24 or 32) || (bpp != info.BitsPerPixel && !(info.BitsPerPixel == 32 && bpp == 24)))
+                throw new RdpUnsupportedException("Unsupported bitmap depth.");
+            // Only BITMAP_COMPRESSION selects a compressed payload. NO_BITMAP_COMPRESSION_HDR
+            // is independent of it (MS-RDPBCGR 2.2.9.1.1.3.1.2.2).
+            if ((flags & ~0x401) != 0) throw new RdpUnsupportedException("Unsupported bitmap flags.");
             if (right >= info.Width || bottom >= info.Height || visibleWidth <= 0 || visibleHeight <= 0 ||
                 visibleWidth > width || visibleHeight > height || width > info.Width + 3 || height > info.Height ||
                 (long)width * height > pixelBudget)
@@ -26,7 +44,7 @@ internal static class BitmapUpdate
             pixelBudget -= width * height;
             var bgra = new byte[visibleWidth * visibleHeight * 4];
             int bytes = bpp / 8;
-            if (flags == 0)
+            if ((flags & 1) == 0)
             {
                 int stride = (width * bytes + 3) & ~3;
                 var raw = bitmap.Take(stride * height).Span;
@@ -34,7 +52,11 @@ internal static class BitmapUpdate
                 {
                     var line = raw.Slice((height - 1 - yOut) * stride, stride);
                     var dest = bgra.AsSpan(yOut * visibleWidth * 4, visibleWidth * 4);
-                    if (bpp == 32) line[..dest.Length].CopyTo(dest);
+                    if (bpp == 32)
+                    {
+                        CopyOpaque(line[..dest.Length], dest);
+                        continue;
+                    }
                     for (int col = 0; col < visibleWidth; col++)
                     {
                         int offset = col * bytes;
@@ -46,7 +68,6 @@ internal static class BitmapUpdate
             }
             else
             {
-                if (flags is not (1 or 0x401)) throw new RdpUnsupportedException("Unsupported bitmap flags.");
                 if (flags == 1)
                 {
                     int first = bitmap.U16(), compressed = bitmap.U16(), scan = bitmap.U16(), size = bitmap.U16();
@@ -82,6 +103,22 @@ internal static class BitmapUpdate
         }
         p.End();
         return updates;
+    }
+
+    // The incoming fourth byte is padding. Copy and set opaque alpha in one pass.
+    private static void CopyOpaque(ReadOnlySpan<byte> source, Span<byte> destination)
+    {
+        uint alpha = BitConverter.IsLittleEndian ? 0xff000000u : 0xffu;
+        var input = MemoryMarshal.Cast<byte, uint>(source);
+        var output = MemoryMarshal.Cast<byte, uint>(destination);
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            var mask = new Vector<uint>(alpha);
+            for (; i <= input.Length - Vector<uint>.Count; i += Vector<uint>.Count)
+                (new Vector<uint>(input[i..]) | mask).CopyTo(output[i..]);
+        }
+        for (; i < input.Length; ++i) output[i] = input[i] | alpha;
     }
 
     private static void Write565(Span<byte> pixel, int rgb)

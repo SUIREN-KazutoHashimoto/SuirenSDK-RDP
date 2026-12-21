@@ -11,7 +11,12 @@ public sealed partial class RdpSession
     /// <summary>Request one monitor. Only reactivation confirms new pixel bounds. Scale is a percentage, not DPI.</summary>
     public ValueTask RequestDesktopResizeAsync(int width, int height, int desktopScalePercent = 100,
         CancellationToken token = default) =>
-        SendChannelMessageAsync("drdynvc", () => display.Layout(width, height, desktopScalePercent), token);
+        SendChannelMessageAsync("drdynvc", () =>
+        {
+            var data = display.Layout(width, height, desktopScalePercent);
+            diagnostics.Note(RdpDiagnosticKind.ResizeRequested, width: width, height: height);
+            return data;
+        }, token);
 }
 
 // MS-RDPEDYC version 1 and MS-RDPEDISP. Only the display control endpoint is accepted.

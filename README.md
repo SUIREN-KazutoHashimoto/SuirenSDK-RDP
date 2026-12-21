@@ -2,6 +2,10 @@
 
 C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 4.0.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v4.0.1) では、SDK と Windows x64・ARM64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
 
+## 5.0.0-beta.1 の検証候補
+
+[変更点と診断の使い方](docs/release-5.0.0-beta.1.md)と[Classic の合成試験](docs/classic-repaint-v5.md)を参照してください。このブランチの版番号は配信状況を示しません。
+
 ## 4.0.1 の検証範囲
 
 ### 4.0.1　Progressive の差分描画と受信診断

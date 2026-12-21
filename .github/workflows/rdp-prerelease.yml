@@ -15,8 +15,11 @@ jobs:
     if: github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && startsWith(github.event.head_commit.message, 'Release SuirenSDK.RDP ')
     runs-on: windows-2022
     timeout-minutes: 10
+    outputs:
+      beta1: ${{ steps.verify.outputs.beta1 }}
     steps:
       - name: Exercise SDK and viewer on a second Windows runner
+        id: verify
         env:
           SOURCE: ${{ github.sha }}
         shell: pwsh
@@ -25,25 +28,30 @@ jobs:
           git clone --quiet --no-checkout --single-branch --branch impl/rdp-v0.1-alpha https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP.git source
           git -C source checkout --quiet --detach $env:SOURCE
           if ((git -C source rev-parse HEAD) -cne $env:SOURCE) { throw 'Unexpected source revision' }
+          $release = Get-Content .\source\eng\release.json -Raw | ConvertFrom-Json
+          if ($release.version -isnot [string]) { throw 'Invalid release version' }
+          $beta1 = $release.version -ceq '5.0.0-beta.1'
+          "beta1=$($beta1.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           dotnet run --project source/tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false -- --viewer-smoke
 
   release:
     needs: compatibility
-    if: github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && startsWith(github.event.head_commit.message, 'Release SuirenSDK.RDP ')
+    if: needs.compatibility.outputs.beta1 == 'false' && github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && startsWith(github.event.head_commit.message, 'Release SuirenSDK.RDP ')
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: write
       packages: write
-    env:
+    env: &release-env
       SOURCE: ${{ github.sha }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       GH_PROMPT_DISABLED: '1'
-    defaults:
+    defaults: &release-defaults
       run:
         shell: pwsh
     steps:
-      - name: Build and verify the Windows ZIP and SDK from the pinned public commit
+      - &verify-build
+        name: Build and verify the Windows ZIP and SDK from the pinned public commit
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           git clone --quiet --no-checkout --single-branch --branch impl/rdp-v0.1-alpha https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP.git source
@@ -57,13 +65,23 @@ jobs:
               '2.7.0', '2.8.0', '2.9.0-beta.1', '3.0.0-rc.1', '3.0.0',
               '3.1.0', '3.2.0', '3.3.0', '3.4.0', '3.5.0', '3.6.0', '3.7.0', '3.8.0', '3.9.0', '3.10.0',
               '3.11.0', '3.12.0', '3.13.0', '3.14.0', '3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.19.0', '3.20.0',
-              '4.0.0-beta.1', '4.0.0-beta.2', '4.0.0-rc.1', '4.0.0', '4.0.1-preview.1', '4.0.1')
+              '4.0.0-beta.1', '4.0.0-beta.2', '4.0.0-rc.1', '4.0.0', '4.0.1-preview.1', '4.0.1', '5.0.0-beta.1')
+          $beta1 = $manifest.version -ceq '5.0.0-beta.1'
+          if ($beta1 -ne ($env:GITHUB_JOB -ceq 'beta1')) { throw 'Unexpected release route' }
+          $apiBase = 'HEAD^'
+          if ($beta1) {
+              $apiBase = '0fde279dd4fe67e2ca67a989df2b33626f4b7e85ae19e89aa6cdeb5f69d6ec18'
+              git -C source merge-base --is-ancestor $apiBase HEAD
+              if ((git -C source show 'HEAD^:eng/release.json' | ConvertFrom-Json).version -cne '4.0.1') {
+                  throw 'Unexpected previous GitHub release'
+              }
+          }
           $index = [array]::IndexOf($versions, $manifest.version)
           if ($index -lt 1 -or $manifest.previousVersion -cne $versions[$index - 1] -or
               $previous.version -cne $manifest.previousVersion -or (git -C source rev-parse 'HEAD^') -cne $manifest.baseCommit) {
               throw 'Unexpected predecessor or source'
           }
-          if ($manifest.version.Split('.')[0] -eq $previous.version.Split('.')[0] -or
+          if ($beta1 -or $manifest.version.Split('.')[0] -eq $previous.version.Split('.')[0] -or
               $manifest.version -eq '2.0.0-rc.1') {
               function Get-ApiEntries($lines) {
                   $owner = ''
@@ -72,7 +90,7 @@ jobs:
                       "$owner|$line"
                   }
               }
-              $old = git -C source show 'HEAD^:tests/SuirenSDK.RDP.Tests/PublicApi.txt'
+              $old = git -C source show "${apiBase}:tests/SuirenSDK.RDP.Tests/PublicApi.txt"
               $new = Get-Content .\source\tests\SuirenSDK.RDP.Tests\PublicApi.txt
               $entries = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
               foreach ($entry in (Get-ApiEntries $new)) { [void]$entries.Add($entry) }
@@ -90,13 +108,23 @@ jobs:
           $manifest.notes | Set-Content -Encoding utf8NoBOM .\notes.md
           .\source\eng\Build-Alpha.ps1 -Destination "$PWD\artifacts" -ViewerSmoke
 
-      - name: Stage the release with checksums
+      - &stage-release
+        name: Stage the release with checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $repo = $env:GITHUB_REPOSITORY
           if (git -C source ls-remote --tags origin "refs/tags/$env:TAG") { throw 'Tag already exists' }
+          if ($env:GITHUB_JOB -ceq 'beta1') {
+              if ($env:TAG -cne 'v5.0.0-beta.1' -or (gh api "repos/$repo/releases/latest" --jq .tag_name) -cne 'v4.0.1') {
+                  throw 'Unexpected beta or current stable release'
+              }
+              $published = Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/suirensdk.rdp/index.json'
+              if ($published.versions -notcontains '4.0.1' -or $published.versions -contains $env:VERSION) {
+                  throw 'Unexpected NuGet versions'
+              }
+          }
           $assets = @(Get-ChildItem .\artifacts\dist -File | ForEach-Object FullName)
           if ($assets.Count -ne 4) { throw 'Unexpected asset count' }
           $flag = if ($env:VERSION -notmatch '-') { '--prerelease=false' } else { '--prerelease' }
@@ -129,13 +157,15 @@ jobs:
           dotnet run --project .\artifacts\consumer --no-build -c Release
           if ((Get-FileHash .\artifacts\consumer\bin\Release\net10.0\SuirenSDK.RDP.dll).Hash -ne (Get-FileHash .\artifacts\unpacked\SuirenSDK.RDP.dll).Hash) { throw 'Consumer DLL mismatch' }
 
-      - name: Verify uploaded assets before publishing the release
+      - &publish-release
+        name: Verify uploaded assets before publishing the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $repo = $env:GITHUB_REPOSITORY
           $release = gh release view $env:TAG --repo $repo --json isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
+          if ($env:GITHUB_JOB -ceq 'beta1' -and $env:VERSION -cne '5.0.0-beta.1') { throw 'Not beta.1' }
           $stable = $env:VERSION -notmatch '-'
           if (!$release.isDraft -or $release.isPrerelease -eq $stable -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 4) { throw 'Unexpected draft' }
           gh release download $env:TAG --repo $repo --dir received
@@ -151,4 +181,25 @@ jobs:
           if ($published.isDraft -or $published.isPrerelease -eq $stable -or $published.tagName -cne $env:TAG) {
               throw 'Published release state mismatch'
           }
+          if ($env:GITHUB_JOB -ceq 'beta1') {
+              if ((gh api "repos/$repo/releases/latest" --jq .tag_name) -cne 'v4.0.1' -or
+                  (gh api "repos/$repo/commits/$env:TAG" --jq .sha) -cne $env:SOURCE) {
+                  throw 'Unexpected stable release or beta tag target'
+              }
+          }
           $published | ConvertTo-Json -Compress
+
+  # The beta consumes the package from the isolated build and has no Packages permission.
+  beta1:
+    needs: compatibility
+    if: needs.compatibility.outputs.beta1 == 'true' && github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.1'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env: *release-env
+    defaults: *release-defaults
+    steps:
+      - *verify-build
+      - *stage-release
+      - *publish-release

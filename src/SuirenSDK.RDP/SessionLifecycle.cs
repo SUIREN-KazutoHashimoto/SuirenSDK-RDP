@@ -43,6 +43,7 @@ public sealed partial class RdpSession
         try
         {
             deactivated = true;
+            diagnostics.Note(RdpDiagnosticKind.Deactivated);
             pressedKeys.Clear();
             pointers = null;
             ResetGraphics(null);
@@ -72,6 +73,7 @@ public sealed partial class RdpSession
                     progress).ConfigureAwait(false);
                 ResetGraphics(share.Info);
                 if (share.Info.ReceivePointerUpdates) pointers = new();
+                diagnostics.Activated(share.Info, share.Mcs.Security, true);
                 deactivated = false;
                 return new RdpSessionReactivated(share.Info);
             }

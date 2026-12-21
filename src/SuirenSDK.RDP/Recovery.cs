@@ -33,7 +33,7 @@ public sealed record RdpRecoveryPolicy
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
         {
-            throw new RdpException(RdpError.Timeout);
+            throw new ConnectionDiagnostics(null, null).Wrap(RdpError.Timeout);
         }
     }
 }

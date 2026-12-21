@@ -98,6 +98,9 @@ try {
         '3.0.0' = 'a8b99bfb5ed7f83da266eb0775b113bc79ceb54e2e807e73c73e4db7a6b65ec2'
         '2.8.0' = '1de3d2a1abc36190edc26d9a8e1e11781fef06df0cb0fbbe6730ceb2592f112b'
     }
+    if ($version -ceq '5.0.0-beta.1') {
+        $baselines['4.0.1'] = '0fde279dd4fe67e2ca67a989df2b33626f4b7e85ae19e89aa6cdeb5f69d6ec18'
+    }
     foreach ($baseline in $baselines.Keys) {
         $legacy = (New-Item -ItemType Directory -Path (Join-Path $root "legacy-$baseline")).FullName
         $revision = $baselines[$baseline]

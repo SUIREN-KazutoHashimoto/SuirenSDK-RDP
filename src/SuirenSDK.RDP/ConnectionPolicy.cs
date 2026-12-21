@@ -55,13 +55,22 @@ public static partial class RdpClient
         RdpConnectionPolicy policy,Func<CancellationToken,ValueTask<NetworkCredential>> acquire,
         IProgress<RdpStage>? progress=null,CancellationToken cancellationToken=default)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-        ArgumentNullException.ThrowIfNull(acquire);
-        policy.Validate(host,port,options);
-        cancellationToken.ThrowIfCancellationRequested();
-        if(!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        var credential=await acquire(cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        return await ConnectAsync(host,credential,options,port,progress,cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ArgumentNullException.ThrowIfNull(policy);
+            ArgumentNullException.ThrowIfNull(acquire);
+            policy.Validate(host,port,options);
+            cancellationToken.ThrowIfCancellationRequested();
+            if(!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+            var credential=await acquire(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return await ConnectAsync(host,credential,options,port,progress,cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            if (RdpFailureReport.FromException(error) == null)
+                new ConnectionDiagnostics(progress, options).Record(error);
+            throw;
+        }
     }
 }

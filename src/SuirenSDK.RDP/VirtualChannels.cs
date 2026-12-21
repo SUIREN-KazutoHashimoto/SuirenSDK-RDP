@@ -213,7 +213,7 @@ public sealed partial class RdpSession
             catch (Exception error)
             {
                 Abort(error);
-                if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+                if (RdpClient.Classify(error) is RdpError category) throw WithReport(new RdpException(category));
                 throw;
             }
         }

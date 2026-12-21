@@ -181,12 +181,17 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
                 "Unexpected trailing RDP data." => "TrailingData",
                 _ => check
             };
+            error.Data[metadataKey] = (commandId, codecId, check);
             error.Data[detailKey] = $"Receive=Graphics Check={check}" +
                 (commandId.HasValue ? $" Command={commandId}" : "") +
                 (codecId.HasValue ? $" Codec={codecId}" : "") + ".";
             throw;
         }
     }
+
+    private static readonly object metadataKey = new();
+    internal static (int? Command, int? Codec, string Check)? Metadata(Exception error) =>
+        error.Data[metadataKey] as (int?, int?, string)?;
 
     private static readonly object detailKey = new();
     internal static string? Diagnostic(Exception error) => error.Data[detailKey] as string;

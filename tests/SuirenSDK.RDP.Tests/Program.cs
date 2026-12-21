@@ -1,5 +1,10 @@
 using SuirenSDK.RDP;
 
+if (args is ["--classic-repaint"])
+{
+    Environment.ExitCode = await SessionTests.ClassicRepaintAsync() == 0 ? 0 : 1;
+    return;
+}
 if (args is ["--print-api"])
 {
     Console.Write(PublicApi.Snapshot());
@@ -18,6 +23,16 @@ if (args is not ([] or ["--viewer-smoke"] or ["--benchmark"] or ["--soak"] or
     return;
 }
 PublicApi.Verify();
+ClassicBench.Verify();
+if (await SessionTests.ClassicRepaintAsync() != 0) throw new Exception("Classic repaint regression");
+await SessionTests.ClassicRepaintChecksAsync();
+if (args is ["--benchmark"])
+{
+    await ClassicBench.RunAsync(false);
+    await ClassicBench.RunAsync(true);
+}
+await FailureReportTests.RunAsync();
+await DiagnosticBoundaryTests.RunAsync();
 Feature400beta2Tests.Run();
 Feature400beta1Tests.Run();
 await Feature3200Tests.Run();

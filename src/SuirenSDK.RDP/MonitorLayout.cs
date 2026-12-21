@@ -17,7 +17,16 @@ public sealed partial class RdpSession
         ArgumentNullException.ThrowIfNull(monitors);
         if (monitors.Count is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(monitors));
         var snapshot = monitors.ToArray();
-        return SendChannelMessageAsync("drdynvc", () => display.Layout(snapshot), token);
+        return SendChannelMessageAsync("drdynvc", () =>
+        {
+            var data = display.Layout(snapshot);
+            if (diagnostics.Tracing)
+            {
+                var size = MonitorLayout.Validate(snapshot, true);
+                diagnostics.Note(RdpDiagnosticKind.ResizeRequested, width: size.Width, height: size.Height);
+            }
+            return data;
+        }, token);
     }
 }
 
