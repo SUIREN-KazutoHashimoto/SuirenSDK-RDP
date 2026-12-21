@@ -2,6 +2,12 @@
 
 Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
 
+## 5.0.0-beta.2 の変更点
+
+AVC 444 v2 の選択時に従来の AVC 444 更新も表示できます。ClearCodec では、最初の層が画像の一部を描き、残りの画素を後続の層で埋める形式に対応しました。合成データでの確認です。実機での切断解消は未確認です。
+
+障害レポートの `check` で `AvcNegotiation`、`ClearCodecResidual`、`ClearCodecSequence` などの区別ができます。描画内容やパケットを記録する必要はありません。
+
 ## 5.0.0-beta.1 の変更点
 
 接続や受信に失敗したときは `session?.FailureReport ?? RdpFailureReport.FromException(error)` でレポートを取得し、`ToJson()` で確認できます。詳細な履歴は `RdpClientOptions.Diagnostics` に `new RdpDiagnosticOptions { Enabled = true }` を指定した場合に記録します。ローカル保存は別途有効化します。SDK は自動送信しません。

@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>5.0.0-beta.1</Version>
-    <PackageReleaseNotes>Adds redacted connection and session failure reports, opt-in bounded diagnostics, and fixes Classic mixed-depth rectangles, compression flags and palette updates. The reported resize disconnect is unconfirmed on Windows.</PackageReleaseNotes>
+    <Version>5.0.0-beta.2</Version>
+    <PackageReleaseNotes>Fixes mixed AVC444 and AVC444v2 updates and partial ClearCodec residuals completed by later layers. Adds more specific graphics failure reports. Tested with synthetic data. Live desktop results remain unverified.</PackageReleaseNotes>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for Windows and .NET 10. TLS, NLA, direct connections, RD Gateway, session management, display updates, input and opt-in virtual channels.</Description>
     <PackageTags>rdp;windows;remote-desktop;client</PackageTags>

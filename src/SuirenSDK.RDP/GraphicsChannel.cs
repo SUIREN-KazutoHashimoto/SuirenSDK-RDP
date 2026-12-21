@@ -167,11 +167,16 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
             if (size != 0) emit(Array.Empty<RdpBitmap>(), size, start);
             return send;
         }
+        catch (RdpUnsupportedException error) when (error.Message == "AVC codec not negotiated.")
+        {
+            error.Data[metadataKey] = (commandId, codecId, "AvcNegotiation");
+            throw;
+        }
         catch (InvalidDataException error)
         {
             // Map only fixed local categories and protocol identifiers. Never
             // forward a decoder exception message, packet bytes or coordinates.
-            check = RemoteFx.ProgressiveDiagnostic(error) ?? error.Message switch
+            check = RemoteFx.ProgressiveDiagnostic(error) ?? ClearBitmap.Diagnostic(error) ?? error.Message switch
             {
                 "Invalid NSCodec bitmap." => "NSCodec",
                 "Invalid ClearCodec stream." => "ClearCodec",

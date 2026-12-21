@@ -235,9 +235,16 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
         Charge(count);
         if (codec is 11 or 14 or 15)
         {
-            if (mode is not (RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2) ||
-                (codec == 15 && mode != RdpGraphicsMode.Avc444V2) ||
-                (codec == 14 && mode != RdpGraphicsMode.Avc444))
+            // A v2 offer includes AVC444 and AVC420. The wire ID selects the
+            // layout of each update, including when it changes on one surface.
+            bool supported = mode switch
+            {
+                RdpGraphicsMode.Avc444V2 => true,
+                RdpGraphicsMode.Avc444 => codec is 11 or 14,
+                RdpGraphicsMode.Avc420 => codec == 11,
+                _ => false
+            };
+            if (!supported)
                 throw new RdpUnsupportedException("AVC codec not negotiated.");
             if (target.Video is null)
             {
