@@ -1,6 +1,6 @@
 {
-  "version": "4.0.1",
-  "previousVersion": "4.0.1-preview.1",
-  "baseCommit": "1bcfbca4ac723f0a17808f2a5a4fb08b03877b3101bf2025fedb9283f618b428",
-  "notes": "## SuirenSDK.RDP 4.0.1　Progressive の差分描画と受信診断\n\nRemoteFX Progressive で画質の更新後に差分画像を受け取ると、セッションが切断される場合がある問題を修正しました。描画面ごとに差分の基準を保持し、同一フレームでのタイル共有や、予告された領域数より実際の数が少ない場合に対応します。復号エラー時は `Check=Progressive…` で失敗した処理を確認できます。\n\n4.0.1-preview.1 と SDK の実装、公開 API は同じです。\n\nWindows / .NET 10 向けの GUI 非依存 SDK です。ZIP には検証用 CLI が入っています。ARM64 はクロスビルドと配布物の検査までです。[導入と確認の手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1/docs/validation-4.0.md)"
+  "version": "5.0.0-beta.1",
+  "previousVersion": "4.0.1",
+  "baseCommit": "367b6c191b89d1ab109258b9fc11c37e6056206e841023dc76fb16135dc459f6",
+  "notes": "## SuirenSDK.RDP 5.0.0-beta.1\n\nWindows 向け .NET 10 の GUI 非依存 SDK です。検証用のプレリリースです。安定版は 4.0.1 です。\n\n### 変更点\n\n- 接続失敗や予期しない切断で、最初の障害を構造化レポートから取得できます。接続段階、原因の分類、SDK の版、相関 ID、描画と通信の状態を確認できます。\n- 詳細な履歴とローカル保存は個別に有効化できます。資格情報、認証トークン、画面、キー入力、クリップボードやファイルの内容、生パケットは記録しません。自動送信はありません。\n- Classic の 32 bpp 画面に届く 24 bpp 矩形、圧縮フラグの判定、パレット更新を修正しました。TLS 証明書検証と NLA の既定値は従来どおりです。\n\n### 導入と診断\n\nnuget.org への反映後、対象のプロジェクトで実行します。\n\n```powershell\ndotnet add package SuirenSDK.RDP --version \"[5.0.0-beta.1]\"\n```\n\nZIP は Windows 用の検証 CLI です。.NET 10 ランタイムが必要です。`--version` と `--self-test` は接続せずに実行できます。接続時の障害レポートは `--failure-report`、履歴も含める場合は `--diagnostics` を指定します。\n\nSDK 利用アプリでは、接続時と受信時の例外処理で `session?.FailureReport ?? RdpFailureReport.FromException(error)` を取得し、値があるときに `ToJson()` で確認できます。実際に読み込んだ版は `sdkVersion` です。共有前に内容を確認し、認証情報、画面や通常のログ全文は添付しないでください。\n\n### 検証範囲と既知の制約\n\n固定表示と連続リサイズの[合成試験](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.0.0-beta.1/docs/classic-repaint-v5.md)は 30 条件を通過しました。実ホストでの確認は行っていません。報告された動的解像度変更後の切断と同じ原因かは未確定です。ARM64 はクロスビルドと配布物の検査までです。"
 }
