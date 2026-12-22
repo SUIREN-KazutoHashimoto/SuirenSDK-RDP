@@ -239,7 +239,7 @@ internal sealed class ConnectionDiagnostics : IProgress<RdpStage>
                 DisconnectReason = end?.Reason, ServerErrorInfo = end?.ServerErrorInfo ?? (error as RdpException)?.ServerErrorInfo,
                 Receive = graphics.HasValue ? "Graphics" : ReceiveName(receive), MessageType = type,
                 Channel = receive == "VirtualChannel" ? ChannelName(channel) : null,
-                Command = graphics?.Command, Codec = graphics?.Codec, Check = graphics?.Check ?? clipboard?.Check ?? dvc?.Check,
+                Command = graphics?.Command, Codec = graphics?.Codec, Check = graphics?.Check ?? clipboard?.Check ?? dvc?.Check ?? RdpWire.ReadCheck(cause),
                 RequestedGraphics = requested, ActiveGraphics = active,
                 Width = display?.Width, Height = display?.Height, BitsPerPixel = display?.BitsPerPixel,
                 FirstBitmapDecoded = first, ReactivationCount = display == null ? null : activations,

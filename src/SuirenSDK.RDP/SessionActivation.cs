@@ -28,6 +28,17 @@ internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, Rdp
             w.U16(payload.Length + 18); w.Write(type); w.Write((byte)0); w.U16(0); w.Write(payload);
         })), token);
 
+    // Before Demand Active no share ID is available to validate. Recognize
+    // only the exact, uncompressed, zero-source Set Error Info structure.
+    internal static bool EarlyErrorInfo(ReadOnlyMemory<byte> data)
+    {
+        if (data.Length != 22 || !data.Span[..6].SequenceEqual((ReadOnlySpan<byte>)[22, 0, 0x17, 0, 0, 0]) ||
+            !data.Span.Slice(14, 4).SequenceEqual((ReadOnlySpan<byte>)[47, 0, 0, 0])) return false;
+        uint code = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Span[18..]);
+        if (code != 0) throw new RdpException(code);
+        return true;
+    }
+
     internal (int Type, PacketReader Body) ReadData(ReadOnlyMemory<byte> pdu)
     {
         var p = new PacketReader(pdu);
@@ -70,6 +81,7 @@ internal sealed class ShareReader(McsConnection mcs)
         {
             if (pending.IsEmpty) pending = await mcs.ReceiveAsync(token).ConfigureAwait(false);
             var data = TakeShare();
+            if (ActiveShare.EarlyErrorInfo(data)) continue;
             if (!ConnectionBroker.IsReferral(data)) return data;
             ConnectionBroker.Parse(data);
         }
@@ -158,7 +170,7 @@ internal static class SessionActivation
         await share.SendDataAsync(39, [0, 0, 0, 0, 3, 0, 0x32, 0], token).ConfigureAwait(false);
 
         progress?.Report(RdpStage.ActivationRequestsSent);
-        int stage = 0;
+        int stage = 0, emptyNotices = 0;
         while (stage < 4)
         {
             string check = "Frame";
@@ -170,6 +182,8 @@ internal static class SessionActivation
                 check = "ShareHeader";
                 if (data.Length >= 15 && data.Span[2] == 0x17 && data.Span[3] == 0) received = data.Span[14];
                 var (type, body) = share.ReadData(data);
+                // ERRINFO_NONE is advisory and must not count as an activation step.
+                if (type == 47 && ++emptyNotices <= 4) continue;
                 if (type == 55 && options.EnableDisplayControl && share.Info.Monitors.Count == 0)
                 {
                     check = "MonitorLayout";

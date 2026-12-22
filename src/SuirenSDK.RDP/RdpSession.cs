@@ -178,6 +178,12 @@ public sealed partial class RdpSession : IAsyncDisposable
                     case 27:
                         if (pointers is not null) pending.Enqueue(pointers.ReadSlow(body));
                         break;
+                    case 34: // Play Sound. No local beeps advertised or played.
+                        body.Take(8); body.End();
+                        break;
+                    case 45: // MS-RDPBCGR 3.2.5.8.2.2: no local IME integration.
+                        body.Take(10); body.End();
+                        break;
                     case 41: // Keyboard indicators.
                     case 47: // Nonzero error already handled in ReadData.
                         break;
@@ -196,6 +202,7 @@ public sealed partial class RdpSession : IAsyncDisposable
             if (RdpClient.Classify(error) is RdpError category)
             {
                 string? detail = RdpClient.SafeDetail(error);
+                if (RdpWire.ReadCheck(error) is { } check) detail = $"Receive={receive} Check={check}.";
                 if (category == RdpError.InvalidMessage && detail == null)
                     detail = TextClipboard.Metadata(error) is { } clip
                         ? $"Receive=VirtualChannel Channel=Clipboard Check={clip.Check} Type={clip.Type}."

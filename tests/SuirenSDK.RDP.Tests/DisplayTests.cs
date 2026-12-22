@@ -4,7 +4,7 @@ internal static class DisplayTests
 {
     internal static async Task RunAsync()
     {
-        foreach (var (depth, expected) in new[] { (16, "100002000000"), (24, "180003000000"), (32, "18000B000200") })
+        foreach (var (depth, expected) in new[] { (16, "100002000100"), (24, "180003000100"), (32, "18000B000300") })
         {
             var initial = McsConnection.ConnectInitial(new RdpClientOptions { BitsPerPixel = depth });
             int core = initial.AsSpan().IndexOf(Convert.FromHexString("01C0D800"));

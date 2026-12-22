@@ -60,10 +60,12 @@ public sealed partial class RdpSession
         try
         {
             var demand = await reader.NextActivationAsync(deadline.Token).ConfigureAwait(false);
-            if (demand.Span[2] == 0x17)
+            for (int i = 0; demand.Span[2] == 0x17; i++)
             {
-                share.ReadData(demand); // Preserve a final server disconnect code.
-                throw new InvalidDataException("Expected Demand Active.");
+                // Preserve the terminal code even between Deactivate All and Demand Active.
+                if (share.ReadData(demand).Type != 47 || i >= 4)
+                    throw new InvalidDataException("Expected Demand Active.");
+                demand = await reader.NextActivationAsync(deadline.Token).ConfigureAwait(false);
             }
             await writeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
             try

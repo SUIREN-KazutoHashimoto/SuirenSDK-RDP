@@ -145,6 +145,7 @@ internal sealed class ReliableTunnel(Func<CancellationToken, Task<Stream>> conne
             return (5, 0);
         }
         uint id = (b & 3) switch { 0 => (uint)p.Byte(), 1 => (uint)p.U16(), 2 => p.U32(), _ => throw Invalid() };
+        if (b >> 4 == 4) p.End();
         return (b >> 4, id);
     }
 
@@ -160,7 +161,13 @@ internal sealed class ReliableTunnel(Func<CancellationToken, Task<Stream>> conne
         {
             if (routes.Count >= 64 || !routes.TryAdd(id, tunnel)) throw Invalid();
         }
-        else if (!routes.TryGetValue(id, out bool side) || side != tunnel) throw Invalid();
+        else if (!routes.TryGetValue(id, out bool side))
+        {
+            // A rejected CREATE already removed this route. An unsolicited
+            // CLOSE is ignored by the final DVC handler, never routed as DATA.
+            if (cmd != 4) throw Invalid();
+        }
+        else if (side != tunnel) throw Invalid();
     }
 
     internal async ValueTask<bool> TrySendAsync(byte[] data, CancellationToken token)

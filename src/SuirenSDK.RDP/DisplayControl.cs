@@ -91,8 +91,11 @@ internal sealed class DisplayControl(bool enabled = true)
                 maxPixels = area;
                 events.Enqueue(new RdpDisplayControlReady(area) { MaximumMonitors = maxMonitors });
                 return null;
-            case 4 when id == channel: // CLOSE
+            case 4:
                 p.End();
+                // Last DVC handler. MS-RDPEDYC 3.2.5.2 requires ignoring an
+                // inactive ID, including CLOSE after a rejected CREATE (note 12).
+                if (id != channel) return null;
                 channel = null;
                 maxPixels = 0;
                 events.Enqueue(new RdpDisplayControlClosed());

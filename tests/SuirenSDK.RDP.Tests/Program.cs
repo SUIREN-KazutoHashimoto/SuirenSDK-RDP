@@ -112,6 +112,7 @@ await InputTests.RunAsync();
 await GraphicsTests.RunAsync(args is ["--benchmark"]);
 await ChannelTests.RunAsync();
 await SessionTests.DvcInitializationAsync();
+await SessionTests.WindowsInteropAsync();
 await MonitorTests.RunAsync();
 await AudioTests.RunAsync();
 await ManagerTests.RunAsync();

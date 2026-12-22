@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>5.0.0-beta.6</Version>
-    <PackageReleaseNotes>Accept all unused Sp values in Windows dynamic channel capability requests. Keep header, length, version and ordering checks and improve initialization diagnostics. Verified with synthetic sessions only.</PackageReleaseNotes>
+    <Version>5.0.0-beta.7</Version>
+    <PackageReleaseNotes>Handle inactive dynamic channel closes, IME and sound notifications, and point-adjacent monitors. Request server disconnect reasons and distinguish frame read failures. Repeated resizing tested synthetically. Live transport loss remains unconfirmed.</PackageReleaseNotes>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for Windows and .NET 10. TLS, NLA, direct connections, RD Gateway, session management, display updates, input and opt-in virtual channels.</Description>
     <PackageTags>rdp;windows;remote-desktop;client</PackageTags>
