@@ -30,7 +30,7 @@ jobs:
           if ((git -C source rev-parse HEAD) -cne $env:SOURCE) { throw 'Unexpected source revision' }
           $release = Get-Content .\source\eng\release.json -Raw | ConvertFrom-Json
           if ($release.version -isnot [string]) { throw 'Invalid release version' }
-          $beta5 = $release.version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3')
+          $beta5 = $release.version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4')
           "beta5=$($beta5.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           dotnet run --project source/tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false -- --viewer-smoke
 
@@ -65,8 +65,8 @@ jobs:
               '2.7.0', '2.8.0', '2.9.0-beta.1', '3.0.0-rc.1', '3.0.0',
               '3.1.0', '3.2.0', '3.3.0', '3.4.0', '3.5.0', '3.6.0', '3.7.0', '3.8.0', '3.9.0', '3.10.0',
               '3.11.0', '3.12.0', '3.13.0', '3.14.0', '3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.19.0', '3.20.0',
-              '4.0.0-beta.1', '4.0.0-beta.2', '4.0.0-rc.1', '4.0.0', '4.0.1-preview.1', '4.0.1', '5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3')
-          $beta5 = $manifest.version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3')
+              '4.0.0-beta.1', '4.0.0-beta.2', '4.0.0-rc.1', '4.0.0', '4.0.1-preview.1', '4.0.1', '5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4')
+          $beta5 = $manifest.version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4')
           if ($beta5 -ne ($env:GITHUB_JOB -ceq 'beta5')) { throw 'Unexpected release route' }
           $apiBase = 'HEAD^'
           if ($beta5) {
@@ -78,6 +78,10 @@ jobs:
               }
               if ($manifest.version -ceq '5.0.0-beta.3') {
                   $apiBase = 'acedad2f0e7700da22cc467e15d06b5fe9f936e5885e1d01c93e9f801660eb70'
+                  git -C source merge-base --is-ancestor $apiBase HEAD
+              }
+              if ($manifest.version -ceq '5.0.0-beta.4') {
+                  $apiBase = '425460deb7e8a81bcfbd4b433dae2a447feadfd870a81ca920d64dbffeb7e3ed'
                   git -C source merge-base --is-ancestor $apiBase HEAD
               }
               if ((git -C source show 'HEAD^:eng/release.json' | ConvertFrom-Json).version -cne $manifest.previousVersion) {
@@ -125,13 +129,14 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
           if (git -C source ls-remote --tags origin "refs/tags/$env:TAG") { throw 'Tag already exists' }
           if ($env:GITHUB_JOB -ceq 'beta5') {
-              if ($env:TAG -cnotin @('v5.0.0-beta.1', 'v5.0.0-beta.2', 'v5.0.0-beta.3') -or (gh api "repos/$repo/releases/latest" --jq .tag_name) -cne 'v4.0.1') {
+              if ($env:TAG -cnotin @('v5.0.0-beta.1', 'v5.0.0-beta.2', 'v5.0.0-beta.3', 'v5.0.0-beta.4') -or (gh api "repos/$repo/releases/latest" --jq .tag_name) -cne 'v4.0.1') {
                   throw 'Unexpected beta or current stable release'
               }
               $published = Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/suirensdk.rdp/index.json'
               if ($published.versions -notcontains '4.0.1' -or $published.versions -contains $env:VERSION -or
                   ($env:VERSION -ceq '5.0.0-beta.2' -and $published.versions -notcontains '5.0.0-beta.1') -or
-                  ($env:VERSION -ceq '5.0.0-beta.3' -and $published.versions -notcontains '5.0.0-beta.2')) {
+                  ($env:VERSION -ceq '5.0.0-beta.3' -and $published.versions -notcontains '5.0.0-beta.2') -or
+                  ($env:VERSION -ceq '5.0.0-beta.4' -and $published.versions -notcontains '5.0.0-beta.3')) {
                   throw 'Unexpected NuGet versions'
               }
           }
@@ -175,7 +180,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $repo = $env:GITHUB_REPOSITORY
           $release = gh release view $env:TAG --repo $repo --json isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
-          if ($env:GITHUB_JOB -ceq 'beta5' -and $env:VERSION -cnotin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3')) { throw 'Unexpected beta version' }
+          if ($env:GITHUB_JOB -ceq 'beta5' -and $env:VERSION -cnotin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4')) { throw 'Unexpected beta version' }
           $stable = $env:VERSION -notmatch '-'
           if (!$release.isDraft -or $release.isPrerelease -eq $stable -or $release.targetCommitish -ne $env:SOURCE -or $release.assets.Count -ne 4) { throw 'Unexpected draft' }
           gh release download $env:TAG --repo $repo --dir received
@@ -202,7 +207,7 @@ jobs:
   # The beta consumes the package from the isolated build and has no Packages permission.
   beta5:
     needs: compatibility
-    if: needs.compatibility.outputs.beta5 == 'true' && github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && (github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.1' || github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.2' || github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.3')
+    if: needs.compatibility.outputs.beta5 == 'true' && github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && (github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.1' || github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.2' || github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.3' || github.event.head_commit.message == 'Release SuirenSDK.RDP 5.0.0-beta.4')
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:

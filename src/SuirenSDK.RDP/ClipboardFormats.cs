@@ -136,14 +136,10 @@ internal sealed partial class TextClipboard
         if (requestingList)
         {
             requestingList = false;
-            descriptors = ok ? ParseFiles(p) : [];
-            if (descriptors.Any(f => !options.ClipboardPolicy.Allows(f.Name,f.Size)))
-            {
-                // Never filter individual indices: the server indexes the original list.
-                descriptors = [];
-                ok = false;
-            }
-            events.Enqueue(new RdpClipboardFileList(ok, Array.AsReadOnly(descriptors)));
+            descriptors = [];
+            string? failure = ok ? ParseFiles(p) : invalidated ? "OfferChanged" : "RemoteRejected";
+            events.Enqueue(new RdpClipboardFileList(failure == null, Array.AsReadOnly(descriptors))
+                { FailureCode = failure });
             return;
         }
         var format = requesting!.Value;

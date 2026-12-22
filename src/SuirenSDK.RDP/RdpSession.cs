@@ -197,7 +197,9 @@ public sealed partial class RdpSession : IAsyncDisposable
             {
                 string? detail = RdpClient.SafeDetail(error);
                 if (category == RdpError.InvalidMessage && detail == null)
-                    detail = GraphicsChannel.Diagnostic(error) ?? ChannelAssembly.Diagnostic(error) ??
+                    detail = TextClipboard.Metadata(error) is { } clip
+                        ? $"Receive=VirtualChannel Channel=Clipboard Check={clip.Check} Type={clip.Type}."
+                        : GraphicsChannel.Diagnostic(error) ?? ChannelAssembly.Diagnostic(error) ??
                         (error.Message switch
                         {
                             "Invalid graphics message size." => "Receive=VirtualChannel Check=GraphicsLength.",

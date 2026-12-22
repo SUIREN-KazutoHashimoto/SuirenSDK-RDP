@@ -12,11 +12,15 @@ public sealed class RdpClipboardFile
 
 public sealed record RdpClipboardFileList(bool Success, IReadOnlyList<RdpClipboardFile> Files) : RdpEvent
 {
+    /// <summary>SDK-defined rejection reason, or null on success. Never contains a file name.</summary>
+    public string? FailureCode { get; internal init; }
     public override string ToString() => nameof(RdpClipboardFileList);
 }
 
 public sealed record RdpClipboardFileChunk(RdpClipboardFile File, long Offset, bool Success, ReadOnlyMemory<byte> Data) : RdpEvent
 {
+    /// <summary>SDK-defined rejection reason, or null on success. Never contains file data.</summary>
+    public string? FailureCode { get; internal init; }
     public long BytesThrough => Offset + Data.Length;
     public bool IsLast => Success && BytesThrough == File.Size;
     public override string ToString() => nameof(RdpClipboardFileChunk);
@@ -94,31 +98,43 @@ internal sealed partial class TextClipboard
         return Advertise(FileId,"FileGroupDescriptorW");
     }
 
-    private static RdpClipboardFile[] ParseFiles(PacketReader p)
+    // Parse only a complete CB_FORMAT_DATA_RESPONSE for the outstanding file list.
+    // Never publish a prefix of a rejected list: lindex refers to the original order.
+    private string? ParseFiles(PacketReader p)
     {
+        if (p.Remaining < 4) return "FileListLength";
         uint count = p.U32();
-        if (count > 128 || p.Remaining != count * 592) throw new InvalidDataException("Invalid clipboard file list.");
+        if (count > 128) return "FileListCount";
+        int length = (int)count * 592;
+        int extra = p.Remaining - length;
+        // Compatibility with an allocation rounded to 8 or 16 bytes. The packed
+        // list uses 4 + 592*n bytes. Only accept zero fill INSIDE the declared payload.
+        if (extra != 0 && (count == 0 || extra is not (4 or 12))) return "FileListLength";
+        var entries = new PacketReader(p.Take(length));
+        if (p.Take(extra).Span.IndexOfAnyExcept((byte)0) >= 0) return "FileListPadding";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new RdpClipboardFile[count];
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < result.Length; i++)
         {
-            uint flags = p.U32();
-            p.Take(32);
-            uint attributes = p.U32();
-            p.Take(24);
-            uint high = p.U32(), low = p.U32();
-            var raw = p.Take(520).Span;
+            uint flags = entries.U32();
+            entries.Take(32);
+            uint attributes = entries.U32();
+            entries.Take(24);
+            uint high = entries.U32(), low = entries.U32();
+            var raw = entries.Take(520).Span;
             int n = 0;
             while (n < 520 && (raw[n] != 0 || raw[n + 1] != 0)) n += 2;
-            if ((flags & 0x40) == 0 || (attributes & 0x410) != 0 || high != 0 || n == 520)
-                throw new RdpUnsupportedException("Only regular named files under 4 GiB with a known size are supported.");
+            if ((flags & 0x40) == 0 || (attributes & 0x410) != 0 || high != 0) return "FileDescriptor";
+            if (n == 520) return "FileName";
             string name;
             try { name = Utf16.GetString(raw[..n]); }
-            catch (DecoderFallbackException) { throw new InvalidDataException("Invalid file name."); }
-            if (!SafeName(name) || !names.Add(name)) throw new InvalidDataException("Invalid file name.");
+            catch (DecoderFallbackException) { return "FileName"; }
+            if (!SafeName(name) || !names.Add(name)) return "FileName";
+            if (!options.ClipboardPolicy.Allows(name,low)) return "FilePolicy";
             result[i] = new(name, low);
         }
-        return result;
+        descriptors = result;
+        return null;
     }
 
     private byte[] ServeFile(PacketReader p)
@@ -158,7 +174,8 @@ internal sealed partial class TextClipboard
         var request = pendingChunk;
         if (request is null) return;
         pendingChunk = null;
-        events?.Enqueue(new RdpClipboardFileChunk(request.File, request.Offset, false, default));
+        events?.Enqueue(new RdpClipboardFileChunk(request.File, request.Offset, false, default)
+            { FailureCode = "OfferChanged" });
     }
 
     private void ReceiveChunk(PacketReader p, bool ok, Queue<RdpEvent> events)
@@ -166,9 +183,12 @@ internal sealed partial class TextClipboard
         uint id = p.U32();
         if (id == 0 || id > streamId) throw new InvalidDataException("Unexpected clipboard stream ID.");
         if (pendingChunk is not { } request || request.Stream != id) return; // cancelled or stale
-        if (ok && (p.Remaining == 0 || p.Remaining > request.Count))
-            throw new InvalidDataException("Invalid clipboard range response.");
+        // A complete response for the pending stream is consumed exactly once.
+        // Bad ranges cannot advance the download or expose partial content.
         pendingChunk = null;
-        events.Enqueue(new RdpClipboardFileChunk(request.File, request.Offset, ok, ok ? p.Take(p.Remaining) : default));
+        string? failure = !ok ? "RemoteRejected" : p.Remaining == 0 ? "EmptyRange" :
+            p.Remaining > request.Count ? "RangeLength" : null;
+        events.Enqueue(new RdpClipboardFileChunk(request.File, request.Offset, failure == null,
+            failure == null ? p.Take(p.Remaining) : default) { FailureCode = failure });
     }
 }

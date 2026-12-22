@@ -78,12 +78,44 @@ internal sealed partial class TextClipboard
         return Pdu(4, 0, [13, 0, 0, 0]);
     }
 
+    private static readonly object metadataKey = new();
+    internal static (int? Type, string Check)? Metadata(Exception error) =>
+        error.Data[metadataKey] as (int?, string)?;
+
     internal byte[][] Process(byte[] message, Queue<RdpEvent> events)
     {
-        var p = new PacketReader(message);
-        int type = p.U16(), flags = p.U16();
-        uint length = p.U32();
-        if (length != p.Remaining) throw new InvalidDataException("Clipboard length mismatch.");
+        // Only fixed identifiers and the protocol message type may reach diagnostics.
+        int? type = null;
+        string check = "ClipboardHeader";
+        try
+        {
+            var p = new PacketReader(message);
+            type = p.U16();
+            int flags = p.U16();
+            uint length = p.U32();
+            check = "ClipboardLength";
+            if (length != p.Remaining) throw new InvalidDataException("Clipboard length mismatch.");
+            check = type switch
+            {
+                2 => "ClipboardFormats",
+                5 when requestingList => "ClipboardFileList",
+                5 => "ClipboardData",
+                7 => "ClipboardCapabilities",
+                8 => "ClipboardFileRequest",
+                9 => "ClipboardFileResponse",
+                _ => "ClipboardState"
+            };
+            return Dispatch(type.Value, flags, length, p, events);
+        }
+        catch (InvalidDataException error)
+        {
+            error.Data[metadataKey] = (type, check);
+            throw;
+        }
+    }
+
+    private byte[][] Dispatch(int type, int flags, uint length, PacketReader p, Queue<RdpEvent> events)
+    {
         switch (type)
         {
             case 7 when !starting && !ready && flags == 0: // CB_CLIP_CAPS

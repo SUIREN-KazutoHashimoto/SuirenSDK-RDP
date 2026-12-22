@@ -422,7 +422,9 @@ sealed SuirenSDK.RDP.RdpClipboardFileChunk : SuirenSDK.RDP.RdpEvent
   SuirenSDK.RDP.RdpClipboardFileChunk <Clone>$() []
   System.ReadOnlyMemory`1[System.Byte] Data init
   System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String FailureCode init
   System.String ToString() []
+  System.String get_FailureCode() []
   Void .ctor(SuirenSDK.RDP.RdpClipboardFile, Int64, Boolean, System.ReadOnlyMemory`1[System.Byte]) [File, Offset, Success, Data]
   Void Deconstruct(SuirenSDK.RDP.RdpClipboardFile ByRef, Int64 ByRef, Boolean ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [File, Offset, Success, Data]
   Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
@@ -443,7 +445,9 @@ sealed SuirenSDK.RDP.RdpClipboardFileList : SuirenSDK.RDP.RdpEvent
   SuirenSDK.RDP.RdpClipboardFileList <Clone>$() []
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] Files init
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] get_Files() []
+  System.String FailureCode init
   System.String ToString() []
+  System.String get_FailureCode() []
   Void .ctor(Boolean, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [Success, Files]
   Void Deconstruct(Boolean ByRef, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] ByRef) [Success, Files]
   Void set_Files(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [value]

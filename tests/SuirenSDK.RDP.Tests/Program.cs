@@ -127,6 +127,7 @@ await DeviceTests.RunAsync();
 await GuardTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
+await ClipboardReceiveTests.RunAsync();
 var duration = args switch
 {
     ["--soak-day"] => TimeSpan.FromHours(24),

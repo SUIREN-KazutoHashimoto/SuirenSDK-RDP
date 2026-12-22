@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>5.0.0-beta.3</Version>
-    <PackageReleaseNotes>Supports ClearCodec glyph reuse across equal-area rectangles. Honors negotiated bitmap cache limits and AVC disablement. Checks the 52-row ClearCodec band limit and distinguishes glyph failures. Verified with synthetic updates. Live desktop behavior remains unverified.</PackageReleaseNotes>
+    <Version>5.0.0-beta.4</Version>
+    <PackageReleaseNotes>Isolates rejected clipboard file lists and invalid ranges from the desktop session. Supports zero-aligned descriptor lists. Adds FailureCode on file list and chunk events and specific clipboard protocol diagnostics. Tested with synthetic transfers. Live results remain unverified.</PackageReleaseNotes>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for Windows and .NET 10. TLS, NLA, direct connections, RD Gateway, session management, display updates, input and opt-in virtual channels.</Description>
     <PackageTags>rdp;windows;remote-desktop;client</PackageTags>

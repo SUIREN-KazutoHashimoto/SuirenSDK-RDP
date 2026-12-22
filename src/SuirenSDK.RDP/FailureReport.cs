@@ -226,6 +226,8 @@ internal sealed class ConnectionDiagnostics : IProgress<RdpStage>
             var cause = source ?? error;
             var category = (error as RdpException)?.Error ?? RdpClient.Classify(error);
             var graphics = GraphicsChannel.Metadata(cause);
+            var clipboard = TextClipboard.Metadata(cause);
+            type = clipboard?.Type ?? type;
             var tls = cause as RdpTlsException;
             Note(RdpDiagnosticKind.Failure, receive: receive, type: type);
             long now = Elapsed;
@@ -236,7 +238,7 @@ internal sealed class ConnectionDiagnostics : IProgress<RdpStage>
                 DisconnectReason = end?.Reason, ServerErrorInfo = end?.ServerErrorInfo ?? (error as RdpException)?.ServerErrorInfo,
                 Receive = graphics.HasValue ? "Graphics" : ReceiveName(receive), MessageType = type,
                 Channel = receive == "VirtualChannel" ? ChannelName(channel) : null,
-                Command = graphics?.Command, Codec = graphics?.Codec, Check = graphics?.Check,
+                Command = graphics?.Command, Codec = graphics?.Codec, Check = graphics?.Check ?? clipboard?.Check,
                 RequestedGraphics = requested, ActiveGraphics = active,
                 Width = display?.Width, Height = display?.Height, BitsPerPixel = display?.BitsPerPixel,
                 FirstBitmapDecoded = first, ReactivationCount = display == null ? null : activations,
