@@ -96,8 +96,133 @@ internal static class ClipboardReceiveTests
         }
     }
 
+    // MS-RDPECLIP Appendix A, note 1. This trailer is outside dataLen.
+    // It is unrelated to the allocation padding inside a packed file list.
+    private static byte[] WithTrailer(byte[] message) => [..message, 0x81, 0x28, 0x53, 0x7f];
+
+    private static void WriteFragments(MemoryStream wire, byte[] message)
+    {
+        for (int offset = 0; offset < message.Length;)
+        {
+            int count = Math.Min(1600, message.Length - offset);
+            int flags = 0x10 | (offset == 0 ? 1 : 0) | (offset + count == message.Length ? 2 : 0);
+            wire.Write(Indication(1008, message[offset..(offset + count)], flags, message.Length));
+            offset += count;
+        }
+    }
+
+    private static async Task LargeFile(int chunkSize, bool trailer)
+    {
+        // Final response splits the four trailing bytes across channel fragments.
+        var file = new byte[1048576 + 1586];
+        for (int i = 0; i < file.Length; i++) file[i] = (byte)(i * 17 + 7);
+        byte[] list = List();
+        BitConverter.GetBytes(file.Length).CopyTo(list, 80);
+        using var wire = new MemoryStream();
+        WriteFragments(wire, Pdu(7,0,[1,0,0,0,1,0,12,0,2,0,0,0,14,0,0,0]));
+        WriteFragments(wire, Pdu(1,0,[]));
+        WriteFragments(wire, Pdu(3,1,[]));
+        WriteFragments(wire, Files);
+        WriteFragments(wire, list);
+        uint id = 0;
+        for (int offset = 0; offset < file.Length; offset += chunkSize)
+        {
+            int count = Math.Min(chunkSize, file.Length - offset);
+            byte[] response = Pdu(9,1,[..BitConverter.GetBytes(++id),..file.AsSpan(offset, count)]);
+            WriteFragments(wire, trailer ? WithTrailer(response) : response);
+        }
+        WriteFragments(wire, Files);
+        var mcs = new McsConnection(new ScriptedStream(wire.ToArray()),1010,1007)
+            { Channels = new Dictionary<string,int> { ["cliprdr"] = 1008 } };
+        await using var session = new RdpSession(new(mcs,1,1002,new(1912,936,32)),new(mcs),
+            options: new RdpClientOptions { EnableClipboardFiles = true, BitsPerPixel = 32 });
+        await Start(session);
+        var descriptor = ((RdpClipboardFileList)await session.ReadEventAsync()).Files.Single();
+        using var output = new MemoryStream();
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
+        using var download = new RdpClipboardDownload(descriptor, output, hash);
+        for (int i = 0; i < id; i++)
+        {
+            await download.RequestNextAsync(session, chunkSize);
+            var chunk = (RdpClipboardFileChunk)await session.ReadEventAsync();
+            if (!chunk.Success || chunk.Data.Length != Math.Min(chunkSize, file.Length - download.BytesWritten))
+                throw new Exception("Unexpected file data boundary");
+            await download.AppendAsync(chunk);
+        }
+        await Continued(session);
+        McsTests.Check(download.Complete && download.Sha256 == hash && output.ToArray().AsSpan().SequenceEqual(file),
+            $"Clipboard file over 1 MiB, {chunkSize} byte requests, trailer={trailer}, exact hash and live session");
+    }
+
+    private static async Task TrailerChecks()
+    {
+        foreach (int size in new[] { 65536, 1048576 })
+        {
+            await LargeFile(size, false);
+            await LargeFile(size, true);
+        }
+        // Do not strip the last four bytes when they are inside dataLen.
+        var list = List(4);
+        BitConverter.GetBytes(4).CopyTo(list,80);
+        await using (var session = Open(WithTrailer(list), WithTrailer(Pdu(9,2,[1,0,0,0])),
+            Pdu(9,1,[2,0,0,0,0x81,0x28,0x53,0x7f]), WithTrailer(Files)))
+        {
+            await Start(session);
+            var file = ((RdpClipboardFileList)await session.ReadEventAsync()).Files.Single();
+            await session.RequestClipboardFileChunkAsync(file, 0);
+            if (await session.ReadEventAsync() is not RdpClipboardFileChunk
+                { Success:false, FailureCode:"RemoteRejected", Data.IsEmpty:true })
+                throw new Exception("Failed response returned trailer bytes");
+            await session.RequestClipboardFileChunkAsync(file, 0);
+            var part = (RdpClipboardFileChunk)await session.ReadEventAsync();
+            await Continued(session);
+            McsTests.Check(part.IsLast && part.Data.Span.SequenceEqual(new byte[]{0x81,0x28,0x53,0x7f}),
+                "Clipboard distinguishes file list alignment, rejected responses and real final bytes");
+        }
+        var response = Pdu(9,1,[1,0,0,0,42,43,44]);
+        await Fatal(response[..^1], 9, "ClipboardLength");
+        foreach (var count in new[]{1,3,5,8}) await Fatal([..response,..new byte[count]], 9, "ClipboardLength");
+        await Fatal([9,0,1,0,255,255,255,255,1,0,0,0], 9, "ClipboardLength");
+        await Fatal(WithTrailer(Pdu(9,1,[])), 9, "ClipboardFileResponse");
+        await Fatal(WithTrailer(Pdu(9,1,[2,0,0,0,42])), 9, "ClipboardFileResponse");
+    }
+
+    private static async Task MaxPayload()
+    {
+        byte[] image = new byte[TextClipboard.MaxData];
+        image[^1] = 0x27;
+        using var wire = new MemoryStream();
+        WriteFragments(wire, WithTrailer(Pdu(7,0,[1,0,0,0,1,0,12,0,2,0,0,0,2,0,0,0])));
+        WriteFragments(wire, WithTrailer(Pdu(1,0,[])));
+        WriteFragments(wire, WithTrailer(Pdu(3,1,[])));
+        WriteFragments(wire, WithTrailer(Pdu(2,0,[8,0,0,0,0,0])));
+        WriteFragments(wire, WithTrailer(Pdu(5,1,image)));
+        var mcs = new McsConnection(new ScriptedStream(wire.ToArray()),1010,1007)
+            { Channels = new Dictionary<string,int> { ["cliprdr"] = 1008 } };
+        await using var session = new RdpSession(new(mcs,1,1002,new(800,600,16)),new(mcs),
+            options: new RdpClientOptions { EnableClipboardImages = true });
+        if (await session.ReadEventAsync() is not RdpClipboardReady ||
+            await session.ReadEventAsync() is not RdpClipboardFormatsChanged { HasDib:true })
+            throw new Exception("Clipboard capabilities or format list lost");
+        await session.RequestClipboardDataAsync(RdpClipboardFormat.Dib);
+        var result = (RdpClipboardData)await session.ReadEventAsync();
+        McsTests.Check(result.Success && result.Data.Span.SequenceEqual(image),
+            "Full 4 MiB clipboard payload can carry a separate four-byte trailer");
+        var clip = ClipboardTransferTests.Ready(new RdpClientOptions { EnableClipboardImages = true });
+        var events = new Queue<RdpEvent>();
+        clip.Process(Pdu(2,0,[8,0,0,0,0,0]), events);
+        clip.RequestData(RdpClipboardFormat.Dib);
+        try { clip.Process(Pdu(5,1,new byte[TextClipboard.MaxData + 1]),events); throw new Exception("Payload exceeded its limit"); }
+        catch (InvalidDataException)
+        {
+            McsTests.Check(!events.OfType<RdpClipboardData>().Any(), "Trailer allowance does not increase the payload limit");
+        }
+    }
+
     internal static async Task RunAsync()
     {
+        await TrailerChecks();
+        await MaxPayload();
         foreach (int padding in new[]{0,4,12})
         {
             await using var session = Open(List(padding), Pdu(9,1,[1,0,0,0,42]), Pdu(9,1,[2,0,0,0,43,44]), Files);

@@ -35,6 +35,8 @@ public sealed partial class RdpSession
 internal sealed partial class TextClipboard
 {
     private const int Limit = 16384;
+    private const int TrailerSize = 4;
+    internal const int MaxMessage = 8 + MaxData + TrailerSize;
     private static readonly UnicodeEncoding Utf16 = new(false, false, true);
     private bool starting, ready, longNames, hasRemote, awaitingData, invalidated, awaitingAcceptance, overridden;
     private volatile string? offered;
@@ -94,7 +96,13 @@ internal sealed partial class TextClipboard
             int flags = p.U16();
             uint length = p.U32();
             check = "ClipboardLength";
-            if (length != p.Remaining) throw new InvalidDataException("Clipboard length mismatch.");
+            // MS-RDPECLIP 2.2.1, Appendix A <1>. Some Windows senders append
+            // four bytes outside dataLen. Bound the reader after channel reassembly
+            // so no handler can consume the trailer as file data or a stream ID.
+            long extra = p.Remaining - (long)length;
+            if (length > MaxData || extra is not (0 or TrailerSize))
+                throw new InvalidDataException("Clipboard length mismatch.");
+            if (extra == TrailerSize) p = new PacketReader(p.Take((int)length));
             check = type switch
             {
                 2 => "ClipboardFormats",
