@@ -139,7 +139,11 @@ internal sealed class ReliableTunnel(Func<CancellationToken, Task<Stream>> conne
     {
         var p = new PacketReader(data);
         int b = p.Byte();
-        if (b == 0x50) return (5, 0);
+        if (b >> 4 == 5)
+        {
+            if (!DvcCapabilities.IsHeader(b)) throw DvcCapabilities.Invalid(b, "DvcCapsHeader");
+            return (5, 0);
+        }
         uint id = (b & 3) switch { 0 => (uint)p.Byte(), 1 => (uint)p.U16(), 2 => p.U32(), _ => throw Invalid() };
         return (b >> 4, id);
     }
@@ -147,7 +151,11 @@ internal sealed class ReliableTunnel(Func<CancellationToken, Task<Stream>> conne
     internal void Arrived(byte[] data, bool tunnel)
     {
         var (cmd, id) = Header(data);
-        if (cmd == 5 && !tunnel) return;
+        if (cmd == 5)
+        {
+            if (tunnel) throw Invalid();
+            return;
+        }
         if (cmd == 1)
         {
             if (routes.Count >= 64 || !routes.TryAdd(id, tunnel)) throw Invalid();

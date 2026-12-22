@@ -19,6 +19,25 @@ public sealed partial class RdpSession
         }, token);
 }
 
+// MS-RDPEDYC 2.2.1.1, Appendix A notes 2, 4 and 6. Windows may leave
+// Sp uninitialized for capability requests. Only Cmd and cbId identify
+// this header. Do not mask Sp in DATA_FIRST, where it encodes a length.
+internal static class DvcCapabilities
+{
+    internal static bool IsHeader(int value) => (value & 0xf3) == 0x50;
+
+    private static readonly object metadataKey = new();
+    internal static (int Type, string Check)? Metadata(Exception error) =>
+        error.Data[metadataKey] as (int, string)?;
+
+    internal static InvalidDataException Invalid(int header, string check)
+    {
+        var error = new InvalidDataException("Invalid DVC capabilities.");
+        error.Data[metadataKey] = (header >> 4, check);
+        return error;
+    }
+}
+
 // MS-RDPEDYC version 1 and MS-RDPEDISP. Only the display control endpoint is accepted.
 internal sealed class DisplayControl(bool enabled = true)
 {
@@ -33,17 +52,20 @@ internal sealed class DisplayControl(bool enabled = true)
     {
         var p = new PacketReader(data);
         int header = p.Byte();
-        if (header == 0x50)
+        if (header >> 4 == 5)
         {
-            p.Byte();
+            if (!DvcCapabilities.IsHeader(header)) throw DvcCapabilities.Invalid(header, "DvcCapsHeader");
+            if (negotiated) throw DvcCapabilities.Invalid(header, "DvcCapsDuplicate");
+            if (p.Remaining < 3) throw DvcCapabilities.Invalid(header, "DvcCapsLength");
+            p.Byte(); // pad
             int version = p.U16();
-            if (negotiated || version is < 1 or > 3) throw new InvalidDataException("Invalid DVC capabilities.");
-            if (version != 1) p.Take(8);
-            p.End();
+            if (version is < 1 or > 3) throw DvcCapabilities.Invalid(header, "DvcCapsVersion");
+            if (p.Remaining != (version == 1 ? 0 : 8)) throw DvcCapabilities.Invalid(header, "DvcCapsLength");
+            // Only v1 is selected, so the v2/v3 priority charges are unused.
             negotiated = true;
             return [0x50, 0, 1, 0];
         }
-        if (!negotiated) throw new InvalidDataException("DVC capabilities missing.");
+        if (!negotiated) throw DvcCapabilities.Invalid(header, "DvcCapsMissing");
         uint id = (header & 3) switch
         {
             0 => (uint)p.Byte(), 1 => (uint)p.U16(), 2 => p.U32(),

@@ -35,13 +35,13 @@ jobs:
           spec = json.loads(Path("release.json").read_text(encoding="utf-8-sig"))
           version = spec["version"]
           publisher = spec["publisher"]
-          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?|3\.(?:[1-9]|1[0-9]|20)\.0|4\.0\.0(?:-beta\.[12]|-rc\.1)?|4\.0\.1(?:-preview\.1)?|5\.0\.0-beta\.[12345])", version):
+          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?|3\.(?:[1-9]|1[0-9]|20)\.0|4\.0\.0(?:-beta\.[12]|-rc\.1)?|4\.0\.1(?:-preview\.1)?|5\.0\.0-beta\.[123456])", version):
               raise ValueError("Unexpected release version")
           if publisher != "KazutoHashimoto":
               raise ValueError("Invalid NuGet profile")
           repo = "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP"
           filename = f"SuirenSDK.RDP.{version}.nupkg"
-          if version in ("5.0.0-beta.1", "5.0.0-beta.2", "5.0.0-beta.3", "5.0.0-beta.4", "5.0.0-beta.5"):
+          if version in ("5.0.0-beta.1", "5.0.0-beta.2", "5.0.0-beta.3", "5.0.0-beta.4", "5.0.0-beta.5", "5.0.0-beta.6"):
               import subprocess
               def api(path):
                   return json.loads(subprocess.check_output(["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/" + path]))

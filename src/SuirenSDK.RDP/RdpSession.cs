@@ -199,6 +199,8 @@ public sealed partial class RdpSession : IAsyncDisposable
                 if (category == RdpError.InvalidMessage && detail == null)
                     detail = TextClipboard.Metadata(error) is { } clip
                         ? $"Receive=VirtualChannel Channel=Clipboard Check={clip.Check} Type={clip.Type}."
+                        : DvcCapabilities.Metadata(error) is { } dvc
+                        ? $"Receive=VirtualChannel Channel=Dynamic Check={dvc.Check} Type={dvc.Type}."
                         : GraphicsChannel.Diagnostic(error) ?? ChannelAssembly.Diagnostic(error) ??
                         (error.Message switch
                         {
