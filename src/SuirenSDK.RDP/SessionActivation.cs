@@ -67,11 +67,13 @@ internal sealed record ActiveShare(McsConnection Mcs, uint Id, int ServerId, Rdp
 internal sealed class ShareReader(McsConnection mcs)
 {
     private ReadOnlyMemory<byte> pending;
+    private int inactiveFrames;
     private readonly Queue<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> earlyUpdates = new();
 
     internal void Clear()
     {
         pending = default;
+        inactiveFrames = 0;
         earlyUpdates.Clear();
     }
 
@@ -88,20 +90,31 @@ internal sealed class ShareReader(McsConnection mcs)
         throw new InvalidDataException("Excess broker notices.");
     }
 
-    internal async ValueTask<ReadOnlyMemory<byte>> NextActivationAsync(CancellationToken token)
+    internal async ValueTask<ReadOnlyMemory<byte>> NextActivationAsync(CancellationToken token, bool awaitingDemand = false)
     {
         // Do not expose graphics until the complete server activation sequence is validated.
         while (true)
         {
             var (fastPath, payload, channel) = await ReadOneAsync(token).ConfigureAwait(false);
             if (!fastPath && channel == 0) return payload;
-            if (earlyUpdates.Count >= 32) throw new InvalidDataException("Too many updates during activation.");
+            if (earlyUpdates.Count + inactiveFrames >= 32) throw new InvalidDataException("Too many updates during activation.");
+            // MS-RDPBCGR 3.2.5.5.1: graphics are disabled after Deactivate All.
+            // A frame preceding the next Demand Active cannot describe the new desktop.
+            // Keep the wire frame limit and preserve channel traffic in arrival order.
+            if (awaitingDemand && fastPath)
+            {
+                inactiveFrames++;
+                continue;
+            }
             earlyUpdates.Enqueue((fastPath, payload, channel)); // 32 frames of less than 32 KiB each
         }
     }
 
-    internal ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> NextOutputAsync(CancellationToken token) =>
-        earlyUpdates.TryDequeue(out var early) ? ValueTask.FromResult(early) : ReadOneAsync(token);
+    internal ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> NextOutputAsync(CancellationToken token)
+    {
+        inactiveFrames = 0;
+        return earlyUpdates.TryDequeue(out var early) ? ValueTask.FromResult(early) : ReadOneAsync(token);
+    }
 
     private async ValueTask<(bool FastPath, ReadOnlyMemory<byte> Payload, int Channel)> ReadOneAsync(CancellationToken token)
     {

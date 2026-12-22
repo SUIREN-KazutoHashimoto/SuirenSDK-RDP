@@ -214,7 +214,7 @@ internal sealed class ConnectionDiagnostics : IProgress<RdpStage>
 
     internal void Record(Exception error, RdpFailureOperation operation = RdpFailureOperation.Connect,
         RdpTermination? end = null, string? receive = null, int? type = null, string? channel = null,
-        Exception? source = null)
+        Exception? source = null, BitmapCheck? bitmapCheck = null)
     {
         if (error is OperationCanceledException or RdpBrokerReferralException || end?.ServerErrorInfo == 11 ||
             end?.Reason is RdpDisconnectReason.LocalClose or RdpDisconnectReason.Cancelled or RdpDisconnectReason.ServerLogoff)
@@ -239,7 +239,8 @@ internal sealed class ConnectionDiagnostics : IProgress<RdpStage>
                 DisconnectReason = end?.Reason, ServerErrorInfo = end?.ServerErrorInfo ?? (error as RdpException)?.ServerErrorInfo,
                 Receive = graphics.HasValue ? "Graphics" : ReceiveName(receive), MessageType = type,
                 Channel = receive == "VirtualChannel" ? ChannelName(channel) : null,
-                Command = graphics?.Command, Codec = graphics?.Codec, Check = graphics?.Check ?? clipboard?.Check ?? dvc?.Check ?? RdpWire.ReadCheck(cause),
+                Command = graphics?.Command, Codec = graphics?.Codec,
+                Check = graphics?.Check ?? clipboard?.Check ?? dvc?.Check ?? bitmapCheck?.ToString() ?? RdpWire.ReadCheck(cause),
                 RequestedGraphics = requested, ActiveGraphics = active,
                 Width = display?.Width, Height = display?.Height, BitsPerPixel = display?.BitsPerPixel,
                 FirstBitmapDecoded = first, ReactivationCount = display == null ? null : activations,

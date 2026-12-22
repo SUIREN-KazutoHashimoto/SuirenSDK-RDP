@@ -84,6 +84,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         await readGate.WaitAsync(token).ConfigureAwait(false);
         string receive = "Session", channelCheck = "Unknown";
         int? messageType = null;
+        BitmapCheck? bitmapCheck = null;
         try
         {
             ThrowIfClosed();
@@ -95,12 +96,14 @@ public sealed partial class RdpSession : IAsyncDisposable
                 // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
                 receive = "Frame";
                 messageType = null;
+                bitmapCheck = null;
                 if (fastUpdates is { Remaining: > 0 })
                 {
                     receive = "FastPath";
                     messageType = fastUpdates.PeekByte() & 15;
                     diagnostics.Note(RdpDiagnosticKind.Receive, receive: receive, type: messageType);
-                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending, fragments, readOrders) is { } bitmap) DecodeBitmap(bitmap);
+                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending, fragments, readOrders, ref bitmapCheck) is { } bitmap)
+                        DecodeBitmap(bitmap, ref bitmapCheck);
                     continue;
                 }
                 fastUpdates = null;
@@ -167,7 +170,7 @@ public sealed partial class RdpSession : IAsyncDisposable
                         if (update == 2) { BitmapUpdate.ReadPalette(body); break; }
                         if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
                         if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
-                        DecodeBitmap(body);
+                        DecodeBitmap(body, ref bitmapCheck);
                         break;
                     case 55 when options.EnableDisplayControl:
                         var monitors = MonitorLayout.Parse(body, Info);
@@ -198,11 +201,13 @@ public sealed partial class RdpSession : IAsyncDisposable
         catch (Exception error)
         {
             Abort(error, receive == "Activation" ? RdpFailureOperation.Reactivate : RdpFailureOperation.Receive,
-                receive, messageType, channelCheck);
+                receive, messageType, channelCheck, bitmapCheck);
             if (RdpClient.Classify(error) is RdpError category)
             {
                 string? detail = RdpClient.SafeDetail(error);
                 if (RdpWire.ReadCheck(error) is { } check) detail = $"Receive={receive} Check={check}.";
+                if (bitmapCheck.HasValue && category == RdpError.InvalidMessage)
+                    detail = $"Receive={receive} Check={bitmapCheck} Type={messageType}.";
                 if (category == RdpError.InvalidMessage && detail == null)
                     detail = TextClipboard.Metadata(error) is { } clip
                         ? $"Receive=VirtualChannel Channel=Clipboard Check={clip.Check} Type={clip.Type}."
@@ -232,11 +237,11 @@ public sealed partial class RdpSession : IAsyncDisposable
         finally { readGate.Release(); ReleaseReceivedData(); }
     }
 
-    private void DecodeBitmap(PacketReader body)
+    private void DecodeBitmap(PacketReader body, ref BitmapCheck? check)
     {
         int size = body.Remaining;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var rectangles = BitmapUpdate.Decode(body, Info);
+        var rectangles = BitmapUpdate.Decode(body, Info, ref check);
         foreach (var bitmap in rectangles) orders?.Remember(bitmap);
         EmitRectangles(rectangles, size, start);
     }
@@ -411,9 +416,9 @@ public sealed partial class RdpSession : IAsyncDisposable
     private RdpException WithReport(RdpException error) => FailureReport?.Attach(error) ?? error;
 
     private void Abort(Exception error, RdpFailureOperation operation = RdpFailureOperation.Send,
-        string? receive = null, int? type = null, string? channel = null)
+        string? receive = null, int? type = null, string? channel = null, BitmapCheck? bitmapCheck = null)
     {
-        if (!BeginClose(RdpTermination.From(error), error, operation, receive, type, channel)) return;
+        if (!BeginClose(RdpTermination.From(error), error, operation, receive, type, channel, bitmapCheck)) return;
         clipboard.Clear();
         ReleaseReceivedData();
         // Cleanup I/O failures must not replace the first failure observed by the caller.

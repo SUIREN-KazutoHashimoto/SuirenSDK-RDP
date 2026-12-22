@@ -26,6 +26,10 @@ PublicApi.Verify();
 ClassicBench.Verify();
 if (await SessionTests.ClassicRepaintAsync() != 0) throw new Exception("Classic repaint regression");
 await SessionTests.ClassicRepaintChecksAsync();
+await SessionTests.ResizeBitmapAsync(stale:true);
+await SessionTests.ResizeBitmapAsync(stale:false);
+await SessionTests.ResizeBitmapAsync(stale:false, fragmented:true);
+await SessionTests.ResizeBitmapChecksAsync();
 if (args is ["--benchmark"])
 {
     await ClassicBench.RunAsync(false);

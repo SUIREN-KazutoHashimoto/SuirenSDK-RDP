@@ -430,7 +430,7 @@ internal static partial class SessionTests
             catch (RdpException e) when (e.Error == expected)
             {
                 if (frame.AsSpan().SequenceEqual(new byte[]{0,5,1,8,0}))
-                    McsTests.Check(e.Message.EndsWith("Receive=FastPath Type=1."),"Fast-path diagnostics identify only the update type");
+                    McsTests.Check(e.Message.EndsWith("Receive=FastPath Check=FastPathLength Type=1."),"Fast-path diagnostics identify the failing check and type");
             }
         }
         await Reject([0, 4], RdpError.InvalidMessage);

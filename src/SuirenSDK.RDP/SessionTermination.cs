@@ -53,13 +53,13 @@ public sealed partial class RdpSession
     private readonly object terminationGate = new();
     private bool BeginClose(RdpTermination status, Exception? error = null,
         RdpFailureOperation operation = RdpFailureOperation.Send, string? receive = null,
-        int? type = null, string? channel = null)
+        int? type = null, string? channel = null, BitmapCheck? bitmapCheck = null)
     {
         lock (terminationGate)
         {
             if (Interlocked.Exchange(ref closed, 1) != 0) return false;
             Volatile.Write(ref endedAt, System.Diagnostics.Stopwatch.GetTimestamp());
-            if (error != null) diagnostics.Record(error, operation, status, receive, type, channel);
+            if (error != null) diagnostics.Record(error, operation, status, receive, type, channel, bitmapCheck: bitmapCheck);
             completion.TrySetResult(status);
             return true;
         }

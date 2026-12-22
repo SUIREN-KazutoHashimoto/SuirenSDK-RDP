@@ -59,13 +59,13 @@ public sealed partial class RdpSession
         deadline.CancelAfter(options.ConnectTimeout);
         try
         {
-            var demand = await reader.NextActivationAsync(deadline.Token).ConfigureAwait(false);
+            var demand = await reader.NextActivationAsync(deadline.Token, awaitingDemand: true).ConfigureAwait(false);
             for (int i = 0; demand.Span[2] == 0x17; i++)
             {
                 // Preserve the terminal code even between Deactivate All and Demand Active.
                 if (share.ReadData(demand).Type != 47 || i >= 4)
                     throw new InvalidDataException("Expected Demand Active.");
-                demand = await reader.NextActivationAsync(deadline.Token).ConfigureAwait(false);
+                demand = await reader.NextActivationAsync(deadline.Token, awaitingDemand: true).ConfigureAwait(false);
             }
             await writeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
             try

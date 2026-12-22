@@ -98,26 +98,29 @@ try {
         '3.0.0' = 'a8b99bfb5ed7f83da266eb0775b113bc79ceb54e2e807e73c73e4db7a6b65ec2'
         '2.8.0' = '1de3d2a1abc36190edc26d9a8e1e11781fef06df0cb0fbbe6730ceb2592f112b'
     }
-    if ($version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7')) {
+    if ($version -cin @('5.0.0-beta.1', '5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['4.0.1'] = '0fde279dd4fe67e2ca67a989df2b33626f4b7e85ae19e89aa6cdeb5f69d6ec18'
     }
-    if ($version -cin @('5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7')) {
+    if ($version -cin @('5.0.0-beta.2', '5.0.0-beta.3', '5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['5.0.0-beta.1'] = 'c63fe30338a4699f3e9f574c1d5e2c804a2c4bbdcf35cd48f832ab84e61485e7'
     }
-    if ($version -cin @('5.0.0-beta.3', '5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7')) {
+    if ($version -cin @('5.0.0-beta.3', '5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['5.0.0-beta.2'] = 'acedad2f0e7700da22cc467e15d06b5fe9f936e5885e1d01c93e9f801660eb70'
     }
-    if ($version -cin @('5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7')) {
+    if ($version -cin @('5.0.0-beta.4', '5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['5.0.0-beta.3'] = '425460deb7e8a81bcfbd4b433dae2a447feadfd870a81ca920d64dbffeb7e3ed'
     }
-    if ($version -cin @('5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7')) {
+    if ($version -cin @('5.0.0-beta.5', '5.0.0-beta.6', '5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['5.0.0-beta.4'] = '5977338c72bdf640434796a712c383dc1181b90caa909c1ffd99575723961a1f'
     }
-    if ($version -cin @('5.0.0-beta.6', '5.0.0-beta.7')) {
+    if ($version -cin @('5.0.0-beta.6', '5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['5.0.0-beta.5'] = 'be7cdeb43b3842779c8982ce3177846a80b1eed1830a43d44318ddf8ac3f309d'
     }
-    if ($version -ceq '5.0.0-beta.7') {
+    if ($version -cin @('5.0.0-beta.7', '5.0.0-beta.8')) {
         $baselines['5.0.0-beta.6'] = '193168f66a8cb76acd6824374b23c3f883069d1deb431b650e772a96cfe15cdf'
+    }
+    if ($version -ceq '5.0.0-beta.8') {
+        $baselines['5.0.0-beta.7'] = '967b235055c8ad1e67cf6197f6391de811c11a51cacd8e79910abc3a2ecc006f'
     }
     foreach ($baseline in $baselines.Keys) {
         $legacy = (New-Item -ItemType Directory -Path (Join-Path $root "legacy-$baseline")).FullName
