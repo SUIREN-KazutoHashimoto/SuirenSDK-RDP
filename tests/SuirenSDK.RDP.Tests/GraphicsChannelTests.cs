@@ -231,7 +231,9 @@ internal static class GraphicsChannelTests
             catch (RdpException e) when (e.Error == RdpError.InvalidMessage)
             {
                 McsTests.Check(closing.IsClosed && !closing.IsActive && closing.Completion.IsCompletedSuccessfully &&
-                    e.Message.Contains("Check=ProgressiveUpgradeContext"),
+                    e.Message.Contains("Check=ProgressiveUpgradeContext") &&
+                    e.FailureReport is { Receive: "Graphics", Check: "ProgressiveUpgradeContext", Command: 2, Codec: 9 } &&
+                    e.FailureReport == closing.FailureReport,
                     "Progressive receive failure reports a closed session before further input");
             }
             try { await closing.SendKeyAsync(0x1e,true); throw new Exception("Input sent after shutdown."); }

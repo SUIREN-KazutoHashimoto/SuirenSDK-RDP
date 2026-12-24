@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using SuirenSDK.RDP;
 
 {
@@ -152,3 +153,20 @@ if (!surface.Apply(update) || !surface.HasImage || surface.Bgra32.Span[2] != 255
 Func<RdpSession, CancellationToken, IAsyncEnumerable<RdpEvent>> events = (session, token) => session.ReadEventsAsync(token);
 _ = events;
 Console.WriteLine("PASS standalone SuirenSDK.RDP PackageReference");
+
+// A local configuration error must carry a bounded report before opening a socket.
+try
+{
+    await RdpClient.ProbeTlsAsync("");
+    throw new InvalidOperationException("Expected configuration rejection.");
+}
+catch (RdpException ex) when (ex.Error == RdpError.Configuration)
+{
+    var report = RdpFailureReport.FromException(ex);
+    string? version = typeof(RdpClient).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+        ?.InformationalVersion.Split('+')[0];
+    if (report is not { SchemaVersion: 1, Operation: RdpFailureOperation.Connect,
+        FailureCode: RdpFailureCode.Configuration, History.Count: 0 } || report != ex.FailureReport || report.SdkVersion != version)
+        throw new InvalidOperationException("Missing configuration diagnostics.");
+    Console.WriteLine("PASS package diagnostics without a network connection");
+}

@@ -285,6 +285,8 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   SuirenSDK.RDP.RdpClipboardPolicy get_ClipboardPolicy() []
   SuirenSDK.RDP.RdpDeviceOptions Devices init
   SuirenSDK.RDP.RdpDeviceOptions get_Devices() []
+  SuirenSDK.RDP.RdpDiagnosticOptions Diagnostics init
+  SuirenSDK.RDP.RdpDiagnosticOptions get_Diagnostics() []
   SuirenSDK.RDP.RdpGatewayOptions Gateway init
   SuirenSDK.RDP.RdpGatewayOptions get_Gateway() []
   SuirenSDK.RDP.RdpGraphicsMode GraphicsMode init
@@ -325,6 +327,7 @@ sealed SuirenSDK.RDP.RdpClientOptions : System.Object
   Void set_CollectionName(System.String) [value]
   Void set_ConnectTimeout(System.TimeSpan) [value]
   Void set_Devices(SuirenSDK.RDP.RdpDeviceOptions) [value]
+  Void set_Diagnostics(SuirenSDK.RDP.RdpDiagnosticOptions) [value]
   Void set_EnableAudioInput(Boolean) [value]
   Void set_EnableAudioOutput(Boolean) [value]
   Void set_EnableClipboardFiles(Boolean) [value]
@@ -419,7 +422,9 @@ sealed SuirenSDK.RDP.RdpClipboardFileChunk : SuirenSDK.RDP.RdpEvent
   SuirenSDK.RDP.RdpClipboardFileChunk <Clone>$() []
   System.ReadOnlyMemory`1[System.Byte] Data init
   System.ReadOnlyMemory`1[System.Byte] get_Data() []
+  System.String FailureCode init
   System.String ToString() []
+  System.String get_FailureCode() []
   Void .ctor(SuirenSDK.RDP.RdpClipboardFile, Int64, Boolean, System.ReadOnlyMemory`1[System.Byte]) [File, Offset, Success, Data]
   Void Deconstruct(SuirenSDK.RDP.RdpClipboardFile ByRef, Int64 ByRef, Boolean ByRef, System.ReadOnlyMemory`1[System.Byte] ByRef) [File, Offset, Success, Data]
   Void set_Data(System.ReadOnlyMemory`1[System.Byte]) [value]
@@ -440,7 +445,9 @@ sealed SuirenSDK.RDP.RdpClipboardFileList : SuirenSDK.RDP.RdpEvent
   SuirenSDK.RDP.RdpClipboardFileList <Clone>$() []
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] Files init
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] get_Files() []
+  System.String FailureCode init
   System.String ToString() []
+  System.String get_FailureCode() []
   Void .ctor(Boolean, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [Success, Files]
   Void Deconstruct(Boolean ByRef, System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile] ByRef) [Success, Files]
   Void set_Files(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardFile]) [value]
@@ -816,6 +823,67 @@ sealed SuirenSDK.RDP.RdpDeviceStatus : SuirenSDK.RDP.RdpEvent
   Void set_Status(UInt32) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpDeviceStatus, SuirenSDK.RDP.RdpDeviceStatus) [left, right]
+sealed SuirenSDK.RDP.RdpDiagnosticEvent : System.ValueType
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDiagnosticEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpDiagnosticEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Int32 GetHashCode() []
+  Int64 ElapsedMs init
+  Int64 get_ElapsedMs() []
+  SuirenSDK.RDP.RdpDiagnosticKind Kind init
+  SuirenSDK.RDP.RdpDiagnosticKind get_Kind() []
+  System.Nullable`1[SuirenSDK.RDP.RdpStage] Stage init
+  System.Nullable`1[SuirenSDK.RDP.RdpStage] get_Stage() []
+  System.Nullable`1[System.Int32] Height init
+  System.Nullable`1[System.Int32] MessageType init
+  System.Nullable`1[System.Int32] Width init
+  System.Nullable`1[System.Int32] get_Height() []
+  System.Nullable`1[System.Int32] get_MessageType() []
+  System.Nullable`1[System.Int32] get_Width() []
+  System.String Receive init
+  System.String ToString() []
+  System.String get_Receive() []
+  Void .ctor(Int64, SuirenSDK.RDP.RdpDiagnosticKind, System.Nullable`1[SuirenSDK.RDP.RdpStage], System.Nullable`1[System.Int32], System.Nullable`1[System.Int32], System.String, System.Nullable`1[System.Int32]) [ElapsedMs, Kind, Stage, Width, Height, Receive, MessageType]
+  Void Deconstruct(Int64 ByRef, SuirenSDK.RDP.RdpDiagnosticKind ByRef, System.Nullable`1[SuirenSDK.RDP.RdpStage] ByRef, System.Nullable`1[System.Int32] ByRef, System.Nullable`1[System.Int32] ByRef, System.String ByRef, System.Nullable`1[System.Int32] ByRef) [ElapsedMs, Kind, Stage, Width, Height, Receive, MessageType]
+  Void set_ElapsedMs(Int64) [value]
+  Void set_Height(System.Nullable`1[System.Int32]) [value]
+  Void set_Kind(SuirenSDK.RDP.RdpDiagnosticKind) [value]
+  Void set_MessageType(System.Nullable`1[System.Int32]) [value]
+  Void set_Receive(System.String) [value]
+  Void set_Stage(System.Nullable`1[SuirenSDK.RDP.RdpStage]) [value]
+  Void set_Width(System.Nullable`1[System.Int32]) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDiagnosticEvent, SuirenSDK.RDP.RdpDiagnosticEvent) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDiagnosticEvent, SuirenSDK.RDP.RdpDiagnosticEvent) [left, right]
+sealed SuirenSDK.RDP.RdpDiagnosticKind : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Deactivated = 2
+  DisplayReady = 1
+  Failure = 8
+  GraphicsClosed = 5
+  GraphicsReady = 4
+  Reactivated = 3
+  Receive = 7
+  ResizeRequested = 6
+  Stage = 0
+sealed SuirenSDK.RDP.RdpDiagnosticOptions : System.Object
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpDiagnosticOptions]
+  Boolean Enabled init
+  Boolean Equals(SuirenSDK.RDP.RdpDiagnosticOptions) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean SaveLocally init
+  Boolean get_Enabled() []
+  Boolean get_SaveLocally() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpDiagnosticOptions <Clone>$() []
+  System.String ToString() []
+  Void .ctor() []
+  Void set_Enabled(Boolean) [value]
+  Void set_SaveLocally(Boolean) [value]
+  static Boolean op_Equality(SuirenSDK.RDP.RdpDiagnosticOptions, SuirenSDK.RDP.RdpDiagnosticOptions) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpDiagnosticOptions, SuirenSDK.RDP.RdpDiagnosticOptions) [left, right]
 sealed SuirenSDK.RDP.RdpDiagnostics : System.Object
   implements System.IProgress`1[SuirenSDK.RDP.RdpStage]
   SourceName = SuirenSDK.RDP
@@ -923,8 +991,132 @@ sealed SuirenSDK.RDP.RdpException : System.IO.IOException
   implements System.Runtime.Serialization.ISerializable
   SuirenSDK.RDP.RdpError Error
   SuirenSDK.RDP.RdpError get_Error() []
+  SuirenSDK.RDP.RdpFailureReport FailureReport
+  SuirenSDK.RDP.RdpFailureReport get_FailureReport() []
   System.Nullable`1[System.UInt32] ServerErrorInfo
   System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+sealed SuirenSDK.RDP.RdpFailureCode : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  AlternateOrder = 21
+  Authentication = 5
+  BitmapDepth = 13
+  BitmapFlags = 14
+  BulkCompression = 9
+  CertificateValidation = 4
+  Configuration = 1
+  DesktopMode = 32
+  DrawingOrders = 18
+  DynamicChannel = 28
+  FastPathUpdate = 11
+  GraphicsCodec = 24
+  GraphicsCommand = 25
+  GraphicsContext = 26
+  GraphicsResize = 27
+  GraphicsUpdate = 23
+  InvalidMessage = 7
+  Licensing = 31
+  McsSegmentation = 29
+  MissingCapabilities = 33
+  Multifragment = 10
+  Negotiation = 6
+  PerFragment = 30
+  PlanarFormat = 15
+  PointerDepth = 16
+  PointerUpdate = 17
+  PrimaryOrder = 19
+  RasterOperation = 22
+  RemoteClose = 8
+  SecondaryOrder = 20
+  SessionData = 12
+  Timeout = 3
+  Transport = 2
+  Unknown = 0
+  UnsupportedPlatform = 34
+sealed SuirenSDK.RDP.RdpFailureOperation : System.Enum
+  implements System.IComparable
+  implements System.IConvertible
+  implements System.IFormattable
+  implements System.ISpanFormattable
+  Connect = 0
+  Reactivate = 3
+  Receive = 1
+  Send = 2
+sealed SuirenSDK.RDP.RdpFailureReport : System.Object
+  Int32 DroppedEvents init
+  Int32 SchemaVersion
+  Int32 get_DroppedEvents() []
+  Int32 get_SchemaVersion() []
+  Int64 ElapsedMs init
+  Int64 get_ElapsedMs() []
+  SuirenSDK.RDP.RdpFailureCode FailureCode init
+  SuirenSDK.RDP.RdpFailureCode get_FailureCode() []
+  SuirenSDK.RDP.RdpFailureOperation Operation init
+  SuirenSDK.RDP.RdpFailureOperation get_Operation() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpDiagnosticEvent] History init
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpDiagnosticEvent] get_History() []
+  System.Guid CorrelationId init
+  System.Guid get_CorrelationId() []
+  System.Nullable`1[SuirenSDK.RDP.RdpDisconnectReason] DisconnectReason init
+  System.Nullable`1[SuirenSDK.RDP.RdpDisconnectReason] get_DisconnectReason() []
+  System.Nullable`1[SuirenSDK.RDP.RdpError] Error init
+  System.Nullable`1[SuirenSDK.RDP.RdpError] get_Error() []
+  System.Nullable`1[SuirenSDK.RDP.RdpGraphicsMode] ActiveGraphics init
+  System.Nullable`1[SuirenSDK.RDP.RdpGraphicsMode] RequestedGraphics init
+  System.Nullable`1[SuirenSDK.RDP.RdpGraphicsMode] get_ActiveGraphics() []
+  System.Nullable`1[SuirenSDK.RDP.RdpGraphicsMode] get_RequestedGraphics() []
+  System.Nullable`1[SuirenSDK.RDP.RdpSspiPackage] AuthenticationPackage init
+  System.Nullable`1[SuirenSDK.RDP.RdpSspiPackage] get_AuthenticationPackage() []
+  System.Nullable`1[SuirenSDK.RDP.RdpStage] LastStage init
+  System.Nullable`1[SuirenSDK.RDP.RdpStage] get_LastStage() []
+  System.Nullable`1[System.Boolean] CertificatePinMismatch init
+  System.Nullable`1[System.Boolean] FirstBitmapDecoded init
+  System.Nullable`1[System.Boolean] GatewayRequested init
+  System.Nullable`1[System.Boolean] ReliableUdpDataObserved init
+  System.Nullable`1[System.Boolean] ReliableUdpEstablished init
+  System.Nullable`1[System.Boolean] ReliableUdpRequested init
+  System.Nullable`1[System.Boolean] get_CertificatePinMismatch() []
+  System.Nullable`1[System.Boolean] get_FirstBitmapDecoded() []
+  System.Nullable`1[System.Boolean] get_GatewayRequested() []
+  System.Nullable`1[System.Boolean] get_ReliableUdpDataObserved() []
+  System.Nullable`1[System.Boolean] get_ReliableUdpEstablished() []
+  System.Nullable`1[System.Boolean] get_ReliableUdpRequested() []
+  System.Nullable`1[System.Int32] BitsPerPixel init
+  System.Nullable`1[System.Int32] Codec init
+  System.Nullable`1[System.Int32] Command init
+  System.Nullable`1[System.Int32] Height init
+  System.Nullable`1[System.Int32] MessageType init
+  System.Nullable`1[System.Int32] ReactivationCount init
+  System.Nullable`1[System.Int32] Width init
+  System.Nullable`1[System.Int32] get_BitsPerPixel() []
+  System.Nullable`1[System.Int32] get_Codec() []
+  System.Nullable`1[System.Int32] get_Command() []
+  System.Nullable`1[System.Int32] get_Height() []
+  System.Nullable`1[System.Int32] get_MessageType() []
+  System.Nullable`1[System.Int32] get_ReactivationCount() []
+  System.Nullable`1[System.Int32] get_Width() []
+  System.Nullable`1[System.Int64] SinceReactivationMs init
+  System.Nullable`1[System.Int64] get_SinceReactivationMs() []
+  System.Nullable`1[System.Net.Security.SslPolicyErrors] CertificatePolicyErrors init
+  System.Nullable`1[System.Net.Security.SslPolicyErrors] get_CertificatePolicyErrors() []
+  System.Nullable`1[System.Security.Cryptography.X509Certificates.X509ChainStatusFlags] CertificateChainErrors init
+  System.Nullable`1[System.Security.Cryptography.X509Certificates.X509ChainStatusFlags] get_CertificateChainErrors() []
+  System.Nullable`1[System.UInt32] ServerErrorInfo init
+  System.Nullable`1[System.UInt32] get_ServerErrorInfo() []
+  System.String Channel init
+  System.String Check init
+  System.String Receive init
+  System.String SdkVersion init
+  System.String TlsProtocol init
+  System.String ToJson() []
+  System.String get_Channel() []
+  System.String get_Check() []
+  System.String get_Receive() []
+  System.String get_SdkVersion() []
+  System.String get_TlsProtocol() []
+  static SuirenSDK.RDP.RdpFailureReport FromException(System.Exception) [error]
 abstract sealed SuirenSDK.RDP.RdpFramePlayback : System.Object
   static SuirenSDK.RDP.RdpRecordedFrame Read(System.IO.Stream) [source]
   static System.Threading.Tasks.Task PlayAsync(System.IO.Stream, System.Func`3[SuirenSDK.RDP.RdpRecordedFrame,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask], System.TimeSpan, Double, System.Threading.CancellationToken) [source, display, start=default, speed=1, token=default]
@@ -1678,6 +1870,8 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpConnectionQuality get_ConnectionQuality() []
   SuirenSDK.RDP.RdpConnectionSecurity Security
   SuirenSDK.RDP.RdpConnectionSecurity get_Security() []
+  SuirenSDK.RDP.RdpFailureReport FailureReport
+  SuirenSDK.RDP.RdpFailureReport get_FailureReport() []
   SuirenSDK.RDP.RdpGraphicsStatistics GraphicsStatistics
   SuirenSDK.RDP.RdpGraphicsStatistics get_GraphicsStatistics() []
   SuirenSDK.RDP.RdpPeerCertificate PeerCertificate
@@ -1688,8 +1882,11 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   SuirenSDK.RDP.RdpTrafficStatistics TrafficStatistics
   SuirenSDK.RDP.RdpTrafficStatistics get_TrafficStatistics() []
   System.Collections.Generic.IAsyncEnumerable`1[SuirenSDK.RDP.RdpEvent] ReadEventsAsync(System.Threading.CancellationToken) [cancellationToken=default]
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpDiagnosticEvent] GetDiagnosticHistory() []
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpRemoteWindow] RemoteWindows
   System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpRemoteWindow] get_RemoteWindows() []
+  System.Guid CorrelationId
+  System.Guid get_CorrelationId() []
   System.Threading.Tasks.Task PresentAsync(System.Func`3[SuirenSDK.RDP.RdpPresentation,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1[System.Boolean]], System.Threading.SynchronizationContext, System.Threading.CancellationToken) [present, context=default, token=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpSession] ReconnectAsync(System.Net.NetworkCredential, SuirenSDK.RDP.RdpClientOptions, System.IProgress`1[SuirenSDK.RDP.RdpStage], System.Threading.CancellationToken) [credential, options, progress=default, cancellationToken=default]
   System.Threading.Tasks.Task`1[SuirenSDK.RDP.RdpTermination] Completion

@@ -5,11 +5,14 @@ internal static class FastPathOutput
 {
     // Return the rectangle list shared with slow-path TS_UPDATE_BITMAP_DATA.
     internal static PacketReader? ReadUpdate(PacketReader updates, PointerUpdates? pointers, Queue<RdpEvent> pending,
-        FastPathFragments? fragments, Action<PacketReader, int> orders)
+        FastPathFragments? fragments, Action<PacketReader, int> orders, ref BitmapCheck? check)
     {
         int header = updates.Byte();
+        bool bitmap = (header & 15) == 1;
+        if (bitmap) check = BitmapCheck.FastPathFragment;
         if ((header & 0x30) != 0 && fragments is null)
             throw new RdpUnsupportedException("Multifragment updates were not negotiated.");
+        if (bitmap) check = BitmapCheck.FastPathCompression;
         switch (header >> 6)
         {
             case 0: break;
@@ -21,9 +24,11 @@ internal static class FastPathOutput
             default: throw new InvalidDataException("Invalid fast-path compression field.");
         }
 
+        if (bitmap) check = BitmapCheck.FastPathLength;
         var payload = updates.Take(updates.U16());
         if (fragments is not null)
         {
+            if (bitmap) check = BitmapCheck.FastPathFragment;
             if (fragments.Accept(header & 15, (header >> 4) & 3, payload) is not { } assembled) return null;
             payload = assembled;
         }
@@ -31,6 +36,7 @@ internal static class FastPathOutput
         switch (header & 15)
         {
             case 1:
+                check = BitmapCheck.FastPathBitmapType;
                 if (body.U16() != 1) throw new InvalidDataException("Invalid fast-path bitmap update type.");
                 return body;
             case 0:
@@ -40,7 +46,10 @@ internal static class FastPathOutput
                 if (body.Remaining == 2) body.Take(2);
                 body.End();
                 break;
-            case 2: break; // True color modes ignore palette data.
+            case 2:
+                if (body.U16() != 2) throw new InvalidDataException("Invalid fast-path palette update type.");
+                BitmapUpdate.ReadPalette(body);
+                break;
             case 5 or 6 or 8 or 9 or 10 or 11 or 12:
                 if (pointers is not null) pending.Enqueue(pointers.Read(header & 15, body));
                 break;

@@ -21,6 +21,8 @@ public sealed record RdpClientOptions
     /// <summary>For a new, explicitly authorized connection to a verified broker target.</summary>
     public uint? BrokerSessionId { get; init; }
     public int? ReceiveBytesPerSecond { get; init; }
+    /// <summary>Opt in to bounded history. Local persistence requires a separate flag.</summary>
+    public RdpDiagnosticOptions? Diagnostics { get; init; }
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 768;
     /// <summary>Requested depth (16, 24 or 32). Inspect session.Info for the server's selection.</summary>

@@ -17,7 +17,16 @@ public sealed partial class RdpSession
         ArgumentNullException.ThrowIfNull(monitors);
         if (monitors.Count is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(monitors));
         var snapshot = monitors.ToArray();
-        return SendChannelMessageAsync("drdynvc", () => display.Layout(snapshot), token);
+        return SendChannelMessageAsync("drdynvc", () =>
+        {
+            var data = display.Layout(snapshot);
+            if (diagnostics.Tracing)
+            {
+                var size = MonitorLayout.Validate(snapshot, true);
+                diagnostics.Note(RdpDiagnosticKind.ResizeRequested, width: size.Width, height: size.Height);
+            }
+            return data;
+        }, token);
     }
 }
 
@@ -57,7 +66,8 @@ internal static class MonitorLayout
                 int dx = Math.Min(a.Left + a.Width, b.Left + b.Width) - Math.Max(a.Left, b.Left);
                 int dy = Math.Min(a.Top + a.Height, b.Top + b.Height) - Math.Max(a.Top, b.Top);
                 if (dx > 0 && dy > 0) throw new ArgumentException("Monitors overlap.");
-                if (((dx == 0 && dy > 0) || (dy == 0 && dx > 0)) && connected.Add(j)) pending.Enqueue(j);
+                // MS-RDPEDISP 3.1.5.2 allows adjacency at just one point.
+                if (dx >= 0 && dy >= 0 && connected.Add(j)) pending.Enqueue(j);
             }
         }
         if (connected.Count != monitors.Length) throw new ArgumentException("Disconnected monitor group.");

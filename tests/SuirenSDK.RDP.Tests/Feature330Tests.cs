@@ -15,7 +15,7 @@ internal static class Feature330Tests
         catch(RdpException e){McsTests.Check(calls==2 && e.Error==RdpError.Authentication,"Authentication is never retried");}
         var slow=policy with { Timeout=TimeSpan.FromMilliseconds(80), WaitForNetworkAsync=_=>new TaskCompletionSource().Task };
         try { await slow.RunAsync(_=>Task.FromResult(++calls),default);throw new Exception(); }
-        catch(RdpException e){McsTests.Check(e.Error==RdpError.Timeout && calls==2,"Readiness deadline prevents late authentication");}
+        catch(RdpException e){McsTests.Check(e.Error==RdpError.Timeout && calls==2 && e.FailureReport?.FailureCode==RdpFailureCode.Timeout,"Readiness deadline prevents late authentication");}
         var mcs = new McsConnection(new ScriptedStream([]),1010,1007);
         var options = new RdpClientOptions{KerberosOnly=true};
         var old=new RdpSession(new(mcs,1,1002,new(200,200,16)),new(mcs),options:options,host:"server.example.org");

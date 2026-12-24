@@ -90,7 +90,7 @@ public sealed partial class RdpSession
             {
                 bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
                 bool device = devices is not null && share.Mcs.Channels.TryGetValue("rdpdr", out int deviceId) && deviceId == id;
-                assemblies[id] = assembly = new(rich ? TextClipboard.MaxData + 8 : device ? 65536 + 56 : 65536);
+                assemblies[id] = assembly = new(rich ? TextClipboard.MaxMessage : device ? 65536 + 56 : 65536);
             }
             if (assembly.Append(fragment,share.ChannelChunkSize) is not { } complete) return;
             data = complete;
@@ -213,7 +213,7 @@ public sealed partial class RdpSession
             catch (Exception error)
             {
                 Abort(error);
-                if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category);
+                if (RdpClient.Classify(error) is RdpError category) throw WithReport(new RdpException(category));
                 throw;
             }
         }

@@ -1,40 +1,91 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
 namespace SuirenSDK.RDP;
 
 public abstract record RdpEvent;
 public sealed record RdpLogonNotification : RdpEvent;
 public sealed record RdpBitmap(int X, int Y, int Width, int Height, ReadOnlyMemory<byte> Bgra32) : RdpEvent;
 
+// Only these SDK-defined labels can reach the failure report. Never record pixel data or peer text.
+internal enum BitmapCheck
+{
+    FastPathCompression, FastPathLength, FastPathFragment, FastPathBitmapType,
+    BitmapCount, BitmapHeader, BitmapLength, BitmapDepth, BitmapFlags, BitmapBounds, BitmapExtent,
+    BitmapBudget, BitmapRaw, BitmapCompressionHeader, BitmapPlanar, BitmapRle, BitmapTrailing, BitmapUpdateTrailing
+}
+
 internal static class BitmapUpdate
 {
+    // MS-RDPBCGR 2.2.9.1.1.3.1.1.1. There are no palette indices in our true-color surfaces.
+    internal static void ReadPalette(PacketReader body)
+    {
+        body.U16(); // padding
+        if (body.U32() != 256) throw new InvalidDataException("Invalid palette entry count.");
+        body.Take(256 * 3);
+        body.End();
+    }
+
     internal static IReadOnlyList<RdpBitmap> Decode(PacketReader p, RdpSessionInfo info)
     {
+        BitmapCheck? check = null;
+        return Decode(p, info, ref check);
+    }
+
+    internal static IReadOnlyList<RdpBitmap> Decode(PacketReader p, RdpSessionInfo info, ref BitmapCheck? check)
+    {
+        check = BitmapCheck.BitmapCount;
         int count = p.U16();
-        if (count is 0 or > 512) throw new InvalidDataException("Invalid bitmap rectangle count.");
+        // MS-RDPBCGR 2.2.9.1.1.3.1.2.1: UINT16 count. A legal tiled repaint can exceed
+        // 512 rectangles. Bound object overhead and require space for the fixed headers
+        // before allocating. The decoded pixel budget still applies to the whole update.
+        if (count is 0 or > 4096 || count > p.Remaining / 18)
+            throw new InvalidDataException("Invalid bitmap rectangle count.");
         var updates = new List<RdpBitmap>(count);
         int pixelBudget = 4 * 1024 * 1024;
         for (int i = 0; i < count; i++)
         {
+            check = BitmapCheck.BitmapHeader;
             int x = p.U16(), y = p.U16(), right = p.U16(), bottom = p.U16();
             int width = p.U16(), height = p.U16(), bpp = p.U16(), flags = p.U16();
-            var bitmap = new PacketReader(p.Take(p.U16()));
+            int length = p.U16();
+            check = BitmapCheck.BitmapLength;
+            var bitmap = new PacketReader(p.Take(length));
             int visibleWidth = right - x + 1, visibleHeight = bottom - y + 1;
-            if (bpp != info.BitsPerPixel || bpp is not (16 or 24 or 32)) throw new RdpUnsupportedException("Unsupported bitmap depth.");
-            if (right >= info.Width || bottom >= info.Height || visibleWidth <= 0 || visibleHeight <= 0 ||
-                visibleWidth > width || visibleHeight > height || width > info.Width + 3 || height > info.Height ||
-                (long)width * height > pixelBudget)
-                throw new InvalidDataException("Invalid bitmap dimensions or update budget.");
+            // TS_BITMAP_DATA describes each rectangle independently of the desktop format.
+            // A BGR24 rectangle on a 32-bit surface is opaque, with its own stride and RLE.
+            check = BitmapCheck.BitmapDepth;
+            if (bpp is not (16 or 24 or 32) || (bpp != info.BitsPerPixel && !(info.BitsPerPixel == 32 && bpp == 24)))
+                throw new RdpUnsupportedException("Unsupported bitmap depth.");
+            // Only BITMAP_COMPRESSION selects a compressed payload. NO_BITMAP_COMPRESSION_HDR
+            // is independent of it (MS-RDPBCGR 2.2.9.1.1.3.1.2.2).
+            check = BitmapCheck.BitmapFlags;
+            if ((flags & ~0x401) != 0) throw new RdpUnsupportedException("Unsupported bitmap flags.");
+            check = BitmapCheck.BitmapBounds;
+            if (right >= info.Width || bottom >= info.Height || visibleWidth <= 0 || visibleHeight <= 0)
+                throw new InvalidDataException("Invalid bitmap bounds.");
+            check = BitmapCheck.BitmapExtent;
+            if (visibleWidth > width || visibleHeight > height || width > info.Width + 3 || height > info.Height)
+                throw new InvalidDataException("Invalid bitmap extent.");
+            check = BitmapCheck.BitmapBudget;
+            if ((long)width * height > pixelBudget) throw new InvalidDataException("Bitmap update exceeds pixel budget.");
             pixelBudget -= width * height;
             var bgra = new byte[visibleWidth * visibleHeight * 4];
             int bytes = bpp / 8;
-            if (flags == 0)
+            if ((flags & 1) == 0)
             {
+                check = BitmapCheck.BitmapRaw;
                 int stride = (width * bytes + 3) & ~3;
                 var raw = bitmap.Take(stride * height).Span;
                 for (int yOut = 0; yOut < visibleHeight; yOut++)
                 {
                     var line = raw.Slice((height - 1 - yOut) * stride, stride);
                     var dest = bgra.AsSpan(yOut * visibleWidth * 4, visibleWidth * 4);
-                    if (bpp == 32) line[..dest.Length].CopyTo(dest);
+                    if (bpp == 32)
+                    {
+                        CopyOpaque(line[..dest.Length], dest);
+                        continue;
+                    }
                     for (int col = 0; col < visibleWidth; col++)
                     {
                         int offset = col * bytes;
@@ -46,13 +97,14 @@ internal static class BitmapUpdate
             }
             else
             {
-                if (flags is not (1 or 0x401)) throw new RdpUnsupportedException("Unsupported bitmap flags.");
                 if (flags == 1)
                 {
+                    check = BitmapCheck.BitmapCompressionHeader;
                     int first = bitmap.U16(), compressed = bitmap.U16(), scan = bitmap.U16(), size = bitmap.U16();
                     if (first != 0 || compressed != bitmap.Remaining || scan != width || size != width * height * bytes)
                         throw new InvalidDataException("Invalid bitmap compression header.");
                 }
+                check = bpp == 32 ? BitmapCheck.BitmapPlanar : BitmapCheck.BitmapRle;
                 if (bpp == 32) PlanarBitmap.Decode(bitmap, width, height, bgra, visibleWidth, visibleHeight);
                 else
                 {
@@ -77,11 +129,30 @@ internal static class BitmapUpdate
                     });
                 }
             }
+            check = BitmapCheck.BitmapTrailing;
             bitmap.End();
             updates.Add(new(x, y, visibleWidth, visibleHeight, bgra));
         }
+        check = BitmapCheck.BitmapUpdateTrailing;
         p.End();
+        check = null;
         return updates;
+    }
+
+    // The incoming fourth byte is padding. Copy and set opaque alpha in one pass.
+    private static void CopyOpaque(ReadOnlySpan<byte> source, Span<byte> destination)
+    {
+        uint alpha = BitConverter.IsLittleEndian ? 0xff000000u : 0xffu;
+        var input = MemoryMarshal.Cast<byte, uint>(source);
+        var output = MemoryMarshal.Cast<byte, uint>(destination);
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            var mask = new Vector<uint>(alpha);
+            for (; i <= input.Length - Vector<uint>.Count; i += Vector<uint>.Count)
+                (new Vector<uint>(input[i..]) | mask).CopyTo(output[i..]);
+        }
+        for (; i < input.Length; ++i) output[i] = input[i] | alpha;
     }
 
     private static void Write565(Span<byte> pixel, int rgb)

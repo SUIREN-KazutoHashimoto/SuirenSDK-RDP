@@ -35,6 +35,8 @@ public sealed partial class RdpSession
 internal sealed partial class TextClipboard
 {
     private const int Limit = 16384;
+    private const int TrailerSize = 4;
+    internal const int MaxMessage = 8 + MaxData + TrailerSize;
     private static readonly UnicodeEncoding Utf16 = new(false, false, true);
     private bool starting, ready, longNames, hasRemote, awaitingData, invalidated, awaitingAcceptance, overridden;
     private volatile string? offered;
@@ -78,12 +80,50 @@ internal sealed partial class TextClipboard
         return Pdu(4, 0, [13, 0, 0, 0]);
     }
 
+    private static readonly object metadataKey = new();
+    internal static (int? Type, string Check)? Metadata(Exception error) =>
+        error.Data[metadataKey] as (int?, string)?;
+
     internal byte[][] Process(byte[] message, Queue<RdpEvent> events)
     {
-        var p = new PacketReader(message);
-        int type = p.U16(), flags = p.U16();
-        uint length = p.U32();
-        if (length != p.Remaining) throw new InvalidDataException("Clipboard length mismatch.");
+        // Only fixed identifiers and the protocol message type may reach diagnostics.
+        int? type = null;
+        string check = "ClipboardHeader";
+        try
+        {
+            var p = new PacketReader(message);
+            type = p.U16();
+            int flags = p.U16();
+            uint length = p.U32();
+            check = "ClipboardLength";
+            // MS-RDPECLIP 2.2.1, Appendix A <1>. Some Windows senders append
+            // four bytes outside dataLen. Bound the reader after channel reassembly
+            // so no handler can consume the trailer as file data or a stream ID.
+            long extra = p.Remaining - (long)length;
+            if (length > MaxData || extra is not (0 or TrailerSize))
+                throw new InvalidDataException("Clipboard length mismatch.");
+            if (extra == TrailerSize) p = new PacketReader(p.Take((int)length));
+            check = type switch
+            {
+                2 => "ClipboardFormats",
+                5 when requestingList => "ClipboardFileList",
+                5 => "ClipboardData",
+                7 => "ClipboardCapabilities",
+                8 => "ClipboardFileRequest",
+                9 => "ClipboardFileResponse",
+                _ => "ClipboardState"
+            };
+            return Dispatch(type.Value, flags, length, p, events);
+        }
+        catch (InvalidDataException error)
+        {
+            error.Data[metadataKey] = (type, check);
+            throw;
+        }
+    }
+
+    private byte[][] Dispatch(int type, int flags, uint length, PacketReader p, Queue<RdpEvent> events)
+    {
         switch (type)
         {
             case 7 when !starting && !ready && flags == 0: // CB_CLIP_CAPS

@@ -1,6 +1,26 @@
-# SuirenSDK-RDP
+# SuirenSDK.RDP 5.0.0
 
-C# / .NET 10 の UI 非依存 RDP クライアント SDK です。Windows クライアントからの直接 TCP 接続と RD Gateway 経由の接続を対象とします。[正式版 4.0.1](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/tag/v4.0.1) では、SDK と Windows x64・ARM64 用の検証 CLI を提供します。[初版仕様](docs/spec-v0.1.0.md)
+Windows アプリにリモートデスクトップの接続、描画、入力を組み込むための .NET 10 SDK です。直接 TCP と RD Gateway 経由の接続に対応します。GUI はアプリ側で実装します。Windows x64・ARM64 用の CLI と簡易ビューアーは検証用です。
+
+## 導入と移行
+
+nuget.org への反映後、対象プロジェクトで実行します。
+
+```powershell
+dotnet add package SuirenSDK.RDP --version "[5.0.0]" --source https://api.nuget.org/v3/index.json
+```
+
+| 目的 | 読む資料 |
+| --- | --- |
+| 4.0.1 から更新する、受信ループを実装する | [開発者ガイド](docs/developer-v5.md)・[変更履歴](CHANGELOG.md) |
+| 接続条件と画面の上限を調べる | [実装仕様](docs/spec-v5.0.0.md) |
+| 接続失敗や予期しない終了を調べる | [障害レポート](docs/diagnostics-v5.md) |
+| 配布物を検証する | [確認と切り戻し](docs/validation-5.0.md)・[リリースノート](docs/release-5.0.0.md) |
+
+5.0.0 は障害の構造化、Classic・AVC・ClearCodec の描画、Windows のチャネルとファイル転送の互換性を中心に更新しました。診断履歴とローカル保存は既定で無効です。動的リサイズの合成試験と実機での再試験は区別しています。旧画面混入と 512 矩形超の修正は合成試験で確認し、実機の原因と解消は未確認です。
+
+<details>
+<summary>4.0.1 までの変更と過去の検証範囲</summary>
 
 ## 4.0.1 の検証範囲
 
@@ -129,6 +149,8 @@ Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA �
 | 実機で確認した範囲 | 2.0.0-rc.1 で FQDN を使った厳格な TLS 検証と Kerberos による接続、画面、入力、クライアント名の反映を確認しました。結果の詳細は下記の検証欄を参照してください。 |
 | 4.0.1 で実機未検証の項目 | 基本接続とログオン、ARM64、ペンとタッチ、証明書の追加照合、Kerberos 限定モード、Remote Credential Guard、仮想デバイスの転送、RDS、RemoteApp、RD Gateway、プロキシ、MFA、UDP 転送、RDP 8 と H.264 の描画チャネル、複数画面と DPI 変更、クリップボード、音声、再接続、長時間利用、専用 GUI への組み込み。 |
 
+</details>
+
 ## 機能別の利用方法
 
 | 機能 | SDK の使い方 |
@@ -179,7 +201,7 @@ Windows の検証 CLI で、下のどちらかを実行してください。接�
 
 `GraphicsPipelineReady` はサーバーが RDP 8 の能力を選択したことを示します。画面の初回表示、更新中のスクロールと文字の読みやすさを確認してください。既存の描画方式に戻すにはウィンドウを閉じ、上記の描画オプションを外して手動で再接続します。
 
-* `RemoteFx` は THINCLIENT を、`Progressive` は SMALL_CACHE を要求します。どちらもセッション内の画像キャッシュは 16 MiB が上限です。描画面は合計 33,177,600 画素、圧縮メッセージと展開結果はそれぞれ 16 MiB、Progressive は 4,096 タイルまでです。大きな画面ではメモリ使用量が数百 MiB になる場合があります。
+* `RemoteFx` は THINCLIENT を、`Progressive` は SMALL_CACHE を要求します。サーバーの選択で THINCLIENT または SMALL_CACHE が有効なら画像キャッシュは最大 4,096 枠・16 MiB、それ以外は最大 25,600 枠・100 MiB です。描画面は合計 33,177,600 画素、圧縮メッセージと展開結果はそれぞれ 16 MiB、Progressive は 4,096 タイルまでです。大きな画面ではメモリ使用量が数百 MiB になる場合があります。
 * ZGFX、非圧縮、可逆の平面形式、ClearCodec の一部、Alpha、RemoteFX、Progressive の更新を処理します。確認応答はフレーム内容を SDK の出力用にコピーした時点で返します。GUI の描画完了や OS のログオン成功は別に確認してください。
 * チャネルが開かれなければ従来の更新を受けられます。交渉後に未対応形式が届いた場合、古い画面を使い続けないようセッションを閉じます。
 * [MS-RDPEGFX](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpegfx/) と [MS-RDPRFX](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdprfx/) を参照しました。開発時の照合では MS-RDPRFX 第 4.2.4 節の 64 × 64 タイルで RGB 各成分の絶対誤差は最大 1 でした。実機の動画性能や画質を保証する値ではありません。
@@ -304,34 +326,13 @@ CLI では `--view --bpp 24 --graphics-extensions --debug` を指定すると描
 
 `--observe-minutes` は 1〜4320 分です。初回のログオン通知と画像を両方受けた後、入力を送らずに観測し、終了時に経過秒数・追加の矩形数・再有効化回数を出力します。`--debug` を併用すると、毎分、観測秒数・累積受信バイト数・最終受信からの秒数（受信なしは -1）・累積矩形数・管理ヒープの推定バイト数を表示します。ローカルの時計による記録です。途中で切断を検知した場合は失敗、利用者の中断は終了コード 130 です。無通信時の疎通や表示遅延は別途確認が必要です。画面やキー入力を記録しません。Windows 10/11、Server 2019/2022/2025 の実機別の接続、切断後の再接続、8 時間の連続利用は未確認です。CI 上の Windows の試験では外部 RDP サーバーに接続しません。
 
-## 別プロジェクトから NuGet で参照する
+## 別プロジェクトからの利用
 
-.NET 10 の GUI プロジェクトからは SDK 単体を参照できます。[nuget.org](https://www.nuget.org/packages/SuirenSDK.RDP) から認証なしでインストールできます。下の例では取得元を nuget.org に限定します。
-
-```sh
-dotnet add package SuirenSDK.RDP --version 4.0.1 --source https://api.nuget.org/v3/index.json
-```
-
-GitHub Packages から `401 Unauthorized` が返る場合、他に非公開パッケージを使っていなければ次のコマンドで今回の復元元を nuget.org に限定できます。グローバル設定は変更しません。
-
-```sh
-dotnet restore --source https://api.nuget.org/v3/index.json
-dotnet build --no-restore
-```
-
-GitHub Packages を使用する場合の参照先は `https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json` です。既存の NuGet.Config の `packageSources` に次の要素を追加します。
-
-```xml
-<add key="suiren" value="https://nuget.pkg.github.com/SUIREN-KazutoHashimoto/index.json" />
-```
-
-GitHub Packages で読み取り権限を持つアカウントで認証してください。ローカルでは `read:packages` の個人用アクセストークン（classic）をユーザー専用の資格情報ストアで管理し、リポジトリには保存しません。別リポジトリの GitHub Actions では、そのリポジトリにパッケージの読み取りを許可した上で `packages: read` を指定します。[GitHub の NuGet レジストリの説明](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry)
-
-利用側の .csproj に以下を追加します。ローカルで試す場合は、ダウンロードした .nupkg の入ったフォルダーも NuGet のパッケージソースとして使えます。
+5.0.0 の取得先は nuget.org です。GitHub Packages の認証は不要です。プロジェクト単位で版を固定する場合は次の設定を使います。
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SuirenSDK.RDP" Version="[4.0.1]" />
+  <PackageReference Include="SuirenSDK.RDP" Version="[5.0.0]" />
 </ItemGroup>
 ```
 
@@ -383,6 +384,8 @@ dotnet run --project tools/SuirenSDK.RDP.Cli -c Release -p:EnableSourceControlMa
 | `--tcp-retries N` | 認証前の TCP 接続に対する追加試行数。0〜3、既定 0。 |
 | `--observe-minutes N` | ログオン通知と最初の画像を確認後、1〜4320 分の連続観測を行います。 |
 | `--port` | TCP ポート。既定は 3389。 |
+| `--failure-report` | 障害時に構造化レポートを表示。履歴なし。 |
+| `--diagnostics` | 障害時に直近の処理履歴も表示。`--failure-report` と同時指定不可。 |
 | `--version` | 読み込んだ SDK のバージョンを表示します。 |
 | `--self-test` | 接続せずに合成画素・座標変換・交渉リクエストの生成を確認します。ログオンや実機での描画成功を示すものではありません。 |
 | `--help` | 接続を開始せず使用法を表示。 |
@@ -498,6 +501,8 @@ CLI はオンラインで失効状態を確認します。接続先の証明書�
 SDK は既定で失効情報を取得できない接続を拒否します。対話 UI は `RdpClientOptions.OnRevocationUnavailable` に確認処理を登録し、ユーザーの明示選択に応じて `RdpCertificateDecision.ContinueOnce` または `Cancel` を返します。コールバックは TLS 検証中に同期実行されるため、受け取ったキャンセルトークンの期限内に終了させてください。
 
 ## 検証
+
+5.0.0 の試験区分は[確認手順](docs/validation-5.0.md)を参照してください。以下の旧版の実機記録は 5.0.0 の検証結果には含めません。
 
 ### 2.0.0-rc.1 の実機試験
 

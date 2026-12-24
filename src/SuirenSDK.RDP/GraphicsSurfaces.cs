@@ -5,7 +5,7 @@ namespace SuirenSDK.RDP;
 
 // MS-RDPEGFX 2.2.2. Desktop mappings only. Publish immutable damage snapshots at END_FRAME.
 internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Progressive,
-    Func<int, int, IAvcDecoder>? createDecoder = null)
+    Func<int, int, IAvcDecoder>? createDecoder = null, bool smallCache = true)
 {
     internal sealed record Frame(uint Id, uint Count, List<RdpBitmap> Pixels);
     private sealed record Image(int Width, int Height, byte[] Data);
@@ -52,6 +52,9 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
     }
 
     private readonly Dictionary<int, Surface> surfaces = [];
+    // MS-RDPEGFX 3.3.1.4. One-based slots, populated only on demand.
+    private readonly int maxCacheSlots = smallCache ? 4096 : 25600;
+    private readonly int maxCacheBytes = (smallCache ? 16 : 100) * 1024 * 1024;
     private readonly Dictionary<int, Image> cache = [];
     private readonly RemoteFx remote = new();
     private readonly ClearBitmap clear = new();
@@ -131,9 +134,9 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
                 var rect = Rect(p, source);
                 int count = rect.Width * rect.Height;
                 Charge(count);
-                if (slot is < 1 or > 4096) throw Bad();
+                if (slot < 1 || slot > maxCacheSlots) throw Bad();
                 Evict(slot);
-                if (count * 4 > 16 * 1024 * 1024 - cached) throw Bad();
+                if (count * 4 > maxCacheBytes - cached) throw Bad();
                 cache.Add(slot, source.Capture(rect));
                 cached += count * 4;
                 break;
@@ -235,9 +238,16 @@ internal sealed class GraphicsSurfaces(RdpGraphicsMode mode = RdpGraphicsMode.Pr
         Charge(count);
         if (codec is 11 or 14 or 15)
         {
-            if (mode is not (RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2) ||
-                (codec == 15 && mode != RdpGraphicsMode.Avc444V2) ||
-                (codec == 14 && mode != RdpGraphicsMode.Avc444))
+            // A v2 offer includes AVC444 and AVC420. The wire ID selects the
+            // layout of each update, including when it changes on one surface.
+            bool supported = mode switch
+            {
+                RdpGraphicsMode.Avc444V2 => true,
+                RdpGraphicsMode.Avc444 => codec is 11 or 14,
+                RdpGraphicsMode.Avc420 => codec == 11,
+                _ => false
+            };
+            if (!supported)
                 throw new RdpUnsupportedException("AVC codec not negotiated.");
             if (target.Video is null)
             {

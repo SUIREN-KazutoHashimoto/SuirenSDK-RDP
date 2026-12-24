@@ -35,12 +35,24 @@ jobs:
           spec = json.loads(Path("release.json").read_text(encoding="utf-8-sig"))
           version = spec["version"]
           publisher = spec["publisher"]
-          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?|3\.(?:[1-9]|1[0-9]|20)\.0|4\.0\.0(?:-beta\.[12]|-rc\.1)?|4\.0\.1(?:-preview\.1)?)", version):
+          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?|3\.(?:[1-9]|1[0-9]|20)\.0|4\.0\.0(?:-beta\.[12]|-rc\.1)?|4\.0\.1(?:-preview\.1)?|5\.0\.0(?:-beta\.[12345678])?)", version):
               raise ValueError("Unexpected release version")
           if publisher != "KazutoHashimoto":
               raise ValueError("Invalid NuGet profile")
           repo = "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP"
           filename = f"SuirenSDK.RDP.{version}.nupkg"
+          if version in ("5.0.0-beta.1", "5.0.0-beta.2", "5.0.0-beta.3", "5.0.0-beta.4", "5.0.0-beta.5", "5.0.0-beta.6", "5.0.0-beta.7", "5.0.0-beta.8", "5.0.0"):
+              import subprocess
+              def api(path):
+                  return json.loads(subprocess.check_output(["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/" + path]))
+              tag = "v" + version
+              release = api("releases/tags/" + tag)
+              expected_prerelease = version != "5.0.0"
+              expected_latest = "v4.0.1" if expected_prerelease else tag
+              if (release["tag_name"] != tag or release["draft"] is not False or release["prerelease"] is not expected_prerelease
+                      or api("commits/" + tag)["sha"] != os.environ["RELEASE_SOURCE"]
+                      or api("releases/latest")["tag_name"] != expected_latest):
+                  raise ValueError("Release state, source or latest version mismatch")
           with urllib.request.urlopen(f"{repo}/releases/download/v{version}/{filename}", timeout=45) as response:
               package = response.read(8 * 1024 * 1024)
           if hashlib.sha256(package).hexdigest() != spec["sha256"]:
@@ -124,3 +136,58 @@ jobs:
           done
           echo 'NuGet indexing not verified. Check the package page before retrying.' >&2
           exit 1
+
+  main-pr:
+    needs: [publish, restore]
+    if: >-
+      github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' &&
+      endsWith(needs.publish.outputs.version, '.0.0') &&
+      !contains(needs.publish.outputs.version, '-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Open a main PR for the verified major release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[1-9][0-9]*\.0\.0$ ]] || exit 0
+          repo="repos/$GITHUB_REPOSITORY"
+          branch="release/main-v$VERSION"
+          ref="refs/heads/$branch"
+
+          # A closed PR is a decision. Re-running the job must not reopen it.
+          prior=$(gh api -X GET "$repo/pulls" -f state=all -f base=main \
+            -f "head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[0].html_url // empty')
+          if [[ -n "$prior" ]]; then
+            echo "Existing PR: $prior"
+            exit 0
+          fi
+          ahead=$(gh api "$repo/compare/main...$GITHUB_SHA" --jq .ahead_by)
+          if [[ "$ahead" == 0 ]]; then
+            echo 'Already in main.'
+            exit 0
+          fi
+
+          # Pin the publication commit. Subsequent development must not enter
+          # this PR, and auto-delete after merge must not remove the dev branch.
+          tip=$(gh api "$repo/git/matching-refs/heads/$branch" |
+            jq -r --arg ref "$ref" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -z "$tip" ]]; then
+            gh api -X POST "$repo/git/refs" -f "ref=$ref" -f "sha=$GITHUB_SHA" --silent
+          elif [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "::error::Refusing to move $branch to a different commit."
+            exit 1
+          fi
+
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          echo "Review: $url/compare/main...$branch" >> "$GITHUB_STEP_SUMMARY"
+          gh api -X POST "$repo/pulls" -f base=main -f "head=$branch" \
+            -f "title=SuirenSDK.RDP $VERSION を main に反映" \
+            -f "body=[v$VERSION]($url/releases/tag/v$VERSION) の実装と発行記録を取り込みます。[nuget.org からの匿名復元と SDK の照合]($url/actions/runs/$GITHUB_RUN_ID) に合格しました。" \
+            --jq .html_url | tee -a "$GITHUB_STEP_SUMMARY"

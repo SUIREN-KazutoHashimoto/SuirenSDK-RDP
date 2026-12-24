@@ -17,22 +17,22 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
     private GraphicsSurfaces? graphics;
     private byte[]? assembly;
     private int position;
-    private readonly List<(uint Version, uint Flags, RdpGraphicsMode Mode)> offered = [];
+    private readonly List<(uint Version, uint Flags)> offered = [];
 
     private byte[] Offer(RdpSessionInfo info)
     {
         offered.Clear();
-        offered.Add(mode == RdpGraphicsMode.RemoteFx ? (0x80004u, 1u, mode) :
-            (0x80004u, 2u, RdpGraphicsMode.Progressive));
+        offered.Add(mode == RdpGraphicsMode.RemoteFx ? (0x80004u, 1u) :
+            (0x80004u, 2u));
         if (mode is RdpGraphicsMode.Avc420 or RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2 &&
             info.Width <= 4096 && info.Height <= 4096 &&
             ((info.Width + 15) & ~15) * ((info.Height + 15) & ~15) <= 4096 * 2304 &&
             (canDecode ?? MediaFoundationAvc.Available)())
         {
-            offered.Add((0x80105, 0x12, RdpGraphicsMode.Avc420));
+            offered.Add((0x80105, 0x12));
             if (mode is RdpGraphicsMode.Avc444 or RdpGraphicsMode.Avc444V2)
-                offered.Add((0xa0002, 2, RdpGraphicsMode.Avc444));
-            if (mode == RdpGraphicsMode.Avc444V2) offered.Add((0xa0100, 0, mode));
+                offered.Add((0xa0002, 2));
+            if (mode == RdpGraphicsMode.Avc444V2) offered.Add((0xa0100, 0));
         }
         return Send(0x12, 2 + offered.Sum(c => c.Version == 0xa0100 ? 24 : 12), w =>
         {
@@ -136,21 +136,24 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
                     uint bits = body.U32();
                     if (length == 16 && body.Take(12).Span.IndexOfAnyExcept((byte)0) >= 0)
                         throw new InvalidDataException("Reserved capability data.");
-                    // MS-RDPEGFX 2.2.3.2 and 3.3.5. The 8.1 confirmation
-                    // specifies the server's selection, not an echo of our flags.
-                    // Do not enable AVC unless we actually offered it. Keep local
-                    // cache and allocation ceilings independent of the response.
-                    int index = offered.FindIndex(c => c.Version == version);
-                    RdpGraphicsMode selected;
-                    if (index >= 0 && offered[index].Flags == bits)
-                        selected = offered[index].Mode;
-                    else if (index >= 0 && version == 0x80105 && (bits & ~0x13u) == 0)
-                        selected = (bits & 0x10) != 0 ? RdpGraphicsMode.Avc420 :
-                            (bits & 1) != 0 ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Progressive;
-                    else
-                        throw new RdpUnsupportedException("Unexpected graphics capability selection. " +
-                            $"Receive=Graphics Check=Capabilities Version=0x{version:X8} Flags=0x{bits:X8}.");
-                    graphics = new(selected);
+                    // MS-RDPEGFX 1.7, 2.2.3.1-4: use the server's confirmed
+                    // flags only for a version offered by this client.
+                    const uint thin = 1, small = 2, avc420 = 0x10, avcDisabled = 0x20;
+                    RdpUnsupportedException Unsupported() => new("Unexpected graphics capability selection. " +
+                        $"Receive=Graphics Check=Capabilities Version=0x{version:X8} Flags=0x{bits:X8}.");
+                    if (!offered.Any(c => c.Version == version)) throw Unsupported();
+                    var fallback = (bits & thin) != 0 ? RdpGraphicsMode.RemoteFx : RdpGraphicsMode.Progressive;
+                    var selected = version switch
+                    {
+                        0x80004 when (bits & ~(thin | small)) == 0 => fallback,
+                        0x80105 when (bits & ~(thin | small | avc420)) == 0 =>
+                            (bits & avc420) != 0 ? RdpGraphicsMode.Avc420 : fallback,
+                        0xa0002 when (bits & ~(small | avcDisabled)) == 0 =>
+                            (bits & avcDisabled) == 0 ? RdpGraphicsMode.Avc444 : fallback,
+                        0xa0100 when bits == 0 => RdpGraphicsMode.Avc444V2,
+                        _ => throw Unsupported()
+                    };
+                    graphics = new(selected, smallCache: (bits & (thin | small)) != 0);
                     events.Enqueue(new RdpGraphicsPipelineReady(version) { Mode = selected });
                 }
                 else if (graphics.Process(type, body, info, ref pixels) is { } frame)
@@ -167,11 +170,16 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
             if (size != 0) emit(Array.Empty<RdpBitmap>(), size, start);
             return send;
         }
+        catch (RdpUnsupportedException error) when (error.Message == "AVC codec not negotiated.")
+        {
+            error.Data[metadataKey] = (commandId, codecId, "AvcNegotiation");
+            throw;
+        }
         catch (InvalidDataException error)
         {
             // Map only fixed local categories and protocol identifiers. Never
             // forward a decoder exception message, packet bytes or coordinates.
-            check = RemoteFx.ProgressiveDiagnostic(error) ?? error.Message switch
+            check = RemoteFx.ProgressiveDiagnostic(error) ?? ClearBitmap.Diagnostic(error) ?? error.Message switch
             {
                 "Invalid NSCodec bitmap." => "NSCodec",
                 "Invalid ClearCodec stream." => "ClearCodec",
@@ -181,12 +189,17 @@ internal sealed class GraphicsChannel(RdpGraphicsMode mode, Func<bool>? canDecod
                 "Unexpected trailing RDP data." => "TrailingData",
                 _ => check
             };
+            error.Data[metadataKey] = (commandId, codecId, check);
             error.Data[detailKey] = $"Receive=Graphics Check={check}" +
                 (commandId.HasValue ? $" Command={commandId}" : "") +
                 (codecId.HasValue ? $" Codec={codecId}" : "") + ".";
             throw;
         }
     }
+
+    private static readonly object metadataKey = new();
+    internal static (int? Command, int? Codec, string Check)? Metadata(Exception error) =>
+        error.Data[metadataKey] as (int?, int?, string)?;
 
     private static readonly object detailKey = new();
     internal static string? Diagnostic(Exception error) => error.Data[detailKey] as string;

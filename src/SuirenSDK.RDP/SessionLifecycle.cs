@@ -43,6 +43,7 @@ public sealed partial class RdpSession
         try
         {
             deactivated = true;
+            diagnostics.Note(RdpDiagnosticKind.Deactivated);
             pressedKeys.Clear();
             pointers = null;
             ResetGraphics(null);
@@ -58,11 +59,13 @@ public sealed partial class RdpSession
         deadline.CancelAfter(options.ConnectTimeout);
         try
         {
-            var demand = await reader.NextActivationAsync(deadline.Token).ConfigureAwait(false);
-            if (demand.Span[2] == 0x17)
+            var demand = await reader.NextActivationAsync(deadline.Token, awaitingDemand: true).ConfigureAwait(false);
+            for (int i = 0; demand.Span[2] == 0x17; i++)
             {
-                share.ReadData(demand); // Preserve a final server disconnect code.
-                throw new InvalidDataException("Expected Demand Active.");
+                // Preserve the terminal code even between Deactivate All and Demand Active.
+                if (share.ReadData(demand).Type != 47 || i >= 4)
+                    throw new InvalidDataException("Expected Demand Active.");
+                demand = await reader.NextActivationAsync(deadline.Token, awaitingDemand: true).ConfigureAwait(false);
             }
             await writeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
             try
@@ -72,6 +75,7 @@ public sealed partial class RdpSession
                     progress).ConfigureAwait(false);
                 ResetGraphics(share.Info);
                 if (share.Info.ReceivePointerUpdates) pointers = new();
+                diagnostics.Activated(share.Info, share.Mcs.Security, true);
                 deactivated = false;
                 return new RdpSessionReactivated(share.Info);
             }

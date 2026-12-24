@@ -7,11 +7,11 @@ public static partial class RdpClient
 {
     public static Task<RdpSession> ConnectAsync(string host, NetworkCredential credential, RdpClientOptions options,
         int port = 3389, IProgress<RdpStage>? progress = null, CancellationToken cancellationToken = default) =>
-        OpenAsync(host, credential, options, port, progress, async (mcs, address, token) =>
+        OpenAsync(host, credential, options, port, progress, async (mcs, address, token, diagnostics) =>
         {
-            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, progress, credential.UserName).ConfigureAwait(false);
-            progress?.Report(RdpStage.SessionActive);
-            return new RdpSession(share, reader, progress, options, host, port);
+            var (share, reader) = await SessionActivation.OpenAsync(mcs, options, address, token, diagnostics, credential.UserName).ConfigureAwait(false);
+            diagnostics.Report(RdpStage.SessionActive);
+            return new RdpSession(share, reader, diagnostics, options, host, port);
         }, cancellationToken);
 }
 
@@ -24,7 +24,11 @@ public sealed partial class RdpSession : IAsyncDisposable
 {
     private volatile ActiveShare share;
     private readonly ShareReader reader;
-    private readonly IProgress<RdpStage>? progress;
+    private readonly ConnectionDiagnostics diagnostics;
+    private IProgress<RdpStage> progress => diagnostics;
+    public Guid CorrelationId => diagnostics.CorrelationId;
+    public RdpFailureReport? FailureReport => diagnostics.Failure;
+    public IReadOnlyList<RdpDiagnosticEvent> GetDiagnosticHistory() => diagnostics.Snapshot();
     private bool receivedData, receivedBitmap, receivedFastPath;
     private PacketReader? fastUpdates;
     private PointerUpdates? pointers;
@@ -70,7 +74,8 @@ public sealed partial class RdpSession : IAsyncDisposable
         ResetGraphics(share.Info);
         if (share.Info.ReceivePointerUpdates) pointers = new();
         this.reader = reader;
-        this.progress = progress;
+        diagnostics = progress as ConnectionDiagnostics ?? new ConnectionDiagnostics(progress, this.options);
+        diagnostics.Activated(share.Info, share.Mcs.Security, false);
     }
 
     /// <summary>Pulls a screen rectangle, optional pointer event or server logon notification. A cancelled partial read closes the session.</summary>
@@ -79,6 +84,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         await readGate.WaitAsync(token).ConfigureAwait(false);
         string receive = "Session", channelCheck = "Unknown";
         int? messageType = null;
+        BitmapCheck? bitmapCheck = null;
         try
         {
             ThrowIfClosed();
@@ -90,16 +96,22 @@ public sealed partial class RdpSession : IAsyncDisposable
                 // Drain one update at a time so a batch cannot multiply the decoded pixel budget.
                 receive = "Frame";
                 messageType = null;
+                bitmapCheck = null;
                 if (fastUpdates is { Remaining: > 0 })
                 {
                     receive = "FastPath";
                     messageType = fastUpdates.PeekByte() & 15;
-                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending, fragments, readOrders) is { } bitmap) DecodeBitmap(bitmap);
+                    diagnostics.Note(RdpDiagnosticKind.Receive, receive: receive, type: messageType);
+                    if (FastPathOutput.ReadUpdate(fastUpdates, pointers, pending, fragments, readOrders, ref bitmapCheck) is { } bitmap)
+                        DecodeBitmap(bitmap, ref bitmapCheck);
                     continue;
                 }
                 fastUpdates = null;
                 if (deactivated)
+                {
+                    receive = "Activation";
                     return await ReactivateAsync(token).ConfigureAwait(false);
+                }
                 var (fastPath, payload, channel) = await reader.NextOutputAsync(token).ConfigureAwait(false);
                 if (!receivedData)
                 {
@@ -118,6 +130,7 @@ public sealed partial class RdpSession : IAsyncDisposable
                         share.Mcs.Channels.GetValueOrDefault("rdpsnd") == channel ? "Audio" :
                         share.Mcs.Channels.GetValueOrDefault("rdpdr") == channel ? "Device" :
                         share.Mcs.Channels.GetValueOrDefault("rail") == channel ? "Rail" : "Unknown";
+                    diagnostics.Note(RdpDiagnosticKind.Receive, receive: channelCheck);
                     await HandleChannelAsync(channel, payload, token).ConfigureAwait(false);
                     continue;
                 }
@@ -143,6 +156,7 @@ public sealed partial class RdpSession : IAsyncDisposable
                 var (type, body) = share.ReadData(payload);
                 receive = "SlowPath";
                 messageType = type;
+                diagnostics.Note(RdpDiagnosticKind.Receive, receive: receive, type: type);
                 switch (type)
                 {
                     case 2:
@@ -153,9 +167,10 @@ public sealed partial class RdpSession : IAsyncDisposable
                             ReadOrders(body, count);
                             break;
                         }
+                        if (update == 2) { BitmapUpdate.ReadPalette(body); break; }
                         if (update == 3) { body.Take(2); body.End(); break; } // graphics synchronization
                         if (update != 1) throw new RdpUnsupportedException("Unsupported graphics update.");
-                        DecodeBitmap(body);
+                        DecodeBitmap(body, ref bitmapCheck);
                         break;
                     case 55 when options.EnableDisplayControl:
                         var monitors = MonitorLayout.Parse(body, Info);
@@ -166,6 +181,12 @@ public sealed partial class RdpSession : IAsyncDisposable
                     case 27:
                         if (pointers is not null) pending.Enqueue(pointers.ReadSlow(body));
                         break;
+                    case 34: // Play Sound. No local beeps advertised or played.
+                        body.Take(8); body.End();
+                        break;
+                    case 45: // MS-RDPBCGR 3.2.5.8.2.2: no local IME integration.
+                        body.Take(10); body.End();
+                        break;
                     case 41: // Keyboard indicators.
                     case 47: // Nonzero error already handled in ReadData.
                         break;
@@ -173,17 +194,26 @@ public sealed partial class RdpSession : IAsyncDisposable
                 }
             }
             var nextEvent = pending.Dequeue();
+            diagnostics.Observe(nextEvent);
             remoteProgram?.Observe(nextEvent);
             return nextEvent;
         }
         catch (Exception error)
         {
-            Abort(error);
+            Abort(error, receive == "Activation" ? RdpFailureOperation.Reactivate : RdpFailureOperation.Receive,
+                receive, messageType, channelCheck, bitmapCheck);
             if (RdpClient.Classify(error) is RdpError category)
             {
                 string? detail = RdpClient.SafeDetail(error);
+                if (RdpWire.ReadCheck(error) is { } check) detail = $"Receive={receive} Check={check}.";
+                if (bitmapCheck.HasValue && category == RdpError.InvalidMessage)
+                    detail = $"Receive={receive} Check={bitmapCheck} Type={messageType}.";
                 if (category == RdpError.InvalidMessage && detail == null)
-                    detail = GraphicsChannel.Diagnostic(error) ?? ChannelAssembly.Diagnostic(error) ??
+                    detail = TextClipboard.Metadata(error) is { } clip
+                        ? $"Receive=VirtualChannel Channel=Clipboard Check={clip.Check} Type={clip.Type}."
+                        : DvcCapabilities.Metadata(error) is { } dvc
+                        ? $"Receive=VirtualChannel Channel=Dynamic Check={dvc.Check} Type={dvc.Type}."
+                        : GraphicsChannel.Diagnostic(error) ?? ChannelAssembly.Diagnostic(error) ??
                         (error.Message switch
                         {
                             "Invalid graphics message size." => "Receive=VirtualChannel Check=GraphicsLength.",
@@ -200,18 +230,18 @@ public sealed partial class RdpSession : IAsyncDisposable
                             _ => null
                         }) ?? (messageType.HasValue
                         ? $"Receive={receive} Type={messageType}." : $"Receive={receive}.");
-                throw new RdpException(category, detail);
+                throw WithReport(new RdpException(category, detail));
             }
             throw;
         }
         finally { readGate.Release(); ReleaseReceivedData(); }
     }
 
-    private void DecodeBitmap(PacketReader body)
+    private void DecodeBitmap(PacketReader body, ref BitmapCheck? check)
     {
         int size = body.Remaining;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var rectangles = BitmapUpdate.Decode(body, Info);
+        var rectangles = BitmapUpdate.Decode(body, Info, ref check);
         foreach (var bitmap in rectangles) orders?.Remember(bitmap);
         EmitRectangles(rectangles, size, start);
     }
@@ -372,7 +402,7 @@ public sealed partial class RdpSession : IAsyncDisposable
         catch (Exception error)
         {
             Abort(error);
-            if (RdpClient.Classify(error) is RdpError category) throw new RdpException(category, (error as RdpUnsupportedException)?.Message);
+            if (RdpClient.Classify(error) is RdpError category) throw WithReport(new RdpException(category, (error as RdpUnsupportedException)?.Message));
             throw;
         }
         finally { ReleaseWriter(); }
@@ -383,13 +413,19 @@ public sealed partial class RdpSession : IAsyncDisposable
         if (Volatile.Read(ref closed) != 0) throw new ObjectDisposedException(nameof(RdpSession));
     }
 
-    private void Abort(Exception error)
+    private RdpException WithReport(RdpException error) => FailureReport?.Attach(error) ?? error;
+
+    private void Abort(Exception error, RdpFailureOperation operation = RdpFailureOperation.Send,
+        string? receive = null, int? type = null, string? channel = null, BitmapCheck? bitmapCheck = null)
     {
-        BeginClose(RdpTermination.From(error));
+        if (!BeginClose(RdpTermination.From(error), error, operation, receive, type, channel, bitmapCheck)) return;
         clipboard.Clear();
         ReleaseReceivedData();
-        share.Mcs.Tunnel?.Dispose();
-        share.Mcs.Stream.Dispose();
+        // Cleanup I/O failures must not replace the first failure observed by the caller.
+        try { share.Mcs.Tunnel?.Dispose(); }
+        catch (Exception cleanup) when (RdpClient.IsCleanupError(cleanup)) { }
+        try { share.Mcs.Stream.Dispose(); }
+        catch (Exception cleanup) when (RdpClient.IsCleanupError(cleanup)) { }
     }
 
     public ValueTask DisconnectAsync()

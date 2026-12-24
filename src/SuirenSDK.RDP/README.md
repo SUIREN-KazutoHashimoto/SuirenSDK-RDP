@@ -1,124 +1,18 @@
-# SuirenSDK.RDP
+# SuirenSDK.RDP 5.0.0
 
-Windows から Windows へ直接接続する .NET 10 用クライアント SDK です。ライブラリには UI、CLI、資格情報の保存機能は含まれません。TLS の証明書検証と Windows SSPI による NLA を使用します。
+Windows 向け .NET 10 RDP クライアント SDK です。GUI と CLI は含みません。既定では TLS 証明書検証と Windows SSPI による NLA を使用します。
 
-## 4.0.1 の対応範囲
+## 4.0.1 からの更新
 
-### 4.0.1　Progressive の差分描画と受信診断
+接続失敗時は `RdpFailureReport.FromException(error)`、セッション中は `session.FailureReport` で最初の障害を取得します。履歴とローカル保存はどちらも既定で無効です。ファイル転送の失敗時は一覧またはチャンクの `Success` と `FailureCode` を確認してください。
 
-RemoteFX Progressive で画質の更新後に差分画像を受け取ると、セッションが切断される場合がある問題を修正しました。描画面ごとに差分の基準を保持し、同一フレームでのタイル共有や、予告された領域数より実際の数が少ない場合に対応します。復号エラー時は `Check=Progressive…` で失敗した処理を確認できます。
+Classic のリサイズ処理を修正し、旧画面の更新が混入せず、512 矩形を超える再描画でも接続が続くことを合成セッションで確認しました。上限は 1 更新 4,096 矩形かつ 4,194,304 画素です。実機での再試験は行っておらず、報告された切断の原因と解消は未確認です。AVC、ClearCodec、Windows のチャネル通知にも互換性修正を含みます。
 
-4.0.1-preview.1 と SDK の実装、公開 API は同じです。
+[受信ループと移行例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.0.0/docs/developer-v5.md)・[診断と保持期限](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.0.0/docs/diagnostics-v5.md)
 
-### 4.0.0　Windows 向け RDP クライアント SDK 4.0
+[過去の版ごとの変更記録](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.0.0-beta.8/src/SuirenSDK.RDP/README.md)
 
-3.0 から、接続プロファイル、複数セッションと復旧、回線品質、GPU への転送、モニター選択、閲覧専用、ペン・タッチ、ファイル転送、PCM 変換、RemoteApp のウィンドウ操作、アプリ専用チャネル、記録とオフライン試験を追加しました。SDK は GUI 非依存で、NuGet は 1 パッケージです。テスト用 CLI は Windows x64・ARM64 向けに分けています。ARM64 はクロスビルドまで、RDS・GPU 実機などは未検証です。[導入と検証の範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1/docs/validation-4.0.md) をご確認ください。
-
-### 4.0.0-rc.1　4.0 の移行手順と最終互換性検査
-
-ClearCodec の NSCodec サブコーデックを追加しました。メインの MCS メッセージチャネルでは、接続中の RTT・帯域測定とハートビートを追加トランスポートの要求と分けて処理します。UDP 確立に失敗した場合も TCP でこれらのメッセージを処理できます。実機での再確認は未完了です。
-
-[4.0 の確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1/docs/validation-4.0.md) に導入、ロールバック、オフライン試験、実機確認項目を掲載しました。CLI の ZIP にも同梱します。パッケージを利用する 3.20.0 のアプリを再コンパイルせず候補版の DLL で実行する検査を加えました。
-
-### 4.0.0-beta.2　描画待ちの集約と連続動作の確認
-
-`RdpPaintQueue` は初回やリサイズ直後にも変更範囲を検査します。画面の一時停止中に大量の更新が来ても保留するのは再描画領域 1 件です。連続試験には受信カウンターと縮小画像の検証を追加しました。`--benchmark` は単色の合成画像で復号・コピーを計測します。実機でのフレームレートを表す数値ではありません。
-
-### 4.0.0-beta.1　Windows ARM64 用の検証 CLI と統合確認
-
-検証用 ZIP に `win-arm64` を追加しました。`win-x64` と同じマネージド DLL を使い、CPU に合わせて起動ファイルを分けています。NuGet は引き続き `SuirenSDK.RDP` 1 パッケージです。ARM64 版はクロスビルド、PE のアーキテクチャ検査、共通 DLL のハッシュ比較までです。ARM64 実機の動作は未検証です。
-
-### 3.20.0　アプリ向けの診断とオフライン試験
-
-`RdpDiagnostics` を進捗コールバックに指定し、任意の間隔で `Observe(session.Sample())` を呼ぶと、.NET の Meter・ActivitySource・EventSource に段階名と転送量・描画量の集計値を記録できます。外部サービスへの送信やログ保存は行いません。`RdpMockSession` ではアプリが用意したイベント列を同じ描画コールバックに渡せます。ネットワーク接続や資格情報を使わず、画面の切替・受信待ち・中断を試せます。
-
-### 3.19.0　静止画の切り出しと同意に基づくフレーム記録
-
-`RdpScreenCapture.Copy` で選択領域の BGRA32 コピーや縮小画像を作成できます。`RdpFrameRecorder` は利用者の同意を受けてアプリが指定した空のストリームに、明示的に渡した画像だけを書き込みます。`RdpFramePlayback` は時刻指定・速度変更・破損検出に対応します。無圧縮の独自形式です。入力イベント・音声は含みません。画像には機密情報が映る可能性があります。保存先の暗号化、記録中の表示、保持期間はアプリで管理してください。
-
-### 3.18.0　アプリ専用の動的仮想チャネル
-
-`RdpClientOptions.ApplicationChannels` に `APP.` で始まる名前を最大 8 件登録すると、サーバーからの開設・データ・終了をイベントとして受け取れます。`SendApplicationDataAsync` に開設イベントを渡して同じチャネルに返信します。1 通は 1 バイトから 64 KiB までです。既定は無効です。厳格な TLS を必須とし、閲覧専用・Remote Credential Guard・UDP との併用はできません。アプリがイベントを処理する仕組みで、外部 DLL は読み込みません。
-
-### 3.17.0　RemoteApp のウィンドウ操作
-
-描画の受信では、サーバーと合意した仮想チャネルのチャンク長（既定 1,600 バイト、上限 16,256 バイト）を使います。単独で完結する DATA_FIRST も処理し、長さや境界が不正な場合は Receive=VirtualChannel に検査箇所を付けます。
-
-AVC420 のネゴシエーションで、広告済みの RDPGFX 8.1 をサーバーが異なるキャッシュ設定や AVC 無効で確定した場合も、確定した描画方式を通知します。未提示のバージョンや不明なフラグは拒否し、失敗時は Version と Flags を表示します。
-
-`RemoteWindows` は受信済みの部分更新を統合した一覧です。起動応答が成功した後、一覧から選んだウィンドウへ `ControlRemoteWindowAsync` でアクティブ化・最小化・最大化・復元を、`MoveRemoteWindowAsync` で位置と大きさを要求できます。結果は次のサーバー通知で確認します。閉じたウィンドウや更新前の参照は拒否します。公開済みの別名 1 件が対象で、RDS 実機では未検証です。
-
-### 3.16.0　接続ポリシーと証明書情報
-
-`RdpConnectionPolicy` と `ConnectAuthorizedAsync` で接続先とポート、Kerberos、デバイス転送を資格情報の取得前に検証できます。資格情報はアプリのプロバイダーから接続時だけ受け取ります。`PeerCertificate` で接続後に証明書の有効期間と SHA-256 を参照できます。RD Gateway は `ClientCertificate` でクライアント証明書を選べます。Windows 資格情報ストアの自動読み取り、署名付き .rdp の検証、自動 SSO は含みません。Remote Credential Guard には別途 OS 側のプロバイダーが必要です。
-
-### 3.15.0　プロキシと接続アドレスの選択
-
-`RdpGatewayOptions.Proxy` から HTTP CONNECT、HTTPS、SOCKS5 の各プロキシを指定できます。プロキシの URI 内の資格情報や自動的な直接接続への切り替えは許可しません。`AddressMode` は直接接続時に IPv4 専用・IPv6 専用を選べます。`Gateway.ServerCertificateSha256` は標準 TLS 検証に加えてゲートウェイ側証明書を照合します。接続先の証明書の設定とは独立しています。
-
-### 3.14.0　PCM 音声の遅延・音量・ジッター制御
-
-`RdpAudioPlayout` は受信した 16 ビット PCM を順序通りに保持し、到着間隔の揺れに合わせて再生開始の待ち時間を調整します。`TryTake` の再生結果はアプリの出力先へ渡し、元のブロックを順番に `ConfirmAudioAsync` で確認します。`RdpPcmGain.Apply` は録音と再生の両方に使える音量調整とミュートです。`RdpPcmConverter` は音声向けにモノラルとステレオ、8～48 kHz のサンプルレートを変換します。SDK は OS のデバイスを操作しません。計測はローカルのバッファ遅延で、圧縮コーデック・動画リダイレクトは含みません。
-
-### 3.13.0　外部デバイスの要求管理と LPT
-
-`EnableParallelPort` で COM1 とは独立した LPT1 の仮想ポートを選択できます。読み書きと制御は `RdpDeviceRequest` で通知します。`RdpDeviceDispatcher` は操作ごとのハンドラーをアプリが登録した場合だけ呼び、未登録または拒否の場合は拒否応答を返します。物理 USB デバイスやドライバー、スマートカードを自動操作しません。汎用 USB 転送は含みません。
-
-### 3.12.0　選択したファイルの共有と印刷制限
-
-`RdpReadOnlyDrive.FromStreamsAsync` にアプリで選択したファイルを渡し、ディレクトリを自動探索せずに共有できます。`AllowSnapshotEdits` を指定すると既存ファイルの範囲内だけ、接続単位のメモリコピーへの書き込みを認めます。`RdpDriveEdit` が変更を通知し、元のファイルは書き換えません。印刷はテキスト用の仮想キューで `MaximumPrintJobBytes` を設定できます。Easy Print と OS の物理ドライブ全体の転送は対象外です。
-
-### 3.11.0　複数ファイルとストリーミング受信
-
-`OfferClipboardFilesAsync` は明示した通常ファイルを最大128件、合計16 MiBまでまとめて提示します。`RdpClipboardDownload` は受信イベントを `AppendAsync` でアプリ指定のストリームへ書き込み、進捗と SHA-256 を返します。`RequestNextAsync` で次の範囲を要求し、中止時には `CancelClipboardFileRequestAsync` を呼びます。`ResumeAsync` は既知の SHA-256 と部分保存したストリームを受け取り、保存済みの先頭部分も含めて検証します。受信は各 4 GiB未満です。保存先やローカルのパスは SDK が選びません。フォルダー単位の転送は対象外です。
-
-### 3.10.0　クリップボードの方向と形式の制限
-
-`ClipboardPolicy` の `Send` と `Receive` を別々に設定できます。テキスト・画像・HTML・RTF・ファイルの各形式は、従来の有効化設定と方向別の許可が両方ある場合だけ使えます。`MaximumFileBytes` と `FileExtensions` で送受信を制限できます。ローカルのクリップボードを自動で読み書きしません。
-
-### 3.9.0　マルチタッチ、筆圧、IME と 1080p AVC の余白処理
-
-`EnableTouchInput` を明示して `RdpTouchReady` を受信後に `SendTouchFrameAsync` を使えます。各フレームには継続中の全指を含めます。最大 10 点、RDPEI 2.0 では `SendPenAsync` で 1 本のペンの筆圧・傾き・回転・ボタン・消しゴムを転送できます。`RdpImeComposition` で未確定入力をローカルに保ち、確定結果だけを Unicode で送信できます。試験機能で、実際のタッチデバイスとの相互運用は未確認です。
-
-1920×1080 の映像を 1920×1088 で符号化した場合など、H.264 の最終マクロブロック内の右端・下端の余白を扱います。セッション確立後の `InvalidMessage` に、`Receive=FastPath` や `Receive=Graphics` といった受信箇所と、判別できた場合はコマンドやコーデックの番号が付きます。画面内容は含みません。
-
-### 3.8.0　閲覧専用モードと入力制御
-
-`ViewOnly = true` またはテスト CLI の `--view --view-only` で接続するとキーボードとマウスを送りません。`BlockWindowsKeys` は拡張スキャンコードの左右 Windows キーを遮断します。`RdpPointerTracker` は相対移動と高精度スクロールの端数を蓄積して RDP 座標に変換します。相対移動はクライアント側で絶対座標に変換する方式です。閲覧専用モードではクリップボード、機器転送、マイク、RemoteApp は利用できません。
-
-### 3.7.0　モニター選択と証明書確認の診断
-
-`RdpDisplays.Enumerate()` は Windows のモニター配置、回転、拡大率を取得します。`WatchAsync` は初回と変更時に通知します。`Select` に使用するモニターを主画面から順に渡すと、座標を補正した配置を `RequestMonitorLayoutAsync` に渡せます。`RdpDisplays.CopyMonitor` ではサーバーが確定した配置から画面を切り出せます。自動送信や OS の設定変更は行いません。`RdpViewport` には縦横比を固定しない表示を追加しました。
-
-`EnableReliableUdp` を選んでも最初の TCP 接続で `OnSelfSignedCertificate` を登録できます。追加の UDP 経路では標準の証明書検証と元の証明書の一致が必要です。証明書エラーには `CertificatePrompt` が付きます。`Strict` は例外確認なし、`Ineligible` は確認条件を満たさない場合、`HandlerFailed` はアプリの確認処理の失敗です。確認処理の例外やアカウント名は含めません。 署名、期限、証明書の用途などの確認を省略しません。
-
-### 3.6.0　自動表示設定での接続確立と AVC444 v2 の色復元
-
-画面の自動設定でモニター配置通知の送信元 ID が 0 の場合に `FastPathOutputAdvertised` の直後で `InvalidMessage` になる問題を修正しました。接続確立の途中で止まった場合は、進捗と `Activation`・`Check`・`PduType` で段階を確認できます。サーバーの同期、協調、制御許可、Font Map がそろうまで接続完了にはしません。
-
-試験機能 `RdpGraphicsMode.Avc444V2` は RDPEGFX 10.1 と従来の方式を提示します。テスト CLI は `--gfx-avc444v2` です。Media Foundation が利用可能でサーバーの選択が一致した場合に、補助フレームから色差を復元します。実機映像での互換性と処理速度は未確認です。
-
-### 3.5.0　Direct3D テクスチャへの描画
-
-Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA の Direct3D 11 テクスチャへ転送できます。`TryPresent` の同期コールバック中だけ、借用した ID3D11Texture2D とデバイスを使用できます。ハードウェアが使えない場合は WARP を試し、失敗時は false を返して元の CPU バッファを残します。D3D12 アプリ向けには D3D11On12 での作成に対応します。圧縮画像の復号から表示までの完全なゼロコピーは未対応です。
-
-### 3.4.0　通信品質の計測と描画レート制御
-
-`session.ConnectionQuality` は Windows 直結時の TCP 往復時間と、利用可能なら信頼性付き UDP のデータグラム送信数・再送数を返します。取得不能な値は null です。再送割合は損失率の推定値ではありません。`RdpSessionSample.TryMeasureSince` の実効転送量と合わせ、`RdpPaintQueue.TryTakeAtRate` に `RecommendedFramesPerSecond` を渡すと回線状況に応じて描画を間引けます。`ReceiveBytesPerSecond` は TLS 内の主経路で受け取るアプリデータに上限を設定します。追加 UDP 経路との併用はできません。
-
-### 3.3.0　通信復旧と再接続
-
-`RdpSessionManager.RecoverAsync` を通信断またはタイムアウト後に呼ぶと、ネットワーク復帰を待って同じ接続先へ接続します。VPN やスリープ復帰時には `RdpRecoveryPolicy.WaitForNetworkAsync` にアプリの準備完了処理を渡せます。自動再試行は認証前の TCP 確立だけです。`TcpRetryCount` と `TcpRetryDelay` は回数と初回待ち時間を指定します。再接続先で既存のデスクトップに戻れるかはサーバーの設定によります。
-
-### 3.2.0　複数セッションの管理と描画の一時停止
-
-`RdpSessionManager(capacity)` で登録枠を設定できます。`OpenBatchAsync` は指定した接続処理を上限付きで実行し、全件成功後にまとめて登録します。失敗・中断時には今回の接続を閉じます。`RemoveBatchAsync` で選択した接続だけを閉じられます。`Uptime` と `InputIdleTime` はクライアント側の経過時間です。`RdpPaintQueue` で受信を継続したまま描画を止め、再開時に更新領域を取り出せます。
-
-### 3.1.0　接続プロファイル
-
-`RdpProfile.Load` は Windows の .rdp と JSON の接続先、ポート、解像度、色深度を読み込みます。テンプレートは第 2 引数で指定できます。クライアント名とキーボード配列は JSON で保存できます。`ToOptions()` で設定を検証し、接続前に `Host` と `Port` を利用者が確認してください。対象外の .rdp 項目は破棄し、ゲートウェイ必須や署名付きのファイルは直接接続に変換しません。資格情報、転送設定、証明書例外を取り込みません。
-
-[移行と確認手順](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v4.0.1/docs/validation-4.0.md) に、3.x からの移行、配布物の検査、テスト用 CLI の使い方と未検証の範囲をまとめています。
+## 機能の選択
 
 Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Gateway 経由の接続、TLS、NLA、単一画面と接続後のモニター配置変更を扱います。初期の実機試験に続いて合成プロトコル試験、ループバック、Windows の描画テストと別プロジェクトからのパッケージ利用試験を行っています。AD 環境の運用投入や追加機能の実機互換性の確認は残っています。
 
@@ -271,4 +165,4 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。複数の場合は `OfferClipboardFilesAsync` に最大 128 件、合計 16 MiB 以下を指定します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v4.0.1)
+[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v5.0.0)

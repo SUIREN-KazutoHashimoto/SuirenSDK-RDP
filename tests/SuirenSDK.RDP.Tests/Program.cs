@@ -1,5 +1,10 @@
 using SuirenSDK.RDP;
 
+if (args is ["--classic-repaint"])
+{
+    Environment.ExitCode = await SessionTests.ClassicRepaintAsync() == 0 ? 0 : 1;
+    return;
+}
 if (args is ["--print-api"])
 {
     Console.Write(PublicApi.Snapshot());
@@ -18,6 +23,20 @@ if (args is not ([] or ["--viewer-smoke"] or ["--benchmark"] or ["--soak"] or
     return;
 }
 PublicApi.Verify();
+ClassicBench.Verify();
+if (await SessionTests.ClassicRepaintAsync() != 0) throw new Exception("Classic repaint regression");
+await SessionTests.ClassicRepaintChecksAsync();
+await SessionTests.ResizeBitmapAsync(stale:true);
+await SessionTests.ResizeBitmapAsync(stale:false);
+await SessionTests.ResizeBitmapAsync(stale:false, fragmented:true);
+await SessionTests.ResizeBitmapChecksAsync();
+if (args is ["--benchmark"])
+{
+    await ClassicBench.RunAsync(false);
+    await ClassicBench.RunAsync(true);
+}
+await FailureReportTests.RunAsync();
+await DiagnosticBoundaryTests.RunAsync();
 Feature400beta2Tests.Run();
 Feature400beta1Tests.Run();
 await Feature3200Tests.Run();
@@ -35,6 +54,8 @@ Feature390Tests.Run();
 await Feature380Tests.Run();
 Feature370Tests.Run();
 Feature360Tests.Run();
+GraphicsCacheTests.Run();
+GraphicsBeta2Tests.Avc();
 Feature350Tests.Run();
 await Feature340Tests.Run();
 await Feature330Tests.Run();
@@ -94,6 +115,8 @@ await DisplayTests.RunAsync();
 await InputTests.RunAsync();
 await GraphicsTests.RunAsync(args is ["--benchmark"]);
 await ChannelTests.RunAsync();
+await SessionTests.DvcInitializationAsync();
+await SessionTests.WindowsInteropAsync();
 await MonitorTests.RunAsync();
 await AudioTests.RunAsync();
 await ManagerTests.RunAsync();
@@ -101,6 +124,7 @@ await PresenterTests.RunAsync();
 await NetworkConditionTests.RunAsync();
 await GraphicsChannelTests.RunAsync();
 await PipelineInteropTests.RunAsync();
+await GraphicsBeta2Tests.ClearAsync();
 AvcTests.Run();
 await ReliableUdpTests.RunAsync();
 await GatewayTests.RunAsync();
@@ -109,6 +133,7 @@ await DeviceTests.RunAsync();
 await GuardTests.RunAsync();
 await ClipboardTests.RunAsync();
 await ClipboardTransferTests.RunAsync();
+await ClipboardReceiveTests.RunAsync();
 var duration = args switch
 {
     ["--soak-day"] => TimeSpan.FromHours(24),
