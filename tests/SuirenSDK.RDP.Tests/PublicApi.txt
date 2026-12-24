@@ -523,8 +523,22 @@ sealed SuirenSDK.RDP.RdpClipboardPolicy : System.Object
   Boolean Equals(SuirenSDK.RDP.RdpClipboardPolicy) [other]
   Boolean Equals(System.Object) [obj]
   Int32 GetHashCode() []
+  Int32 MaximumReceiveImageBytes init
+  Int32 MaximumSendImageBytes init
+  Int32 get_MaximumReceiveImageBytes() []
+  Int32 get_MaximumSendImageBytes() []
   Int64 MaximumFileBytes init
+  Int64 MaximumReceiveFileBytes init
+  Int64 MaximumReceiveTotalFileBytes init
+  Int64 MaximumSendFileBytes init
+  Int64 MaximumSendTotalFileBytes init
+  Int64 MaximumTreeBytes init
   Int64 get_MaximumFileBytes() []
+  Int64 get_MaximumReceiveFileBytes() []
+  Int64 get_MaximumReceiveTotalFileBytes() []
+  Int64 get_MaximumSendFileBytes() []
+  Int64 get_MaximumSendTotalFileBytes() []
+  Int64 get_MaximumTreeBytes() []
   SuirenSDK.RDP.RdpClipboardKinds Receive init
   SuirenSDK.RDP.RdpClipboardKinds Send init
   SuirenSDK.RDP.RdpClipboardKinds get_Receive() []
@@ -536,6 +550,13 @@ sealed SuirenSDK.RDP.RdpClipboardPolicy : System.Object
   Void .ctor() []
   Void set_FileExtensions(System.String) [value]
   Void set_MaximumFileBytes(Int64) [value]
+  Void set_MaximumReceiveFileBytes(Int64) [value]
+  Void set_MaximumReceiveImageBytes(Int32) [value]
+  Void set_MaximumReceiveTotalFileBytes(Int64) [value]
+  Void set_MaximumSendFileBytes(Int64) [value]
+  Void set_MaximumSendImageBytes(Int32) [value]
+  Void set_MaximumSendTotalFileBytes(Int64) [value]
+  Void set_MaximumTreeBytes(Int64) [value]
   Void set_Receive(SuirenSDK.RDP.RdpClipboardKinds) [value]
   Void set_Send(SuirenSDK.RDP.RdpClipboardKinds) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardPolicy, SuirenSDK.RDP.RdpClipboardPolicy) [left, right]
@@ -568,6 +589,39 @@ sealed SuirenSDK.RDP.RdpClipboardText : SuirenSDK.RDP.RdpEvent
   Void set_Text(System.String) [value]
   static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
   static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardText, SuirenSDK.RDP.RdpClipboardText) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardTreeEntry : System.Object
+  Boolean IsDirectory
+  Boolean get_IsDirectory() []
+  SuirenSDK.RDP.RdpClipboardFile File
+  SuirenSDK.RDP.RdpClipboardFile get_File() []
+  System.String RelativePath
+  System.String get_RelativePath() []
+sealed SuirenSDK.RDP.RdpClipboardTreeList : SuirenSDK.RDP.RdpEvent
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardTreeList]
+  implements System.IEquatable`1[SuirenSDK.RDP.RdpEvent]
+  Boolean Equals(SuirenSDK.RDP.RdpClipboardTreeList) [other]
+  Boolean Equals(SuirenSDK.RDP.RdpEvent) [other]
+  Boolean Equals(System.Object) [obj]
+  Boolean Success
+  Boolean get_Success() []
+  Int32 GetHashCode() []
+  SuirenSDK.RDP.RdpClipboardTreeList <Clone>$() []
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardTreeEntry] Entries
+  System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardTreeEntry] get_Entries() []
+  System.String FailureCode init
+  System.String ToString() []
+  System.String get_FailureCode() []
+  static Boolean op_Equality(SuirenSDK.RDP.RdpClipboardTreeList, SuirenSDK.RDP.RdpClipboardTreeList) [left, right]
+  static Boolean op_Inequality(SuirenSDK.RDP.RdpClipboardTreeList, SuirenSDK.RDP.RdpClipboardTreeList) [left, right]
+sealed SuirenSDK.RDP.RdpClipboardTreeUpload : System.Object
+  Boolean IsDirectory
+  Boolean get_IsDirectory() []
+  System.ReadOnlyMemory`1[System.Byte] Content
+  System.ReadOnlyMemory`1[System.Byte] get_Content() []
+  System.String RelativePath
+  System.String get_RelativePath() []
+  static SuirenSDK.RDP.RdpClipboardTreeUpload Directory(System.String) [relativePath]
+  static SuirenSDK.RDP.RdpClipboardTreeUpload File(System.String, System.ReadOnlyMemory`1[System.Byte]) [relativePath, content]
 sealed SuirenSDK.RDP.RdpClipboardUpload : System.Object
   implements System.IEquatable`1[SuirenSDK.RDP.RdpClipboardUpload]
   Boolean Equals(SuirenSDK.RDP.RdpClipboardUpload) [other]
@@ -1902,11 +1956,13 @@ sealed SuirenSDK.RDP.RdpSession : System.Object
   System.Threading.Tasks.ValueTask OfferClipboardFileAsync(System.String, System.ReadOnlyMemory`1[System.Byte], System.Threading.CancellationToken) [name, data, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardFilesAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardUpload], System.Threading.CancellationToken) [files, token=default]
   System.Threading.Tasks.ValueTask OfferClipboardTextAsync(System.String, System.Threading.CancellationToken) [text, token=default]
+  System.Threading.Tasks.ValueTask OfferClipboardTreeAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpClipboardTreeUpload], System.Threading.CancellationToken) [entries, token=default]
   System.Threading.Tasks.ValueTask ReleasePressedKeysAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestClipboardDataAsync(SuirenSDK.RDP.RdpClipboardFormat, System.Threading.CancellationToken) [format, token=default]
   System.Threading.Tasks.ValueTask RequestClipboardFileChunkAsync(SuirenSDK.RDP.RdpClipboardFile, Int64, Int32, System.Threading.CancellationToken) [file, offset, count=65536, token=default]
   System.Threading.Tasks.ValueTask RequestClipboardFilesAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestClipboardTextAsync(System.Threading.CancellationToken) [token=default]
+  System.Threading.Tasks.ValueTask RequestClipboardTreeAsync(System.Threading.CancellationToken) [token=default]
   System.Threading.Tasks.ValueTask RequestDesktopResizeAsync(Int32, Int32, Int32, System.Threading.CancellationToken) [width, height, desktopScalePercent=100, token=default]
   System.Threading.Tasks.ValueTask RequestMonitorLayoutAsync(System.Collections.Generic.IReadOnlyList`1[SuirenSDK.RDP.RdpMonitor], System.Threading.CancellationToken) [monitors, token=default]
   System.Threading.Tasks.ValueTask RequestRefreshAsync(System.Threading.CancellationToken) [token=default]

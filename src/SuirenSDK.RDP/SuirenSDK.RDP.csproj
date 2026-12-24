@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>5.0.0</Version>
-    <PackageReleaseNotes>Structured failure reports and opt-in diagnostics. Classic resize and tiled bitmap fixes, AVC and ClearCodec interoperability, Windows channel and clipboard file handling. Resize regressions verified synthetically. Live resize and transport loss remain unconfirmed.</PackageReleaseNotes>
+    <Version>5.1.0-beta.1</Version>
+    <PackageReleaseNotes>Opt-in clipboard folder transfer and configurable directional CF_DIB and file limits. Default 4 MiB per image, 16 MiB per file offer. No huge-file negotiation. Live Windows Explorer interoperability pending.</PackageReleaseNotes>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for Windows and .NET 10. TLS, NLA, direct connections, RD Gateway, session management, display updates, input and opt-in virtual channels.</Description>
     <PackageTags>rdp;windows;remote-desktop;client</PackageTags>

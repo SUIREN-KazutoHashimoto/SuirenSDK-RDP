@@ -1,13 +1,17 @@
-# SuirenSDK.RDP 5.0.0
+# SuirenSDK.RDP 5.1.0-beta.1
 
 Windows アプリにリモートデスクトップの接続、描画、入力を組み込むための .NET 10 SDK です。直接 TCP と RD Gateway 経由の接続に対応します。GUI はアプリ側で実装します。Windows x64・ARM64 用の CLI と簡易ビューアーは検証用です。
+
+## ベータ版の変更
+
+[フォルダ転送](docs/clipboard-folders.md)と[画像・ファイル転送の方向別上限](docs/clipboard-limits.md)を追加しました。画像は送受信ごとに、ファイルは単体・合計をそれぞれ送受信ごとに設定できます。既定の上限と従来の単一階層 API は維持します。[リリースノートと未確認事項](docs/release-5.1.0-beta.1.md)を参照してください。
 
 ## 導入と移行
 
 nuget.org への反映後、対象プロジェクトで実行します。
 
 ```powershell
-dotnet add package SuirenSDK.RDP --version "[5.0.0]" --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version "[5.1.0-beta.1]" --source https://api.nuget.org/v3/index.json
 ```
 
 | 目的 | 読む資料 |
@@ -169,7 +173,7 @@ Windows 用の `RdpGpuSurface` で `RdpDesktopBuffer` の更新領域を BGRA �
 | 複数接続 | `RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。 |
 | 音声 | `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。 |
 | モニター | `EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。 |
-| クリップボード | クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。 |
+| クリップボード | クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルとフォルダ内のファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。 |
 | 日本語入力とマウス | `RdpJapaneseKeys` に変換・無変換・かな・円記号などのスキャンコードを用意しました。`SendKeyChordAsync` は 1〜16 キーをまとめて送り、すでに押されていたキーを維持します。フォーカスを失ったら `ReleasePressedKeysAsync` で解放できます。`SendCommittedTextAsync` は最大 4096 UTF-16 コード単位の確定文字列を検証してからサロゲートペアを維持して分割送信します。送信途中のキャンセルでは一部が届いている場合があります。`SupportsExtendedMouse` が有効なときは X1/X2 を送れます。`SendScrollAsync` は Windows の符号付き 16 ビットのホイール量を扱います。 |
 | 画像の展開 | `EnableMultifragmentUpdates` はサーバーが対応する場合に 4 MiB までの fast-path 分割更新を受信します。`EnableDrawingOrders` は 24/32 bpp で Order 能力を交換した場合に OpaqueRect、MemBlt、Rev.1 の一時キャッシュを有効にします。どちらも既定は無効です。有効時も描画結果は `RdpBitmap` で届きます。`session.GraphicsStatistics` は累積の矩形数・画素数・画像や描画命令の本体バイト数・デコード時間です。ネットワーク待ちや GUI 描画時間は含みません。 |
 | 切断と再接続 | `RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 初回の間隔から倍増する待ち時間（既定で 250・500・1000 ミリ秒）で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。 |
@@ -410,7 +414,7 @@ SDK では接続前に `RdpClientOptions.ClientName` を指定します。RDP �
 
 SDK で `EnableClipboardText = true` を指定した接続に限り、Unicode テキストの形式通知、要求、提供を扱います。OS のクリップボードを読み書きする処理は含みません。利用者のコピー・貼り付け操作に合わせてアプリから明示的に呼び出します。[利用方法](src/SuirenSDK.RDP/README.md) を参照してください。CLI では無効です。
 
-画像・HTML・RTF の上限は各 4 MiB です。データは Windows の形式に従うバイト列として扱います。受信データは信頼せず、妥当性を検証してからアプリ側で使用してください。ファイルの送信は 1 回に 1 件、最大 16 MiB のバッファです。受信は一覧から選んだファイルを最大 1 MiB ごとに要求します。CLI はこれらの機能を有効にしません。
+画像は既定で 4 MiB、構成により最大 64 MiB です。HTML・RTF は各 4 MiB です。データは Windows の形式に従うバイト列として扱います。受信データは信頼せず、妥当性を検証してからアプリ側で使用してください。ファイルは 1 回にフォルダを含め最大 128 件、送信合計は既定 16 MiB、構成により最大 64 MiB です。受信は一覧から選んだファイルを最大 1 MiB ごとに要求します。CLI はこれらの機能を有効にしません。
 
 ## 複数画面とサイズ変更
 

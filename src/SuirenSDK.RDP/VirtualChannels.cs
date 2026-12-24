@@ -1,10 +1,10 @@
 namespace SuirenSDK.RDP;
 
 // MS-RDPBCGR 2.2.6.1. One bounded assembly per negotiated channel.
-internal sealed class ChannelAssembly(int maxBytes = 65536)
+internal sealed class ChannelAssembly(int maxBytes = 65536, TextClipboard? clipboard = null)
 {
     private byte[]? buffer;
-    private int offset;
+    private int offset, expected, responseLimit;
 
     internal const int DefaultChunk = 1600, MaxChunk = 16256;
     private static readonly object detailKey = new();
@@ -21,25 +21,35 @@ internal sealed class ChannelAssembly(int maxBytes = 65536)
                 $"Limit={chunkLimit} Total={length} Flags=0x{flags:X8}.";
             return error;
         }
-        if (length == 0 || length > maxBytes) throw Invalid("MessageSize");
+        bool first = (flags & 1) != 0;
+        if (first) responseLimit = clipboard?.PendingResponseLimit ?? 0;
+        if (length == 0 || (length > maxBytes && (responseLimit == 0 || length > responseLimit + 12))) throw Invalid("MessageSize");
         if (p.Remaining < 1 || p.Remaining > chunkLimit || chunkLimit is < DefaultChunk or > MaxChunk)
             throw Invalid("ChunkSize");
         // MS-RDPBCGR 2.2.6.1.1: ignore CHANNEL_FLAG_SHADOW_PERSISTENT.
         if ((flags & ~0x93u) != 0) throw Invalid("Flags");
-        if ((flags & 1) != 0)
+        if (first)
         {
             if (buffer is not null) throw Invalid("Overlap");
-            buffer = new byte[length];
+            expected = (int)length;
             offset = 0;
         }
-        if (buffer is null || buffer.Length != length || p.Remaining > buffer.Length - offset)
+        if ((!first && buffer is null) || expected != length || p.Remaining > expected - offset)
             throw Invalid("Length");
-        var data = p.Take(p.Remaining);
-        data.Span.CopyTo(buffer.AsSpan(offset));
-        offset += data.Length;
-        if ((offset == buffer.Length) != ((flags & 2) != 0))
-            throw Invalid("Boundary");
-        if (offset < buffer.Length) return null;
+        int end = offset + p.Remaining;
+        if ((end == expected) != ((flags & 2) != 0)) throw Invalid("Boundary");
+
+        // A peer's length declaration must not reserve an entire large image. Keep a
+        // small first window and grow only with actual bytes. Include header/trailer
+        // space in each window to avoid an extra copy at power-of-two payload sizes.
+        buffer ??= new byte[clipboard is null ? expected : Math.Min(expected, 16384 + 12)];
+        if (end > buffer.Length)
+            Array.Resize(ref buffer, Math.Min(expected, checked((buffer.Length - 12) * 2 + 12)));
+        p.Take(p.Remaining).Span.CopyTo(buffer.AsSpan(offset));
+        if (clipboard is not null && offset < 8 && end >= 8)
+            TextClipboard.ValidateHeader(buffer, expected, responseLimit);
+        offset = end;
+        if (offset < expected) return null;
         var message = buffer;
         buffer = null;
         return message;
@@ -90,7 +100,8 @@ public sealed partial class RdpSession
             {
                 bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
                 bool device = devices is not null && share.Mcs.Channels.TryGetValue("rdpdr", out int deviceId) && deviceId == id;
-                assemblies[id] = assembly = new(rich ? TextClipboard.MaxMessage : device ? 65536 + 56 : 65536);
+                assemblies[id] = assembly = rich ? new(TextClipboard.MaxMessage, clipboard)
+                                                 : new(device ? 65536 + 56 : 65536);
             }
             if (assembly.Append(fragment,share.ChannelChunkSize) is not { } complete) return;
             data = complete;

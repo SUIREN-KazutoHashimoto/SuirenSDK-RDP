@@ -24,10 +24,14 @@ public sealed partial class RdpSession
 
 internal sealed partial class TextClipboard
 {
-    internal const int MaxData = 4 * 1024 * 1024;
+    internal const int MaxData = RdpClipboardPolicy.DefaultDataBytes;
     private const uint HtmlId = 0xc001, RichId = 0xc002, FileId = 0xc003;
     private readonly RdpClientOptions options;
-    private sealed record OfferBytes(uint Id, byte[] Data);
+    // Hold one immutable, framed snapshot. Repeated peer requests reuse the same bytes.
+    private sealed record OfferBytes(uint Id, byte[] Response);
+    // Read by channel assembly outside writeGate. Zero means no outstanding data request.
+    private volatile int pendingResponseLimit;
+    internal int PendingResponseLimit => pendingResponseLimit;
     private volatile OfferBytes? binary;
     private uint html, rich, list;
     private bool dib, streamFiles, requestingList;
@@ -99,8 +103,8 @@ internal sealed partial class TextClipboard
             RdpClipboardFormat.RichText when CanSend(RdpClipboardKinds.RichText) && options.EnableClipboardRichText && longNames => (RichId, "Rich Text Format"),
             _ => throw new RdpException(RdpError.Unsupported)
         };
-        if (!ValidSize(format, data.Length)) throw new ArgumentOutOfRangeException(nameof(data));
-        var copy = data.ToArray();
+        if (!ValidSize(format, data.Length, sending: true)) throw new ArgumentOutOfRangeException(nameof(data));
+        var copy = Pdu(5, 1, data.Span);
         StartOffer();
         binary = new(id, copy);
         return Advertise(id, name);
@@ -112,8 +116,11 @@ internal sealed partial class TextClipboard
         w.Write(longNames ? Utf16.GetBytes(name + "\0") : new byte[32]);
     }));
 
-    private static bool ValidSize(RdpClipboardFormat format, int size) =>
-        size >= (format == RdpClipboardFormat.Dib ? 12 : 1) && size <= MaxData;
+    internal bool ValidSize(RdpClipboardFormat format, int size, bool sending) =>
+        format == RdpClipboardFormat.Dib
+            ? size >= 12 && size <= (sending ? options.ClipboardPolicy.MaximumSendImageBytes
+                                            : options.ClipboardPolicy.MaximumReceiveImageBytes)
+            : size is >= 1 and <= MaxData;
 
     internal byte[] RequestData(RdpClipboardFormat? format)
     {
@@ -128,6 +135,7 @@ internal sealed partial class TextClipboard
         invalidated = false;
         requesting = format;
         requestingList = format is null;
+        pendingResponseLimit = format == RdpClipboardFormat.Dib ? options.ClipboardPolicy.MaximumReceiveImageBytes : MaxData;
         return Pdu(4, 0, RdpWire.Build(w => w.Write(id)));
     }
 
@@ -137,14 +145,21 @@ internal sealed partial class TextClipboard
         {
             requestingList = false;
             descriptors = [];
-            string? failure = ok ? ParseFiles(p) : invalidated ? "OfferChanged" : "RemoteRejected";
-            events.Enqueue(new RdpClipboardFileList(failure == null, Array.AsReadOnly(descriptors))
-                { FailureCode = failure });
+            bool tree = requestingTree;
+            requestingTree = false;
+            RdpClipboardTreeEntry[] nodes = [];
+            string? failure = ok ? ParseFiles(p, tree, out nodes) : invalidated ? "OfferChanged" : "RemoteRejected";
+            if (tree)
+                events.Enqueue(new RdpClipboardTreeList(failure == null, Array.AsReadOnly(nodes))
+                    { FailureCode = failure });
+            else
+                events.Enqueue(new RdpClipboardFileList(failure == null, Array.AsReadOnly<RdpClipboardFile>(descriptors!))
+                    { FailureCode = failure });
             return;
         }
         var format = requesting!.Value;
         requesting = null;
-        if (ok && !ValidSize(format, p.Remaining)) throw new InvalidDataException("Invalid clipboard format length.");
+        if (ok && !ValidSize(format, p.Remaining, sending: false)) throw new InvalidDataException("Invalid clipboard format length.");
         events.Enqueue(new RdpClipboardData(format, ok, ok ? p.Take(p.Remaining) : default));
     }
 }

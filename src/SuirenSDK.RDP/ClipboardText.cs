@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace SuirenSDK.RDP;
@@ -77,12 +78,36 @@ internal sealed partial class TextClipboard
         invalidated = false;
         requesting = null;
         requestingList = false;
+        pendingResponseLimit = MaxData;
         return Pdu(4, 0, [13, 0, 0, 0]);
     }
 
     private static readonly object metadataKey = new();
     internal static (int? Type, string Check)? Metadata(Exception error) =>
         error.Data[metadataKey] as (int?, string)?;
+
+    // Only the solicited CF_DIB response may exceed the normal CLIPRDR limit. Validate
+    // the first eight bytes even if split across channel fragments, then recheck at dispatch.
+    internal static void ValidateHeader(ReadOnlySpan<byte> header, int total, int responseLimit)
+    {
+        int type = BinaryPrimitives.ReadUInt16LittleEndian(header);
+        int flags = BinaryPrimitives.ReadUInt16LittleEndian(header[2..]);
+        uint length = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+        // FIRST must have followed a request, even if another thread requests the
+        // same format while a fragmented, unsolicited response is in flight.
+        if (type == 5 && responseLimit == 0)
+        {
+            var unexpected = new InvalidDataException("Unsolicited clipboard data.");
+            unexpected.Data[metadataKey] = ((int?)type, "ClipboardState");
+            throw unexpected;
+        }
+        int maximum = type == 5 && flags == 1 ? responseLimit : MaxData;
+        long extra = (long)total - 8 - length;
+        if (length <= maximum && extra is 0 or TrailerSize) return;
+        var error = new InvalidDataException("Clipboard length mismatch.");
+        error.Data[metadataKey] = ((int?)type, "ClipboardLength");
+        throw error;
+    }
 
     internal byte[][] Process(byte[] message, Queue<RdpEvent> events)
     {
@@ -99,10 +124,8 @@ internal sealed partial class TextClipboard
             // MS-RDPECLIP 2.2.1, Appendix A <1>. Some Windows senders append
             // four bytes outside dataLen. Bound the reader after channel reassembly
             // so no handler can consume the trailer as file data or a stream ID.
-            long extra = p.Remaining - (long)length;
-            if (length > MaxData || extra is not (0 or TrailerSize))
-                throw new InvalidDataException("Clipboard length mismatch.");
-            if (extra == TrailerSize) p = new PacketReader(p.Take((int)length));
+            ValidateHeader(message, message.Length, pendingResponseLimit);
+            if (p.Remaining != length) p = new PacketReader(p.Take((int)length));
             check = type switch
             {
                 2 => "ClipboardFormats",
@@ -161,12 +184,13 @@ internal sealed partial class TextClipboard
                 return [];
             case 4 when ready && flags == 0 && length == 4:
                 uint formatId = p.U32();
-                if (!awaitingAcceptance && binary is { } item && item.Id == formatId) return [Pdu(5, 1, item.Data)];
+                if (!awaitingAcceptance && binary is { } item && item.Id == formatId) return [item.Response];
                 if (formatId != 13 || awaitingAcceptance || offered is not { } value)
                     return [Pdu(5, 2, [])];
                 return [Pdu(5, 1, Utf16.GetBytes(value + "\0"))];
             case 5 when ready && awaitingData && flags is 1 or 2:
                 awaitingData = false;
+                pendingResponseLimit = 0;
                 if (requesting is not null || requestingList)
                 {
                     ReceiveData(p, flags == 1 && !invalidated, events);
@@ -192,8 +216,13 @@ internal sealed partial class TextClipboard
         }
     }
 
-    private static byte[] Pdu(int type, int flags, byte[] data) => RdpWire.Build(w =>
+    private static byte[] Pdu(int type, int flags, ReadOnlySpan<byte> data)
     {
-        w.U16(type); w.U16(flags); w.Write(data.Length); w.Write(data);
-    });
+        var message = new byte[checked(8 + data.Length)];
+        BinaryPrimitives.WriteUInt16LittleEndian(message, checked((ushort)type));
+        BinaryPrimitives.WriteUInt16LittleEndian(message.AsSpan(2), checked((ushort)flags));
+        BinaryPrimitives.WriteInt32LittleEndian(message.AsSpan(4), data.Length);
+        data.CopyTo(message.AsSpan(8));
+        return message;
+    }
 }

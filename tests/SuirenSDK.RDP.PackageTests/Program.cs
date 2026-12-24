@@ -46,6 +46,30 @@ using SuirenSDK.RDP;
 
 {
     _ = new RdpClipboardUpload("test.txt", ReadOnlyMemory<byte>.Empty);
+    var tree = new[] { RdpClipboardTreeUpload.Directory("Docs"),
+        RdpClipboardTreeUpload.File(@"Docs\test.txt", new byte[] { 42 }) };
+    const int MiB = 1024 * 1024;
+    var policy = new RdpClipboardPolicy
+    {
+        MaximumSendImageBytes = 64 * MiB, MaximumReceiveImageBytes = 24 * MiB,
+        MaximumSendFileBytes = 24 * MiB, MaximumSendTotalFileBytes = 48 * MiB,
+        MaximumReceiveFileBytes = 32 * MiB, MaximumReceiveTotalFileBytes = 96 * MiB,
+        MaximumTreeBytes = 4096
+    };
+    var clipboardOptions = new RdpClientOptions { EnableClipboardImages = true, EnableClipboardFiles = true, ClipboardPolicy = policy };
+    if (clipboardOptions.ClipboardPolicy is not { MaximumSendImageBytes: 67108864, MaximumReceiveImageBytes: 25165824,
+        MaximumSendFileBytes: 25165824, MaximumSendTotalFileBytes: 50331648,
+        MaximumReceiveFileBytes: 33554432, MaximumReceiveTotalFileBytes: 100663296 })
+        throw new Exception("Directional limits did not round-trip.");
+    Func<RdpSession, ValueTask> offer = session => session.OfferClipboardTreeAsync(tree);
+    Func<RdpSession, ValueTask> request = session => session.RequestClipboardTreeAsync();
+    Func<RdpClipboardTreeList, RdpClipboardFile?> select = list => list.Success
+        ? list.Entries.FirstOrDefault(e => !e.IsDirectory)?.File : null;
+    if (policy.MaximumTreeBytes != 4096 || !tree[0].IsDirectory || tree[1].Content.Span[0] != 42 ||
+        tree[1].RelativePath != @"Docs\test.txt" || new RdpClientOptions().EnableClipboardFiles)
+        throw new Exception("Tree API or defaults changed.");
+    _ = (offer, request, select);
+    Console.WriteLine("PASS explicit tree metadata and session APIs from isolated PackageReference");
 }
 
 {

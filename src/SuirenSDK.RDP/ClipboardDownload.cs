@@ -13,8 +13,10 @@ public sealed partial class RdpSession
     public ValueTask OfferClipboardFilesAsync(IReadOnlyList<RdpClipboardUpload> files,CancellationToken token=default)
     {
         ArgumentNullException.ThrowIfNull(files);
-        if (files.Count is < 1 or > 128) throw new ArgumentOutOfRangeException(nameof(files));
-        var batch = files.ToArray();
+        int count = files.Count;
+        if (count is < 1 or > RdpClipboardPolicy.MaxEntries) throw new ArgumentOutOfRangeException(nameof(files));
+        var batch = new RdpClipboardUpload[count];
+        for (int i = 0; i < count; i++) batch[i] = files[i];
         return SendChannelMessageAsync("cliprdr",()=>clipboard.OfferFiles(batch),token);
     }
 }
@@ -101,7 +103,7 @@ public sealed class RdpClipboardDownload : IDisposable
             throw new ArgumentException("Unexpected file or offset.");
         try
         {
-            if (!chunk.Success || chunk.Data.IsEmpty || chunk.Data.Length>Size-BytesWritten || chunk.Data.Length>1048576)
+            if (!chunk.Success || chunk.Data.IsEmpty || chunk.Data.Length>Size-BytesWritten || chunk.Data.Length > RdpClipboardPolicy.MaxChunkBytes)
                 throw new InvalidDataException("Invalid range response.");
             token.ThrowIfCancellationRequested();
             await destination.WriteAsync(chunk.Data,token).ConfigureAwait(false);

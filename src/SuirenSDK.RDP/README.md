@@ -1,8 +1,12 @@
-# SuirenSDK.RDP 5.0.0
+# SuirenSDK.RDP 5.1.0-beta.1
 
 Windows 向け .NET 10 RDP クライアント SDK です。GUI と CLI は含みません。既定では TLS 証明書検証と Windows SSPI による NLA を使用します。
 
-## 4.0.1 からの更新
+## 5.1.0-beta.1 の変更
+
+アプリで選択・承認した階層を `OfferClipboardTreeAsync` で提供し、`RequestClipboardTreeAsync` で一覧を要求できます。従来の平坦なファイル API は階層を拒否します。転送は既定で無効です。保存先を明示的に選び、再解析点と既存項目を避け、途中失敗時の部分出力は破棄または隔離してください。Windows Explorer との実機往復は未確認です。
+
+## 5.0.0 の変更
 
 接続失敗時は `RdpFailureReport.FromException(error)`、セッション中は `session.FailureReport` で最初の障害を取得します。履歴とローカル保存はどちらも既定で無効です。ファイル転送の失敗時は一覧またはチャンクの `Success` と `FailureCode` を確認してください。
 
@@ -32,7 +36,7 @@ Windows 用 .NET 10 を対象とし、Windows からの直接 TCP 接続、RD Ga
 | 複数接続 | `RdpSessionManager` は複数の接続を別々の ID で管理します。`Add(session)` で所有権を渡し、`Snapshot()` で各接続の状態と統計を取得します。`RemoveAsync(id)` は該当する接続だけを閉じます。マネージャーを `await using` で破棄すると残りの接続も閉じます。イベントはセッションごとに独立して読み取ります。 |
 | 音声 | `EnableAudioOutput` と `EnableAudioInput` は独立した設定で、既定は両方とも無効です。16 ビット符号付きリトルエンディアンの PCM、8〜48 kHz、モノラル／ステレオに対応します。SDK はマイクやスピーカーを操作しません。デバイスの選択、同意の取得、再生・録音は利用アプリで行ってください。 |
 | モニター | `EnableDisplayControl = true` で接続し、`RdpDisplayControlReady` の上限を確認してから `RequestMonitorLayoutAsync` に最大 16 面を渡します。主画面の左上が (0, 0) で、左や上に置く画面には負の座標を指定できます。画面は辺で接し、互いに重ならない配置にしてください。サーバーによる有効化時の寸法と `RdpSessionInfo.Monitors`、その後に届く `RdpMonitorLayoutChanged` が確認材料です。通知がない場合に要求内容を確定値として扱わないでください。画像とポインターの原点は全画面を囲む矩形の左上です。 |
-| クリップボード | クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。 |
+| クリップボード | クリップボードはすべて既定で無効です。`EnableClipboardImages` は CF_DIB、`EnableClipboardRichText` は HTML Format と Rich Text Format、`EnableClipboardFiles` は通常ファイルとフォルダ内のファイルの範囲転送を有効にします。テキストには従来の `EnableClipboardText` を指定してください。形式ごとの受信はアプリが要求した場合に限ります。SDK は OS のクリップボードやファイルを開きません。 |
 | 日本語入力とマウス | `RdpJapaneseKeys` に変換・無変換・かな・円記号などのスキャンコードを用意しました。`SendKeyChordAsync` は 1〜16 キーをまとめて送り、すでに押されていたキーを維持します。フォーカスを失ったら `ReleasePressedKeysAsync` で解放できます。`SendCommittedTextAsync` は最大 4096 UTF-16 コード単位の確定文字列を検証してからサロゲートペアを維持して分割送信します。送信途中のキャンセルでは一部が届いている場合があります。`SupportsExtendedMouse` が有効なときは X1/X2 を送れます。`SendScrollAsync` は Windows の符号付き 16 ビットのホイール量を扱います。 |
 | 画像の展開 | `EnableMultifragmentUpdates` はサーバーが対応する場合に 4 MiB までの fast-path 分割更新を受信します。`EnableDrawingOrders` は 24/32 bpp で Order 能力を交換した場合に OpaqueRect、MemBlt、Rev.1 の一時キャッシュを有効にします。どちらも既定は無効です。有効時も描画結果は `RdpBitmap` で届きます。`session.GraphicsStatistics` は累積の矩形数・画素数・画像や描画命令の本体バイト数・デコード時間です。ネットワーク待ちや GUI 描画時間は含みません。 |
 | 切断と再接続 | `RdpSession.Completion` は、受信処理や切断操作が検知した最初の終了理由とサーバー通知の数値コードを返します。リモートの終了を検知するにはイベント受信を続けてください。終了処理の完了は `DisposeAsync` で待ちます。`RdpClientOptions.TcpRetryCount` の既定は 0 です。1〜3 を指定すると一時的な TCP 接続失敗を 初回の間隔から倍増する待ち時間（既定で 250・500・1000 ミリ秒）で再試行します。接続期限は延長しません。接続確立後の再接続はアプリが判断し、閉じたセッションの `ReconnectAsync` に改めて資格情報と設定を渡します。 |
@@ -160,9 +164,59 @@ NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操
 
 `RdpClipboardReady` の後で、利用者が選んだデータに限り提供・要求します。応答はイベントの受信ループで処理します。送信と受信を同時に開始せず、前の応答を待ってください。
 
-- `RdpClipboardFormatsChanged` で `HasDib`、`HasHtml`、`HasRichText` を確認します。`RequestClipboardDataAsync(format)` に対する `RdpClipboardData.Success` が真なら `Data` が形式本来のバイト列です。`OfferClipboardDataAsync(format, data)` で提供できます。1 形式最大 4 MiB です。HTML と RTF は長い形式名の交渉が必要です。信頼できない内容を直接描画・実行しないでください。
+- `RdpClipboardFormatsChanged` で `HasDib`、`HasHtml`、`HasRichText` を確認します。`RequestClipboardDataAsync(format)` に対する `RdpClipboardData.Success` が真なら `Data` が形式本来のバイト列です。`OfferClipboardDataAsync(format, data)` で提供できます。CF_DIB は既定 4 MiB、最大 64 MiB です。HTML と RTF は最大 4 MiB です。HTML と RTF は長い形式名の交渉が必要です。信頼できない内容を直接描画・実行しないでください。
 - `HasFiles` が真なら `RequestClipboardFilesAsync()` で一覧を取得できます。`RdpClipboardFileList.Files` の各要素は表示名とサイズです。単一階層でサイズが既知の 4 GiB 未満の通常ファイルに限り、最大 128 件まで扱います。受信側で保存先を決定し、相手の表示名をパスに使用しないでください。
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
-- 送信は `OfferClipboardFileAsync(name, data)` で 16 MiB 以下のバッファ 1 件を提供します。複数の場合は `OfferClipboardFilesAsync` に最大 128 件、合計 16 MiB 以下を指定します。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
+- 送信は `OfferClipboardFileAsync(name, data)` でバッファ 1 件を提供します。複数の場合は `OfferClipboardFilesAsync` に最大 128 件、合計は既定 16 MiB、設定で最大 64 MiB まで指定できます。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-[ソースと検証範囲](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/tree/v5.0.0)
+## 画像とファイルの上限設定
+
+`RdpClientOptions.ClipboardPolicy` の構成例です。送受信とも画像は 64 MiB までなので 24 MiB の DIB も扱えます。利用者の明示承認後に要求・提供してください。
+
+```csharp
+using SuirenSDK.RDP;
+
+public static class ClipboardLimitsExample
+{
+    private const int MiB = 1024 * 1024;
+
+    public static RdpClientOptions Options() => new()
+    {
+        EnableClipboardImages = true,
+        EnableClipboardFiles = true,
+        ClipboardPolicy = new()
+        {
+            Send = RdpClipboardKinds.Image | RdpClipboardKinds.Files,
+            Receive = RdpClipboardKinds.Image | RdpClipboardKinds.Files,
+            MaximumSendImageBytes = 64 * MiB,
+            MaximumReceiveImageBytes = 64 * MiB,
+            MaximumSendFileBytes = 24L * MiB,
+            MaximumSendTotalFileBytes = 48L * MiB,
+            MaximumReceiveFileBytes = 32L * MiB,
+            MaximumReceiveTotalFileBytes = 96L * MiB,
+            FileExtensions = ".txt;.bin;.png"
+        }
+    };
+
+    public static RdpClientOptions ReceiveOnly24MiB()
+    {
+        var options = Options();
+        return options with
+        {
+            ClipboardPolicy = options.ClipboardPolicy with
+            {
+                Send = RdpClipboardKinds.None,
+                MaximumReceiveImageBytes = 24 * MiB
+            }
+        };
+    }
+
+    public static ValueTask OfferApprovedImageAsync(
+        RdpSession session, ReadOnlyMemory<byte> dib, CancellationToken token) =>
+        session.OfferClipboardDataAsync(RdpClipboardFormat.Dib, dib, token);
+}
+```
+
+方向別の単体と合計に加え、`MaximumFileBytes` は両方向の単体、`MaximumTreeBytes` は両方向のツリー合計を制限します。各制限の小さい方を採用します。4 GiB 以上の単一ファイルと自動再開には対応しません。上限は本体のバイト数で、アプリ側の元データ、コピーや再確保を含む総メモリの上限ではありません。
+
+[設定範囲と失敗時の処理](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.1/docs/clipboard-limits.md)・[フォルダの例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.1/docs/clipboard-folders.md)
