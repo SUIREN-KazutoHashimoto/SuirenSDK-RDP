@@ -1,7 +1,4 @@
-# SuirenSDK.RDP 5.0.0-beta.1 内部確認
-
-基準は v4.0.1、対象は Windows と .NET 10。開発中の確認用ビルドです。
-[Classic の合成回帰試験](classic-repaint-v5.md)と既知の切断の判断は分けて管理します。
+# 5.0.0 の障害レポートとローカル履歴
 
 ## 最小クライアント
 
@@ -40,7 +37,12 @@ Windows で障害レポートをローカル保存するときだけ、さらに
 処理待ちが8件を超える場合や保存先が利用できない場合は保存を諦めます。終了直前の書き込みも保証されません。
 アプリが保存・転送するコピーはアプリで管理してください。
 
-## 公開の判定
+## 判定例
 
-既知の障害について原因と修正を裏付ける証拠、変更箇所の回帰結果、既存アプリとの互換性、秘匿化、配布経路を確認します。
-[ベータ配布検査](rehearsal-v5.md)は公開を実行しません。
+| 観測された値 | 最初に見る点 |
+| --- | --- |
+| `receive=FastPath`、`messageType=1` | ビットマップ更新です。`check` が BitmapBounds なら再開後の寸法、BitmapCount なら矩形数またはヘッダー領域、BitmapPlanar なら 32 bpp の圧縮形式を確認します。 |
+| `receive=VirtualChannel`、`channel=Clipboard` | 転送を中止し、一覧・チャンクの失敗イベントとセッション障害を区別します。 |
+| `disconnectReason=TransportLost` | 受信段階とサーバー通知の有無を確認します。`reliableUdpRequested=true` だけでは UDP の確立を意味しません。 |
+
+障害を共有するときは `sdkVersion`、`operation`、`error`、`receive`、`messageType`、`check` と、必要に応じて `reactivationCount`、`firstBitmapDecoded` を選びます。相関 ID は同じ接続試行を識別するための値です。例外全文やアプリが別に記録したホスト名、ユーザー名、画面、入力、ファイル名は添付しないでください。
