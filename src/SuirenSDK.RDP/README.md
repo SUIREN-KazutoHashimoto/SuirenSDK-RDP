@@ -6,7 +6,7 @@ Windows 向け .NET 10 RDP クライアント SDK です。GUI と CLI は含み
 
 接続失敗時は `RdpFailureReport.FromException(error)`、セッション中は `session.FailureReport` で最初の障害を取得します。履歴とローカル保存はどちらも既定で無効です。ファイル転送の失敗時は一覧またはチャンクの `Success` と `FailureCode` を確認してください。
 
-Classic の画面変更時に古い更新が混入する経路と、大量の矩形を含む再描画を修正しました。新しい上限は 1 更新 4,096 矩形かつ 4,194,304 画素です。実機のリサイズ再試験は未実施です。AVC、ClearCodec、Windows のチャネル通知にも互換性修正を含みます。
+Classic のリサイズ処理を修正し、旧画面の更新が混入せず、512 矩形を超える再描画でも接続が続くことを合成セッションで確認しました。上限は 1 更新 4,096 矩形かつ 4,194,304 画素です。実機での再試験は行っておらず、報告された切断の原因と解消は未確認です。AVC、ClearCodec、Windows のチャネル通知にも互換性修正を含みます。
 
 [受信ループと移行例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.0.0/docs/developer-v5.md)・[診断と保持期限](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.0.0/docs/diagnostics-v5.md)
 

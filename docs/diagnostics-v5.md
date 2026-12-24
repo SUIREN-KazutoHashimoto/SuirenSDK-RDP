@@ -45,4 +45,8 @@ Windows で障害レポートをローカル保存するときだけ、さらに
 | `receive=VirtualChannel`、`channel=Clipboard` | 転送を中止し、一覧・チャンクの失敗イベントとセッション障害を区別します。 |
 | `disconnectReason=TransportLost` | 受信段階とサーバー通知の有無を確認します。`reliableUdpRequested=true` だけでは UDP の確立を意味しません。 |
 
+## 共有前の確認
+
+`FailureReport` の JSON を共有する前に、利用者ご自身で送信する内容を読み、接続先のホスト名や IP アドレス、ユーザー名、資格情報などの機密情報が含まれていないことを確認してください。アプリが付け加えた情報も確認し、調査に必要な項目だけを共有してください。
+
 障害を共有するときは `sdkVersion`、`operation`、`error`、`receive`、`messageType`、`check` と、必要に応じて `reactivationCount`、`firstBitmapDecoded` を選びます。相関 ID は同じ接続試行を識別するための値です。例外全文やアプリが別に記録したホスト名、ユーザー名、画面、入力、ファイル名は添付しないでください。
