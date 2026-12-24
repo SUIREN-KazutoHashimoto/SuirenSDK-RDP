@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>5.0.0-beta.8</Version>
-    <PackageReleaseNotes>Keep inactive fast-path frames off the new desktop and accept bounded tiled repaints over 512 rectangles. Identify failed bitmap checks in diagnostics. Reproduced with synthetic resize sequences. Live cause unconfirmed.</PackageReleaseNotes>
+    <Version>5.0.0</Version>
+    <PackageReleaseNotes>Structured failure reports and opt-in diagnostics. Classic resize and tiled bitmap fixes, AVC and ClearCodec interoperability, Windows channel and clipboard file handling. Resize regressions verified synthetically. Live resize and transport loss remain unconfirmed.</PackageReleaseNotes>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for Windows and .NET 10. TLS, NLA, direct connections, RD Gateway, session management, display updates, input and opt-in virtual channels.</Description>
     <PackageTags>rdp;windows;remote-desktop;client</PackageTags>
