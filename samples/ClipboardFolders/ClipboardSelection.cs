@@ -16,12 +16,12 @@ internal static class ClipboardSelection
         // Keep the sample's own allocation bound even if it is given unvalidated options.
         policy ??= new();
         const long maxBuffered = 64L * 1024 * 1024;
-        long single = Math.Min(policy.MaximumFileBytes, policy.MaximumSendFileBytes);
-        long remaining = Math.Min(policy.MaximumTreeBytes, policy.MaximumSendTotalFileBytes);
-        if (policy.MaximumSendFileBytes is < 1 or > maxBuffered ||
-            policy.MaximumSendTotalFileBytes is < 1 or > maxBuffered ||
+        if (policy.MaximumSendFileBytes is < 1 or > uint.MaxValue ||
+            policy.MaximumSendTotalFileBytes is < 1 or > uint.MaxValue ||
             policy.MaximumFileBytes is < 0 or > uint.MaxValue || policy.MaximumTreeBytes is < 0 or > uint.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(policy));
+        long single = Math.Min(policy.MaximumFileBytes, policy.MaximumSendFileBytes);
+        long remaining = Math.Min(policy.MaximumTreeBytes, Math.Min(maxBuffered, policy.MaximumSendTotalFileBytes));
         for (int i = 0; i < count; i++)
         {
             token.ThrowIfCancellationRequested();

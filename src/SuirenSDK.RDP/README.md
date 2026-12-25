@@ -1,6 +1,10 @@
-# SuirenSDK.RDP 5.1.0-beta.1
+# SuirenSDK.RDP 5.1.0-beta.2
 
 Windows 向け .NET 10 RDP クライアント SDK です。GUI と CLI は含みません。既定では TLS 証明書検証と Windows SSPI による NLA を使用します。
+
+## 5.1.0-beta.2 の変更
+
+利用者が承認したファイルを `OfferClipboardStreamsAsync` で提供できます。設定により単体・合計とも 4 GiB − 1 バイトまで扱えます。テキスト・画像・HTML・RTF は送受信の上限を各 100 MiB まで個別に指定できます。既定のままなら有効な形式も上限も変わりません。[導入と実機での確認項目](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.2/docs/release-5.1.0-beta.2.md)
 
 ## 5.1.0-beta.1 の変更
 
@@ -158,18 +162,24 @@ static async Task ReceiveAsync(RdpSession session,
 2. 利用者が貼り付けを選んだときに `await session.RequestClipboardTextAsync()` を呼び、受信ループで `RdpClipboardText.Text` を受け取ります。要求中に内容が変わった場合や拒否された場合は null です。
 3. 送信時は利用者が選んだ文字列だけを `await session.OfferClipboardTextAsync(text)` に渡します。形式の応答は `RdpClipboardOfferResult` です。承認後は、相手が要求すると文字列を送信します。提供を取り下げるには null を渡します。
 
-NUL なしの UTF-16 で 16,384 コード単位までです。送受信中の操作は一つずつ完了を待ちます。テキスト本体やイベントのシリアライズ結果をログに記録しないでください。
+`MaximumSendTextBytes` と `MaximumReceiveTextBytes` は UTF-16LE の終端 2 バイトを含みます。既定は 32,770 バイト（本文 16,384 コード単位）、設定範囲は 2 バイトから 100 MiB までの偶数です。アプリからは NUL を含まない文字列を渡します。空文字列は 2 バイトの提供、null は取り下げです。テキスト本体やイベントのシリアライズ結果をログに記録しないでください。
 
 ## 画像・書式付きテキストとファイル
 
 `RdpClipboardReady` の後で、利用者が選んだデータに限り提供・要求します。応答はイベントの受信ループで処理します。送信と受信を同時に開始せず、前の応答を待ってください。
 
-- `RdpClipboardFormatsChanged` で `HasDib`、`HasHtml`、`HasRichText` を確認します。`RequestClipboardDataAsync(format)` に対する `RdpClipboardData.Success` が真なら `Data` が形式本来のバイト列です。`OfferClipboardDataAsync(format, data)` で提供できます。CF_DIB は既定 4 MiB、最大 64 MiB です。HTML と RTF は最大 4 MiB です。HTML と RTF は長い形式名の交渉が必要です。信頼できない内容を直接描画・実行しないでください。
+- `RdpClipboardFormatsChanged` で `HasDib`、`HasHtml`、`HasRichText` を確認します。`RequestClipboardDataAsync(format)` に対する `RdpClipboardData.Success` が真なら `Data` が形式本来のバイト列です。`OfferClipboardDataAsync(format, data)` で提供できます。各形式は既定 4 MiB、最大 100 MiB です。最小値は CF_DIB が 12 バイト、HTML と RTF が各 1 バイトです。HTML と RTF は長い形式名の交渉が必要です。信頼できない内容を直接描画・実行しないでください。
 - `HasFiles` が真なら `RequestClipboardFilesAsync()` で一覧を取得できます。`RdpClipboardFileList.Files` の各要素は表示名とサイズです。単一階層でサイズが既知の 4 GiB 未満の通常ファイルに限り、最大 128 件まで扱います。受信側で保存先を決定し、相手の表示名をパスに使用しないでください。
 - 利用者が選択した一覧の要素をそのまま `RequestClipboardFileChunkAsync(file, offset)` に渡します。既定は 64 KiB、最大 1 MiB です。成功した `RdpClipboardFileChunk` の `BytesThrough` を次の開始位置にし、`IsLast` で終了します。空ファイルは一覧のサイズ 0 で完了です。`CancelClipboardFileRequestAsync()` は未着の応答を破棄します。元の一覧が更新されたら古いファイルを再利用しないでください。
 - 送信は `OfferClipboardFileAsync(name, data)` でバッファ 1 件を提供します。複数の場合は `OfferClipboardFilesAsync` に最大 128 件、合計は既定 16 MiB、設定で最大 64 MiB まで指定できます。受け付けられた後は相手の要求に応じて範囲を送ります。`ClearClipboardOfferAsync()` で提供を終了します。ファイル名・内容や記録型のシリアライズ結果はログに残さないでください。
 
-## 画像とファイルの上限設定
+### ストリームを貸し出す場合
+
+1. `EnableClipboardFiles` と送信の `Files` を許可します。接続先、仮想名、内容と容量を利用者が確認した後で、`RdpClipboardStreamUpload.Directory` と `File` を親から順に `OfferClipboardStreamsAsync` へ渡します。各ファイルに先頭位置の読み取り・シーク可能な専用ストリームを用意し、内容を固定します。送信の既定は単体 64 MiB、合計 16 MiB です。大きなファイルには両方の設定を確認します。
+2. 戻り値の `RdpClipboardStreamOffer` を保管します。受信ループは 1 セッションに 1 つです。`RdpClipboardOfferResult.Accepted` は形式の受理を示し、保存完了の通知はありません。相手は同じ範囲を再要求できます。
+3. 取消・終了時は `await lease.DisposeAsync()` で新しい読み取りを止め、読み取り中の処理が終わるまで待ちます。SDK は元のストリームを閉じません。貸出終了までアプリでも読み書き・シーク・破棄を避けます。まだこの提供が受理済みで有効なら、別途 `ClearClipboardOfferAsync()` で形式を取り下げます。応答に確定した分は届く場合があります。
+
+## クリップボードの上限設定
 
 `RdpClientOptions.ClipboardPolicy` の構成例です。送受信とも画像は 64 MiB までなので 24 MiB の DIB も扱えます。利用者の明示承認後に要求・提供してください。
 
@@ -219,4 +229,6 @@ public static class ClipboardLimitsExample
 
 方向別の単体と合計に加え、`MaximumFileBytes` は両方向の単体、`MaximumTreeBytes` は両方向のツリー合計を制限します。各制限の小さい方を採用します。4 GiB 以上の単一ファイルと自動再開には対応しません。上限は本体のバイト数で、アプリ側の元データ、コピーや再確保を含む総メモリの上限ではありません。
 
-[設定範囲と失敗時の処理](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.1/docs/clipboard-limits.md)・[フォルダの例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.1/docs/clipboard-folders.md)
+テキストや画像などの受信上限超過はセッションの終了につながります。ファイル一覧の容量超過は `FilePolicy` で一覧全体を拒否します。大きな返信では最大 1,600 バイトの断片ごとに通常入力の送信機会があります。次のクリップボード処理は待機し、回線やメモリ負荷によっては入力や描画にも遅延が生じます。
+
+[ストリームの例、設定範囲と失敗時の処理](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.2/docs/clipboard-limits.md)・[フォルダの例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.2/docs/clipboard-folders.md)

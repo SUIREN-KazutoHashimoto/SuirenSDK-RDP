@@ -187,6 +187,8 @@ internal static partial class SessionTests
             { McsTests.Check(re.IsClosed && !re.IsActive && await re.Completion == new RdpTermination(RdpDisconnectReason.IdleTimeout, 3),
                 "Disconnect preserves numeric server error and idle reason"); }
         }
+        await ClipboardStreamTests.ReactivationAsync(Indication([.. off, .. resumedDemand, .. sync, .. cooperate,
+            .. grant, .. font, .. graphics])).WaitAsync(TimeSpan.FromSeconds(15));
         var loss = new McsConnection(new ScriptedStream(Indication(off)), User, Io);
         await using (var re = new RdpSession(share with { Mcs = loss }, new(loss), host: "example.invalid"))
         {

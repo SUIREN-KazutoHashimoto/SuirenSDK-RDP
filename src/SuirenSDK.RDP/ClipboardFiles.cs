@@ -30,7 +30,8 @@ public sealed partial class RdpSession
 {
     /// <summary>Offer a copy of a single named buffer, never a path. The peer can request ranges until withdrawn.</summary>
     public ValueTask OfferClipboardFileAsync(string name, ReadOnlyMemory<byte> data, CancellationToken token = default) =>
-        SendChannelMessageAsync("cliprdr", () => clipboard.OfferFile(name, data), token);
+        SendPreparedClipboardAsync(() => clipboard.PrepareFiles([new(name, data)], token), token,
+            deferPreparation: data.Length >= RdpClipboardPolicy.MaxChunkBytes);
 
     /// <summary>Request metadata only. To read, pass the returned file instance to RequestClipboardFileChunkAsync.</summary>
     public ValueTask RequestClipboardFilesAsync(CancellationToken token = default) =>
@@ -47,7 +48,9 @@ public sealed partial class RdpSession
 
 internal sealed partial class TextClipboard
 {
-    private sealed record FileOffer(byte[]?[] Contents, bool Tree);
+    private readonly record struct FileEntry(string RelativePath, bool IsDirectory, long Length);
+    private sealed record FileOffer(byte[]?[]? Contents, bool Tree, RdpClipboardStreamOffer? Lease = null,
+        FileEntry[]? Sources = null);
     private volatile FileOffer? files;
     private RdpClipboardFile?[] descriptors = [];
     private sealed record Chunk(uint Stream, RdpClipboardFile File, long Offset, int Count);
@@ -65,13 +68,15 @@ internal sealed partial class TextClipboard
 
     internal byte[] OfferFile(string name, ReadOnlyMemory<byte> data) => OfferFiles([new(name,data)]);
 
-    internal byte[] OfferFiles(RdpClipboardUpload[] batch)
+    internal byte[] OfferFiles(RdpClipboardUpload[] batch) => PrepareFiles(batch, default)();
+
+    internal Func<byte[]> PrepareFiles(RdpClipboardUpload[] batch, CancellationToken token)
     {
         EnsureOffer();
         if (!streamFiles || !CanSend(RdpClipboardKinds.Files)) throw new RdpException(RdpError.Unsupported);
         if (batch.Length is < 1 or > RdpClipboardPolicy.MaxEntries) throw new ArgumentOutOfRangeException(nameof(batch));
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var budget = new RdpClipboardPolicy.FileBudget(options.ClipboardPolicy, sending: true, tree: false);
+        var budget = new RdpClipboardPolicy.FileBudget(options.ClipboardPolicy, sending: true, tree: false, buffered: true);
         foreach(var item in batch)
         {
             if (item is null || !SafeName(item.Name) || !names.Add(item.Name))
@@ -79,10 +84,22 @@ internal sealed partial class TextClipboard
             if (!budget.TryInclude(item.Name, item.Content.Length))
                 throw new ArgumentOutOfRangeException(nameof(batch), "File exceeds the clipboard policy.");
         }
-        return PublishFiles(batch.Select(f => RdpClipboardTreeUpload.File(f.Name, f.Content)).ToArray(), tree: false);
+        return PrepareBuffers(batch.Select(f => RdpClipboardTreeUpload.File(f.Name, f.Content)).ToArray(), tree: false, token);
     }
 
-    private byte[] PublishFiles(RdpClipboardTreeUpload[] batch, bool tree)
+    private Func<byte[]> PrepareBuffers(RdpClipboardTreeUpload[] batch, bool tree, CancellationToken token)
+    {
+        var entries = batch.Select(item => new FileEntry(item.RelativePath, item.IsDirectory, item.Content.Length)).ToArray();
+        var copies = new byte[]?[batch.Length];
+        for (int i = 0; i < batch.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!batch[i].IsDirectory) copies[i] = batch[i].Content.ToArray();
+        }
+        return () => PublishFiles(entries, new FileOffer(copies, tree));
+    }
+
+    private byte[] PublishFiles(FileEntry[] batch, FileOffer offer)
     {
         // MS-RDPECLIP 2.2.5.2.3.1. A directory occupies its own lindex, even if empty.
         var descriptor = RdpWire.Build(w =>
@@ -92,15 +109,14 @@ internal sealed partial class TextClipboard
             {
                 var bytes = Utf16.GetBytes(item.RelativePath);
                 w.Write(0x44u); w.Write(new byte[32]); w.Write(item.IsDirectory ? 0x10u : 0x80u);
-                w.Write(new byte[24]); w.Write(0u); w.Write(item.Content.Length);
+                w.Write(new byte[24]); w.Write(0u); w.Write(checked((uint)item.Length));
                 w.Write(bytes); w.Write(new byte[520 - bytes.Length]);
             }
         });
-        var copies = batch.Select(f => f.IsDirectory ? null : f.Content.ToArray()).ToArray();
         StartOffer();
         binary = new(FileId, Pdu(5, 1, descriptor));
-        files = new(copies, tree);
-        if (!tree) return Advertise(FileId, "FileGroupDescriptorW");
+        files = offer;
+        if (!offer.Tree) return Advertise(FileId, "FileGroupDescriptorW");
         return Pdu(2, 0, RdpWire.Build(w =>
         {
             w.Write(FileId); w.Write(Utf16.GetBytes("FileGroupDescriptorW\0"));
@@ -167,21 +183,41 @@ internal sealed partial class TextClipboard
         return null;
     }
 
-    private byte[] ServeFile(PacketReader p)
+    private byte[][] ServeFile(PacketReader p, out Func<ValueTask<byte[]>>? deferred)
     {
+        deferred = null;
         uint id = p.U32(), index = p.U32(), flags = p.U32(), offset = p.U32(), high = p.U32(), size = p.U32();
         uint clipDataId = p.Remaining == 4 ? p.U32() : 0;
         p.End();
         var snapshot = files;
-        // Without negotiated locking, never serve a tree for another clipboard data ID.
-        var data = snapshot != null && (!snapshot.Tree || clipDataId == 0) && index < snapshot.Contents.Length
-            ? snapshot.Contents[index] : null;
-        byte[] Reply(bool accepted, ReadOnlyMemory<byte> bytes) =>
-            Pdu(9, accepted ? 1 : 2, RdpWire.Build(w => { w.Write(id); w.Write(bytes.Span); }));
-        if (awaitingAcceptance || data is null || high != 0) return Reply(false, default);
-        if (flags == 1 && size == 8 && offset == 0) return Reply(true, RdpWire.Build(w => w.Write((long)data.Length)));
-        if (flags != 2 || size is 0 or > RdpClipboardPolicy.MaxChunkBytes || offset > data.Length) return Reply(false, default);
-        return Reply(true, data.AsMemory((int)offset, Math.Min((int)size, data.Length - (int)offset)));
+        byte[][] Reject() => [FileReply(id, false, 0)];
+        bool query = flags == 1 && size == 8 && offset == 0;
+        if (awaitingAcceptance || snapshot is null || high != 0 || (snapshot.Tree && clipDataId != 0) ||
+            (!query && (flags != 2 || size is 0 or > RdpClipboardPolicy.MaxChunkBytes))) return Reject();
+
+        if (snapshot.Lease is { } lease && snapshot.Sources is { } entries)
+        {
+            if (lease.Revoked || index >= entries.Length || entries[index].IsDirectory) return Reject();
+            long length = entries[index].Length;
+            if (offset > length) return Reject();
+            // Subtract in Int64 before narrowing the final, bounded range. No high-word truncation.
+            int count = query ? 0 : (int)Math.Min(size, length - offset);
+            deferred = () => StreamReplyAsync(lease, (int)index, length, id, offset, count, query);
+            return [];
+        }
+
+        if (snapshot.Contents is not { } data || index >= data.Length || data[index] is not { } bytes ||
+            offset > bytes.Length) return Reject();
+        if (query)
+        {
+            var response = FileReply(id, true, 8);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(response.AsSpan(12), bytes.Length);
+            return [response];
+        }
+        int take = Math.Min((int)size, bytes.Length - (int)offset);
+        var reply = FileReply(id, true, take);
+        bytes.AsSpan((int)offset, take).CopyTo(reply.AsSpan(12));
+        return [reply];
     }
 
     internal byte[] RequestChunk(RdpClipboardFile descriptor, long offset, int count)

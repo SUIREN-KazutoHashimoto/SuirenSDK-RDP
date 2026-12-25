@@ -13,13 +13,14 @@ public sealed record RdpClipboardData(RdpClipboardFormat Format, bool Success, R
 public sealed partial class RdpSession
 {
     public ValueTask OfferClipboardDataAsync(RdpClipboardFormat format, ReadOnlyMemory<byte> data, CancellationToken token = default) =>
-        SendChannelMessageAsync("cliprdr", () => clipboard.OfferData(format, data), token);
+        SendPreparedClipboardAsync(() => clipboard.PrepareData(format, data, token), token,
+            deferPreparation: data.Length >= RdpClipboardPolicy.MaxChunkBytes);
 
     public ValueTask RequestClipboardDataAsync(RdpClipboardFormat format, CancellationToken token = default) =>
         SendChannelMessageAsync("cliprdr", () => clipboard.RequestData(format), token);
 
     public ValueTask ClearClipboardOfferAsync(CancellationToken token = default) =>
-        SendChannelMessageAsync("cliprdr", () => clipboard.Offer(null), token);
+        OfferClipboardTextAsync(null, token);
 }
 
 internal sealed partial class TextClipboard
@@ -29,9 +30,12 @@ internal sealed partial class TextClipboard
     private readonly RdpClientOptions options;
     // Hold one immutable, framed snapshot. Repeated peer requests reuse the same bytes.
     private sealed record OfferBytes(uint Id, byte[] Response);
-    // Read by channel assembly outside writeGate. Zero means no outstanding data request.
-    private volatile int pendingResponseLimit;
-    internal int PendingResponseLimit => pendingResponseLimit;
+    // Publish the size and encoding constraints together for FIRST, outside the clipboard gate.
+    // An invalidated request still consumes exactly one reply without returning its bytes.
+    internal sealed record ResponseBounds(int Maximum, bool UnicodeText = false);
+    private volatile ResponseBounds? pendingResponse;
+    internal ResponseBounds? PendingResponse => pendingResponse;
+    internal int PendingResponseLimit => pendingResponse?.Maximum ?? 0;
     private volatile OfferBytes? binary;
     private uint html, rich, list;
     private bool dib, streamFiles, requestingList;
@@ -93,21 +97,41 @@ internal sealed partial class TextClipboard
             { HasDib = dib, HasHtml = html != 0, HasRichText = rich != 0, HasFiles = list != 0 });
     }
 
-    internal byte[] OfferData(RdpClipboardFormat format, ReadOnlyMemory<byte> data)
+    internal byte[] OfferData(RdpClipboardFormat format, ReadOnlyMemory<byte> data) =>
+        PrepareData(format, data, default)();
+
+    // Prepare outside the transport writer. Both phases own the clipboard gate.
+    internal Func<byte[]> PrepareData(RdpClipboardFormat format, ReadOnlyMemory<byte> data, CancellationToken token)
     {
-        EnsureOffer();
+        token.ThrowIfCancellationRequested();
         var (id, name) = format switch
         {
             RdpClipboardFormat.Dib when CanSend(RdpClipboardKinds.Image) && options.EnableClipboardImages => (8u, ""),
-            RdpClipboardFormat.Html when CanSend(RdpClipboardKinds.Html) && options.EnableClipboardRichText && longNames => (HtmlId, "HTML Format"),
-            RdpClipboardFormat.RichText when CanSend(RdpClipboardKinds.RichText) && options.EnableClipboardRichText && longNames => (RichId, "Rich Text Format"),
+            RdpClipboardFormat.Html when CanSend(RdpClipboardKinds.Html) && options.EnableClipboardRichText => (HtmlId, "HTML Format"),
+            RdpClipboardFormat.RichText when CanSend(RdpClipboardKinds.RichText) && options.EnableClipboardRichText => (RichId, "Rich Text Format"),
             _ => throw new RdpException(RdpError.Unsupported)
         };
         if (!ValidSize(format, data.Length, sending: true)) throw new ArgumentOutOfRangeException(nameof(data));
-        var copy = Pdu(5, 1, data.Span);
-        StartOffer();
-        binary = new(id, copy);
-        return Advertise(id, name);
+        EnsureOffer();
+        if (name.Length != 0 && !longNames) throw new RdpException(RdpError.Unsupported);
+        var response = AllocatePdu(5, 1, data.Length);
+        var source = data.Span;
+        for (int offset = 0; offset < source.Length;)
+        {
+            token.ThrowIfCancellationRequested();
+            int count = Math.Min(1024 * 1024, source.Length - offset);
+            source.Slice(offset, count).CopyTo(response.AsSpan(8 + offset));
+            offset += count;
+        }
+        return () =>
+        {
+            token.ThrowIfCancellationRequested();
+            EnsureOffer();
+            var announcement = Advertise(id, name);
+            StartOffer();
+            binary = new(id, response);
+            return announcement;
+        };
     }
 
     private byte[] Advertise(uint id, string name) => Pdu(2, 0, RdpWire.Build(w =>
@@ -116,11 +140,20 @@ internal sealed partial class TextClipboard
         w.Write(longNames ? Utf16.GetBytes(name + "\0") : new byte[32]);
     }));
 
+    private int FormatLimit(RdpClipboardFormat format, bool sending)
+    {
+        var policy = options.ClipboardPolicy;
+        return format switch
+        {
+            RdpClipboardFormat.Dib => sending ? policy.MaximumSendImageBytes : policy.MaximumReceiveImageBytes,
+            RdpClipboardFormat.Html => sending ? policy.MaximumSendHtmlBytes : policy.MaximumReceiveHtmlBytes,
+            RdpClipboardFormat.RichText => sending ? policy.MaximumSendRichTextBytes : policy.MaximumReceiveRichTextBytes,
+            _ => 0
+        };
+    }
+
     internal bool ValidSize(RdpClipboardFormat format, int size, bool sending) =>
-        format == RdpClipboardFormat.Dib
-            ? size >= 12 && size <= (sending ? options.ClipboardPolicy.MaximumSendImageBytes
-                                            : options.ClipboardPolicy.MaximumReceiveImageBytes)
-            : size is >= 1 and <= MaxData;
+        size >= (format == RdpClipboardFormat.Dib ? 12 : 1) && size <= FormatLimit(format, sending);
 
     internal byte[] RequestData(RdpClipboardFormat? format)
     {
@@ -135,7 +168,7 @@ internal sealed partial class TextClipboard
         invalidated = false;
         requesting = format;
         requestingList = format is null;
-        pendingResponseLimit = format == RdpClipboardFormat.Dib ? options.ClipboardPolicy.MaximumReceiveImageBytes : MaxData;
+        pendingResponse = new(format is { } kind ? FormatLimit(kind, sending: false) : MaxData);
         return Pdu(4, 0, RdpWire.Build(w => w.Write(id)));
     }
 

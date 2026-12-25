@@ -64,7 +64,7 @@ public sealed partial class RdpSession
         if (count is < 1 or > RdpClipboardPolicy.MaxEntries) throw new ArgumentOutOfRangeException(nameof(entries));
         var batch = new RdpClipboardTreeUpload[count];
         for (int i = 0; i < count; i++) batch[i] = entries[i];
-        return SendChannelMessageAsync("cliprdr", () => clipboard.OfferTree(batch), token);
+        return SendPreparedClipboardAsync(() => clipboard.PrepareTree(batch, token), token, deferPreparation: true);
     }
 
     /// <summary>Request only the current FileGroupDescriptorW as a tree. Await RdpClipboardTreeList
@@ -117,18 +117,20 @@ internal sealed partial class TextClipboard
         }
     }
 
-    internal byte[] OfferTree(RdpClipboardTreeUpload[] batch)
+    internal byte[] OfferTree(RdpClipboardTreeUpload[] batch) => PrepareTree(batch, default)();
+
+    internal Func<byte[]> PrepareTree(RdpClipboardTreeUpload[] batch, CancellationToken token)
     {
         EnsureOffer();
         if (!streamFiles || !CanSend(RdpClipboardKinds.Files)) throw new RdpException(RdpError.Unsupported);
         if (batch.Length is < 1 or > RdpClipboardPolicy.MaxEntries) throw new ArgumentOutOfRangeException(nameof(batch));
-        var tree = new TreeValidation(new(options.ClipboardPolicy, sending: true, tree: true));
+        var tree = new TreeValidation(new(options.ClipboardPolicy, sending: true, tree: true, buffered: true));
         foreach (var item in batch)
         {
             if (item is null || tree.Add(item.RelativePath, item.IsDirectory, item.Content.Length, out _) != null)
                 throw new ArgumentException("Invalid, duplicate or disallowed tree entry.", nameof(batch));
         }
-        return PublishFiles(batch, tree: true);
+        return PrepareBuffers(batch, tree: true, token);
     }
 
     internal byte[] RequestTree()

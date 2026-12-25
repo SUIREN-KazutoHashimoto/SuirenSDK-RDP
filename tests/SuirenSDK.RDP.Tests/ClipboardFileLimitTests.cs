@@ -36,8 +36,8 @@ internal static class ClipboardFileLimitTests
                 Require(rejected, "Limits.Invalid." + label);
             }
         }
-        Bounds("SendFile", 64 * MiB, n => new() { MaximumSendFileBytes = n });
-        Bounds("SendTotal", 64 * MiB, n => new() { MaximumSendTotalFileBytes = n });
+        Bounds("SendFile", uint.MaxValue, n => new() { MaximumSendFileBytes = n });
+        Bounds("SendTotal", uint.MaxValue, n => new() { MaximumSendTotalFileBytes = n });
         Bounds("ReceiveFile", uint.MaxValue, n => new() { MaximumReceiveFileBytes = n });
         Bounds("ReceiveTotal", ReceiveCeiling, n => new() { MaximumReceiveTotalFileBytes = n });
     }

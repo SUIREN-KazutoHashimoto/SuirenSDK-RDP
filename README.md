@@ -1,17 +1,19 @@
-# SuirenSDK.RDP 5.1.0-beta.1
+# SuirenSDK.RDP 5.1.0-beta.2
 
 Windows アプリにリモートデスクトップの接続、描画、入力を組み込むための .NET 10 SDK です。直接 TCP と RD Gateway 経由の接続に対応します。GUI はアプリ側で実装します。Windows x64・ARM64 用の CLI と簡易ビューアーは検証用です。
 
 ## ベータ版の変更
 
-[フォルダ転送](docs/clipboard-folders.md)と[画像・ファイル転送の方向別上限](docs/clipboard-limits.md)を追加しました。画像は送受信ごとに、ファイルは単体・合計をそれぞれ送受信ごとに設定できます。既定の上限と従来の単一階層 API は維持します。[リリースノートと未確認事項](docs/release-5.1.0-beta.1.md)を参照してください。
+大きなファイルを送るときは、利用者が承認したストリームを `OfferClipboardStreamsAsync` で提供できます。相手が要求した範囲だけを読み、設定により 1 件・合計とも最大 4 GiB − 1 バイトまで扱えます。従来のバッファ送信は引き続き合計最大 64 MiB です。
+
+テキスト・画像・HTML・RTF は各形式の送受信上限を個別に最大 100 MiB まで設定できます。クリップボードは既定で無効で、各上限の既定値も変わりません。[設定例と転送中の注意点](docs/clipboard-limits.md)・[リリースノートと未確認事項](docs/release-5.1.0-beta.2.md)
 
 ## 導入と移行
 
 nuget.org への反映後、対象プロジェクトで実行します。
 
 ```powershell
-dotnet add package SuirenSDK.RDP --version "[5.1.0-beta.1]" --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version "[5.1.0-beta.2]" --source https://api.nuget.org/v3/index.json
 ```
 
 | 目的 | 読む資料 |
@@ -19,7 +21,8 @@ dotnet add package SuirenSDK.RDP --version "[5.1.0-beta.1]" --source https://api
 | 4.0.1 から更新する、受信ループを実装する | [開発者ガイド](docs/developer-v5.md)・[変更履歴](CHANGELOG.md) |
 | 接続条件と画面の上限を調べる | [実装仕様](docs/spec-v5.0.0.md) |
 | 接続失敗や予期しない終了を調べる | [障害レポート](docs/diagnostics-v5.md) |
-| 配布物を検証する | [確認と切り戻し](docs/validation-5.0.md)・[リリースノート](docs/release-5.0.0.md) |
+| ファイルやフォルダを転送する | [ストリームと上限設定](docs/clipboard-limits.md)・[フォルダの選択と保存](docs/clipboard-folders.md) |
+| 配布物を検証する | [β.2 の確認と切り戻し](docs/release-5.1.0-beta.2.md)・[5.0 の確認手順](docs/validation-5.0.md) |
 
 5.0.0 は障害の構造化、Classic・AVC・ClearCodec の描画、Windows のチャネルとファイル転送の互換性を中心に更新しました。診断履歴とローカル保存は既定で無効です。動的リサイズの合成試験と実機での再試験は区別しています。旧画面混入と 512 矩形超の修正は合成試験で確認し、実機の原因と解消は未確認です。
 
@@ -414,7 +417,16 @@ SDK では接続前に `RdpClientOptions.ClientName` を指定します。RDP �
 
 SDK で `EnableClipboardText = true` を指定した接続に限り、Unicode テキストの形式通知、要求、提供を扱います。OS のクリップボードを読み書きする処理は含みません。利用者のコピー・貼り付け操作に合わせてアプリから明示的に呼び出します。[利用方法](src/SuirenSDK.RDP/README.md) を参照してください。CLI では無効です。
 
-画像は既定で 4 MiB、構成により最大 64 MiB です。HTML・RTF は各 4 MiB です。データは Windows の形式に従うバイト列として扱います。受信データは信頼せず、妥当性を検証してからアプリ側で使用してください。ファイルは 1 回にフォルダを含め最大 128 件、送信合計は既定 16 MiB、構成により最大 64 MiB です。受信は一覧から選んだファイルを最大 1 MiB ごとに要求します。CLI はこれらの機能を有効にしません。
+| 内容 | 既定値 | 設定後の上限 |
+| --- | --- | --- |
+| Unicode テキスト | 終端込み 32,770 バイト | 100 MiB。UTF-16LE の終端 2 バイトを含む偶数 |
+| 画像（CF_DIB）・HTML・RTF | 各 4 MiB | 各 100 MiB。形式ごとに送受信を別々に指定 |
+| ファイル送信 | 単体 64 MiB、合計 16 MiB | バッファは合計 64 MiB、ストリームは単体・合計とも 4,294,967,295 バイト |
+| ファイル受信 | 単体 4,294,967,295 バイト | 1 回の範囲要求は最大 1 MiB。フォルダの合計は最大 4,294,967,295 バイト |
+
+ファイルはフォルダを含めて 1 一覧 128 件までです。送信元を貸し出す場合は、ファイルごとに内容が固定された読み取り・シーク可能なストリームを用意し、戻り値の `DisposeAsync()` が完了してから再利用・破棄してください。相手が形式を受理した後、読み取りの終了とは別に `ClearClipboardOfferAsync()` で現在の提供を取り下げます。
+
+大きな返信では通常入力も断片の間に送れます。低速回線やストリームの待ち時間、メモリの確保と回収で操作や画面更新が遅れる場合があります。テキストや画像などは全体をメモリに保持します。受信内容の妥当性はアプリで確認してください。[上限の選び方、取消、失敗時の処理](docs/clipboard-limits.md)
 
 ## 複数画面とサイズ変更
 

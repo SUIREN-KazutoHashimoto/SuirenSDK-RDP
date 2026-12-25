@@ -138,6 +138,9 @@ await ClipboardTreeTests.RunAsync();
 await ClipboardStorageTests.RunAsync();
 await ClipboardFileLimitTests.RunAsync();
 await ClipboardImageLimitTests.RunAsync();
+await ClipboardPayloadTests.RunAsync();
+await ClipboardStreamTests.RunAsync();
+await ClipboardStreamTests.ConcurrencyAsync();
 var duration = args switch
 {
     ["--soak-day"] => TimeSpan.FromHours(24),

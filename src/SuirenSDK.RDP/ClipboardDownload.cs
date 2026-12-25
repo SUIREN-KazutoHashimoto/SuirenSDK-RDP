@@ -17,7 +17,7 @@ public sealed partial class RdpSession
         if (count is < 1 or > RdpClipboardPolicy.MaxEntries) throw new ArgumentOutOfRangeException(nameof(files));
         var batch = new RdpClipboardUpload[count];
         for (int i = 0; i < count; i++) batch[i] = files[i];
-        return SendChannelMessageAsync("cliprdr",()=>clipboard.OfferFiles(batch),token);
+        return SendPreparedClipboardAsync(() => clipboard.PrepareFiles(batch, token), token, deferPreparation: true);
     }
 }
 

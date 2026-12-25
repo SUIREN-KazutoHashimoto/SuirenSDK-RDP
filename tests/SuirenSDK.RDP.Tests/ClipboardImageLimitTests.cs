@@ -5,14 +5,14 @@ using static SuirenSDK.RDP.RdpClipboardFormat;
 
 internal static class ClipboardImageLimitTests
 {
-    private const int MiB = 1024 * 1024, Default = 4 * MiB, Maximum = 64 * MiB;
-    private static readonly byte[] Hello = [
+    private const int MiB = 1024 * 1024, Default = 4 * MiB, Maximum = 100 * MiB;
+    internal static readonly byte[] Hello = [
         .. Frame([7, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 0, 2, 0, 0, 0, 2, 0, 0, 0]),
         .. Frame([1, 0, 0, 0, 0, 0, 0, 0]), .. Frame([3, 0, 1, 0, 0, 0, 0, 0])];
     private static readonly byte[] Advertise = [2, 0, 0, 0, 6, 0, 0, 0, 8, 0, 0, 0, 0, 0];
     private static readonly byte[] Request = [4, 0, 0, 0, 4, 0, 0, 0, 8, 0, 0, 0];
 
-    private static byte[] Frame(byte[] message) => ChannelTests.Indication(1008, message);
+    internal static byte[] Frame(byte[] message) => ChannelTests.Indication(1008, message);
 
     private static RdpClientOptions Options(int send, int receive) => new()
     {
@@ -20,7 +20,7 @@ internal static class ClipboardImageLimitTests
         ClipboardPolicy = new() { MaximumSendImageBytes = send, MaximumReceiveImageBytes = receive }
     };
 
-    private static RdpSession Open(Stream stream, RdpClientOptions options)
+    internal static RdpSession Open(Stream stream, RdpClientOptions options)
     {
         var mcs = new McsConnection(stream, 1010, 1007) { Channels = new Dictionary<string, int> { ["cliprdr"] = 1008 } };
         return new(new(mcs, 1, 1002, new(800, 600, 16)), new(mcs), options: options);
@@ -43,10 +43,10 @@ internal static class ClipboardImageLimitTests
         }
     }
 
-    private static async Task RoundTrip(int mib, int width, int height)
+    private static async Task RoundTrip(int mib, int width, int height, int colors = 0)
     {
-        // BITMAPINFOHEADER + DWORD-aligned 32-bpp BI_RGB scanlines. No BMP file header.
-        int size = checked(40 + width * height * 4);
+        // BITMAPINFOHEADER + optional RGBQUAD optimization table + 32-bpp BI_RGB scanlines.
+        int size = checked(40 + colors * 4 + width * height * 4);
         Require(size == mib * MiB, "Image.Session.DibSize");
         var data = new byte[size + 1]; // the final byte is only for the rejection case
         BinaryPrimitives.WriteInt32LittleEndian(data, 40);
@@ -54,7 +54,8 @@ internal static class ClipboardImageLimitTests
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), height);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(12), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(14), 32);
-        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(20), size - 40);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(20), width * height * 4);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(32), colors);
         for (int i = 40; i < size; i += 4)
         {
             data[i] = (byte)(i >> 2);
@@ -253,7 +254,7 @@ internal static class ClipboardImageLimitTests
         var partial = assembly.Append(first);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Require(partial == null && allocated < MiB, "Image.Maximum.BoundedFirstFragment");
-        Console.WriteLine("PASS Default, minimum, custom and 64 MiB image policies preserve independent HTML and RTF limits");
+        Console.WriteLine("PASS Default, minimum, custom and 100 MiB image policies preserve independent HTML and RTF limits");
     }
 
     private static void OwnershipChange()
@@ -286,6 +287,7 @@ internal static class ClipboardImageLimitTests
         await FragmentChecks();
         await RoundTrip(24, 4363, 1442);
         await RoundTrip(64, 5598, 2997);
+        await RoundTrip(100, 5124, 5116, colors: 6);
         Report();
     }
 }

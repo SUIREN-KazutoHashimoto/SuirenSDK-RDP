@@ -4,7 +4,8 @@ namespace SuirenSDK.RDP;
 internal sealed class ChannelAssembly(int maxBytes = 65536, TextClipboard? clipboard = null)
 {
     private byte[]? buffer;
-    private int offset, expected, responseLimit;
+    private int offset, expected;
+    private TextClipboard.ResponseBounds? response;
 
     internal const int DefaultChunk = 1600, MaxChunk = 16256;
     private static readonly object detailKey = new();
@@ -22,8 +23,10 @@ internal sealed class ChannelAssembly(int maxBytes = 65536, TextClipboard? clipb
             return error;
         }
         bool first = (flags & 1) != 0;
-        if (first) responseLimit = clipboard?.PendingResponseLimit ?? 0;
-        if (length == 0 || (length > maxBytes && (responseLimit == 0 || length > responseLimit + 12))) throw Invalid("MessageSize");
+        if (first) response = clipboard?.PendingResponse;
+        if (length == 0 || (length > maxBytes &&
+            (response is null || length > Math.Min(response.Maximum, RdpClipboardPolicy.MaxPayloadBytes) + 12)))
+            throw Invalid("MessageSize");
         if (p.Remaining < 1 || p.Remaining > chunkLimit || chunkLimit is < DefaultChunk or > MaxChunk)
             throw Invalid("ChunkSize");
         // MS-RDPBCGR 2.2.6.1.1: ignore CHANNEL_FLAG_SHADOW_PERSISTENT.
@@ -39,7 +42,7 @@ internal sealed class ChannelAssembly(int maxBytes = 65536, TextClipboard? clipb
         int end = offset + p.Remaining;
         if ((end == expected) != ((flags & 2) != 0)) throw Invalid("Boundary");
 
-        // A peer's length declaration must not reserve an entire large image. Keep a
+        // A peer's length declaration must not reserve an entire large payload. Keep a
         // small first window and grow only with actual bytes. Include header/trailer
         // space in each window to avoid an extra copy at power-of-two payload sizes.
         buffer ??= new byte[clipboard is null ? expected : Math.Min(expected, 16384 + 12)];
@@ -47,11 +50,12 @@ internal sealed class ChannelAssembly(int maxBytes = 65536, TextClipboard? clipb
             Array.Resize(ref buffer, Math.Min(expected, checked((buffer.Length - 12) * 2 + 12)));
         p.Take(p.Remaining).Span.CopyTo(buffer.AsSpan(offset));
         if (clipboard is not null && offset < 8 && end >= 8)
-            TextClipboard.ValidateHeader(buffer, expected, responseLimit);
+            TextClipboard.ValidateHeader(buffer, expected, response, maxBytes);
         offset = end;
         if (offset < expected) return null;
         var message = buffer;
         buffer = null;
+        response = null;
         return message;
     }
 }
@@ -98,13 +102,18 @@ public sealed partial class RdpSession
         {
             if (!assemblies.TryGetValue(id, out var assembly))
             {
-                bool rich = options.ComplexClipboard && share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
+                bool isClipboard = share.Mcs.Channels.TryGetValue("cliprdr", out int channel) && channel == id;
                 bool device = devices is not null && share.Mcs.Channels.TryGetValue("rdpdr", out int deviceId) && deviceId == id;
-                assemblies[id] = assembly = rich ? new(TextClipboard.MaxMessage, clipboard)
-                                                 : new(device ? 65536 + 56 : 65536);
+                assemblies[id] = assembly = isClipboard ? new(clipboard.NormalMessageLimit, clipboard)
+                                                        : new(device ? 65536 + 56 : 65536);
             }
             if (assembly.Append(fragment,share.ChannelChunkSize) is not { } complete) return;
             data = complete;
+            if (share.Mcs.Channels.TryGetValue("cliprdr", out int clip) && id == clip)
+            {
+                await HandleClipboardAsync(id, data, token).ConfigureAwait(false);
+                return;
+            }
         }
         await writeGate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -169,12 +178,6 @@ public sealed partial class RdpSession
                     await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
                 return;
             }
-            if (share.Mcs.Channels.TryGetValue("cliprdr", out int clip) && id == clip)
-            {
-                foreach (var reply in clipboard.Process(data, pending))
-                    await WriteChannelAsync(id, reply, token).ConfigureAwait(false);
-                return;
-            }
             throw new InvalidDataException("Unknown virtual channel.");
         }
         finally { ReleaseWriter(); }
@@ -204,6 +207,7 @@ public sealed partial class RdpSession
     }
 
     private ValueTask SendChannelMessageAsync(string name, Func<byte[]> encode, CancellationToken token) =>
+        name == "cliprdr" ? SendPreparedClipboardAsync(() => encode, token) :
         SendChannelMessagesAsync(name, () => [encode()], token);
 
     private async ValueTask SendChannelMessagesAsync(string name, Func<byte[][]> encode, CancellationToken token)
