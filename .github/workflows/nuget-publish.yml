@@ -2,17 +2,22 @@ name: Publish a verified SuirenSDK.RDP release to nuget.org
 
 on:
   push:
-    branches: [impl/rdp-v0.1-alpha]
-    paths: [eng/nuget-release.json]
+    branches: [review/clipboard-5.1.0-beta.1-r3]
+    paths: [eng/nuget-release-5.1.0-beta.1.json]
 
 permissions: {}
 concurrency:
-  group: suirensdk-rdp-nuget-publish
+  group: suirensdk-rdp-5-1-beta-1
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' && startsWith(github.event.head_commit.message, 'Publish to nuget.org ')
+    if: >-
+      github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' &&
+      github.event.before == '58968fe9ba2edbb51b1afb7d533e24aba5cf6faf81f2af724a988978992bdc7e' &&
+      github.event.created == false && github.event.deleted == false && github.event.forced == false &&
+      github.run_attempt == '1' &&
+      github.event.head_commit.message == 'Publish to nuget.org SuirenSDK.RDP 5.1.0-beta.1'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -23,11 +28,11 @@ jobs:
         id: package
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SOURCE: ${{ github.event.before }}
+          RELEASE_SOURCE: '4f8de6406bef8bd846ed8c6ad919315e8d590c3d253ed1781cead80b2e3cb39b'
         shell: bash
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/eng/nuget-release.json?ref=$GITHUB_SHA" --jq .content | base64 -d > release.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/eng/nuget-release-5.1.0-beta.1.json?ref=$GITHUB_SHA" --jq .content | base64 -d > release.json
           python3 - <<'PY'
           import hashlib, json, os, re, urllib.request, xml.etree.ElementTree as ET, zipfile
           from pathlib import Path
@@ -35,30 +40,52 @@ jobs:
           spec = json.loads(Path("release.json").read_text(encoding="utf-8-sig"))
           version = spec["version"]
           publisher = spec["publisher"]
-          if not re.fullmatch(r"(?:[12]\.[1-8]\.0|[12]\.9\.0-beta\.1|[23]\.0\.0(?:-rc\.1)?|3\.(?:[1-9]|1[0-9]|20)\.0|4\.0\.0(?:-beta\.[12]|-rc\.1)?|4\.0\.1(?:-preview\.1)?|5\.0\.0(?:-beta\.[12345678])?)", version):
+          if version != "5.1.0-beta.1" or not re.fullmatch("[a-f0-9]{64}", str(spec["sha256"])):
               raise ValueError("Unexpected release version")
           if publisher != "KazutoHashimoto":
               raise ValueError("Invalid NuGet profile")
           repo = "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP"
           filename = f"SuirenSDK.RDP.{version}.nupkg"
-          if version in ("5.0.0-beta.1", "5.0.0-beta.2", "5.0.0-beta.3", "5.0.0-beta.4", "5.0.0-beta.5", "5.0.0-beta.6", "5.0.0-beta.7", "5.0.0-beta.8", "5.0.0"):
-              import subprocess
-              def api(path):
-                  return json.loads(subprocess.check_output(["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/" + path]))
-              tag = "v" + version
-              release = api("releases/tags/" + tag)
-              expected_prerelease = version != "5.0.0"
-              expected_latest = "v4.0.1" if expected_prerelease else tag
-              if (release["tag_name"] != tag or release["draft"] is not False or release["prerelease"] is not expected_prerelease
-                      or api("commits/" + tag)["sha"] != os.environ["RELEASE_SOURCE"]
-                      or api("releases/latest")["tag_name"] != expected_latest):
-                  raise ValueError("Release state, source or latest version mismatch")
+          import subprocess
+          def api(path):
+              return json.loads(subprocess.check_output(["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/" + path]))
+          ref = "heads/review/clipboard-5.1.0-beta.1-r3"
+          tip = os.environ["GITHUB_SHA"]
+          commit = api("commits/" + tip)
+          if (os.environ["GITHUB_REF"] != "refs/" + ref or api("git/ref/" + ref)["object"]["sha"] != tip
+                  or [p["sha"] for p in commit["parents"]] != ["58968fe9ba2edbb51b1afb7d533e24aba5cf6faf81f2af724a988978992bdc7e"]
+                  or sorted(f["filename"] for f in commit["files"]) != [".github/workflows/nuget-publish.yml", "eng/nuget-release-5.1.0-beta.1.json"]):
+              raise ValueError("Unexpected branch, predecessor or changes")
+          tag = "v" + version
+          release = api("releases/tags/" + tag)
+          latest = api("releases/latest")
+          if (release["tag_name"] != tag or release["draft"] is not False or release["prerelease"] is not True
+                  or release["target_commitish"] != os.environ["RELEASE_SOURCE"]
+                  or api("commits/" + tag)["sha"] != os.environ["RELEASE_SOURCE"]
+                  or api("commits/main")["sha"] != "d3881b26a9f3941db3d2dfb095b1540c0eba3d827f74a46a8993eb424668b95e"
+                  or api("commits/v5.0.0")["sha"] != "ddd48c2a54bb82a534cca2fd4181e32f851da73dea3c60a714add60222f3babd"
+                  or latest["tag_name"] != "v5.0.0" or latest["id"] != 496144908
+                  or latest["draft"] or latest["prerelease"]):
+              raise ValueError("Release state, source or latest version mismatch")
+          assets = {a["name"]: a["digest"] for a in release["assets"]}
+          if (len(release["assets"]) != 4 or set(assets) != {filename, "SHA256SUMS.txt",
+                  f"SuirenSDK-RDP-{tag}-win-x64.zip", f"SuirenSDK-RDP-{tag}-win-arm64.zip"}
+                  or assets[filename] != "sha256:" + spec["sha256"]):
+              raise ValueError("Release asset mismatch")
+          with urllib.request.urlopen("https://api.nuget.org/v3-flatcontainer/suirensdk.rdp/index.json", timeout=30) as r:
+              versions = json.load(r)["versions"]
+              if version in versions or "5.0.0" not in versions:
+                  raise ValueError("Unexpected nuget.org state")
           with urllib.request.urlopen(f"{repo}/releases/download/v{version}/{filename}", timeout=45) as response:
-              package = response.read(8 * 1024 * 1024)
+              package = response.read(8 * 1024 * 1024 + 1)
+              if len(package) > 8 * 1024 * 1024:
+                  raise ValueError("Package too large")
           if hashlib.sha256(package).hexdigest() != spec["sha256"]:
               raise ValueError("Release SHA-256 mismatch")
           Path("package.nupkg").write_bytes(package)
           with zipfile.ZipFile("package.nupkg") as archive:
+              if len(set(archive.namelist())) != len(archive.namelist()) or ".signature.p7s" in archive.namelist():
+                  raise ValueError("Unexpected signed or duplicate entries")
               metadata = ET.fromstring(archive.read("SuirenSDK.RDP.nuspec")).find("{*}metadata")
               if (metadata.findtext("{*}id") != "SuirenSDK.RDP" or metadata.findtext("{*}version") != version
                       or metadata.find("{*}repository").get("url") != repo):
@@ -69,6 +96,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("version=" + version, file=output)
               print("publisher=" + publisher, file=output)
+              print("package=" + spec["sha256"], file=output)
               print("sdk=" + hashlib.sha256(dll).hexdigest(), file=output)
           PY
 
@@ -104,6 +132,7 @@ jobs:
     outputs:
       version: ${{ steps.package.outputs.version }}
       sdk: ${{ steps.package.outputs.sdk }}
+      package: ${{ steps.package.outputs.package }}
 
   restore:
     needs: publish
@@ -113,6 +142,7 @@ jobs:
     env:
       VERSION: ${{ needs.publish.outputs.version }}
       SDK_HASH: ${{ needs.publish.outputs.sdk }}
+      CI_HASH: ${{ needs.publish.outputs.package }}
     steps:
       - name: Restore anonymously from nuget.org and verify the SDK
         shell: bash
@@ -129,6 +159,18 @@ jobs:
           for attempt in {1..40}; do
             if dotnet restore --configfile NuGet.Config --packages "$RUNNER_TEMP/fresh" --no-http-cache --force -p:NuGetAudit=false; then
               echo "$SDK_HASH  $RUNNER_TEMP/fresh/suirensdk.rdp/$VERSION/lib/net10.0/SuirenSDK.RDP.dll" | sha256sum -c -
+              signed="$RUNNER_TEMP/fresh/suirensdk.rdp/$VERSION/suirensdk.rdp.$VERSION.nupkg"
+              dotnet nuget verify "$signed" --all --verbosity detailed 2>&1 | tee verification.log
+              if grep -Eq 'NU[0-9]{4}' verification.log; then echo 'Signature warning. Stop and review.' >&2; exit 1; fi
+              curl --fail --location --silent --show-error --max-time 60 "https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/releases/download/v$VERSION/SuirenSDK.RDP.$VERSION.nupkg" -o ci.nupkg
+              echo "$CI_HASH  ci.nupkg" | sha256sum -c -
+              python3 - "$signed" <<'VERIFY'
+          import sys, zipfile
+          with zipfile.ZipFile("ci.nupkg") as a, zipfile.ZipFile(sys.argv[1]) as b:
+              if (sorted(a.namelist()+[".signature.p7s"]) != sorted(b.namelist())
+                      or any(a.read(k) != b.read(k) for k in a.namelist())):
+                  raise ValueError("Signed package payload mismatch")
+          VERIFY
               dotnet run -c Release --no-restore
               exit 0
             fi
@@ -136,58 +178,3 @@ jobs:
           done
           echo 'NuGet indexing not verified. Check the package page before retrying.' >&2
           exit 1
-
-  main-pr:
-    needs: [publish, restore]
-    if: >-
-      github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' &&
-      endsWith(needs.publish.outputs.version, '.0.0') &&
-      !contains(needs.publish.outputs.version, '-')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - name: Open a main PR for the verified major release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.publish.outputs.version }}
-        run: |
-          set -euo pipefail
-          [[ "$VERSION" =~ ^[1-9][0-9]*\.0\.0$ ]] || exit 0
-          repo="repos/$GITHUB_REPOSITORY"
-          branch="release/main-v$VERSION"
-          ref="refs/heads/$branch"
-
-          # A closed PR is a decision. Re-running the job must not reopen it.
-          prior=$(gh api -X GET "$repo/pulls" -f state=all -f base=main \
-            -f "head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[0].html_url // empty')
-          if [[ -n "$prior" ]]; then
-            echo "Existing PR: $prior"
-            exit 0
-          fi
-          ahead=$(gh api "$repo/compare/main...$GITHUB_SHA" --jq .ahead_by)
-          if [[ "$ahead" == 0 ]]; then
-            echo 'Already in main.'
-            exit 0
-          fi
-
-          # Pin the publication commit. Subsequent development must not enter
-          # this PR, and auto-delete after merge must not remove the dev branch.
-          tip=$(gh api "$repo/git/matching-refs/heads/$branch" |
-            jq -r --arg ref "$ref" '.[] | select(.ref == $ref) | .object.sha')
-          if [[ -z "$tip" ]]; then
-            gh api -X POST "$repo/git/refs" -f "ref=$ref" -f "sha=$GITHUB_SHA" --silent
-          elif [[ "$tip" != "$GITHUB_SHA" ]]; then
-            echo "::error::Refusing to move $branch to a different commit."
-            exit 1
-          fi
-
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          echo "Review: $url/compare/main...$branch" >> "$GITHUB_STEP_SUMMARY"
-          gh api -X POST "$repo/pulls" -f base=main -f "head=$branch" \
-            -f "title=SuirenSDK.RDP $VERSION を main に反映" \
-            -f "body=[v$VERSION]($url/releases/tag/v$VERSION) の実装と発行記録を取り込みます。[nuget.org からの匿名復元と SDK の照合]($url/actions/runs/$GITHUB_RUN_ID) に合格しました。" \
-            --jq .html_url | tee -a "$GITHUB_STEP_SUMMARY"
