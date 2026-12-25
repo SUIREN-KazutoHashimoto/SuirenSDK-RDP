@@ -1,0 +1,156 @@
+name: Verify and release SuirenSDK.RDP 5.1.0-beta.1 only
+
+on:
+  push:
+    branches: [review/clipboard-5.1.0-beta.1-r3]
+    paths: [eng/release-5.1.0-beta.1.json]
+
+permissions: {}
+concurrency:
+  group: suirensdk-rdp-5-1-beta-1
+  cancel-in-progress: false
+
+env:
+  SOURCE: '4f8de6406bef8bd846ed8c6ad919315e8d590c3d253ed1781cead80b2e3cb39b'
+  REVIEW: '562189567b46746e8fda2d40c9780990080a0dc98b08f2f21bdafc03d246bcc9'
+  MAIN: 'd3881b26a9f3941db3d2dfb095b1540c0eba3d827f74a46a8993eb424668b95e'
+  STABLE: 'ddd48c2a54bb82a534cca2fd4181e32f851da73dea3c60a714add60222f3babd'
+  BRANCH: 'review/clipboard-5.1.0-beta.1-r3'
+  VERSION: '5.1.0-beta.1'
+  TAG: v5.1.0-beta.1
+  GH_PROMPT_DISABLED: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  compatibility:
+    if: >-
+      github.repository == 'SUIREN-KazutoHashimoto/SuirenSDK-RDP' &&
+      github.event.before == '4f8de6406bef8bd846ed8c6ad919315e8d590c3d253ed1781cead80b2e3cb39b' &&
+      github.event.created == false && github.event.deleted == false && github.event.forced == false &&
+      github.run_attempt == '1' &&
+      github.event.head_commit.message == 'Release SuirenSDK.RDP 5.1.0-beta.1'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults: &defaults
+      run:
+        shell: pwsh
+    steps:
+      - &pin
+        name: Verify the manifest and pin the reviewed code plus release notes
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:GITHUB_REF -cne "refs/heads/$env:BRANCH") { throw 'Wrong branch' }
+          git clone --config core.autocrlf=false --quiet --no-checkout --single-branch --branch $env:BRANCH https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP.git source
+          git -C source -c core.autocrlf=false checkout --quiet --detach $env:GITHUB_SHA
+          if ((git -C source rev-parse --show-object-format) -cne 'sha256' -or
+              (git -C source rev-parse "origin/$env:BRANCH") -cne $env:GITHUB_SHA -or
+              (git -C source log -1 --format=%P) -cne $env:SOURCE -or
+              (git -C source log -1 --format=%s) -cne "Release SuirenSDK.RDP $env:VERSION" -or
+              (git -C source log -1 --format=%P $env:SOURCE) -cne $env:REVIEW -or
+              (git -C source log -1 --format=%P $env:REVIEW) -cne $env:MAIN -or
+              (git -C source rev-parse 'v5.0.0^{commit}') -cne $env:STABLE) { throw 'Wrong history' }
+          git -C source merge-base --is-ancestor $env:STABLE $env:MAIN
+          git -C source diff --exit-code $env:MAIN $env:SOURCE -- .github/workflows eng/release.json eng/nuget-release.json
+          if (((git -C source diff --name-only $env:REVIEW $env:SOURCE) -join ',') -cne 'docs/release-5.1.0-beta.1.md' -or
+              ((git -C source diff --name-only $env:SOURCE HEAD) -join ',') -cne '.github/workflows/rdp-5.1.0-beta.1.yml,eng/release-5.1.0-beta.1.json') { throw 'Unexpected changes' }
+          $manifest = Get-Content source/eng/release-5.1.0-beta.1.json -Raw | ConvertFrom-Json
+          if ($manifest.version -cne $env:VERSION -or $manifest.previousVersion -cne '5.0.0' -or
+              $manifest.baseCommit -cne $env:SOURCE -or $manifest.prerelease -ne $true -or
+              $manifest.makeLatest -ne $false -or $manifest.notes -cne 'docs/release-5.1.0-beta.1.md') { throw 'Wrong manifest' }
+          git -C source -c core.autocrlf=false checkout --quiet --detach $env:SOURCE
+          if ((git -C source rev-parse HEAD) -cne $env:SOURCE -or (git -C source status --porcelain)) { throw 'Unexpected checkout' }
+          foreach ($file in 'release','nuget-release') {
+              if ((Get-Content "source/eng/$file.json" -Raw | ConvertFrom-Json).version -cne '5.0.0') { throw 'Wrong predecessor' }
+          }
+          $project = [xml](Get-Content source/src/SuirenSDK.RDP/SuirenSDK.RDP.csproj -Raw)
+          if ($project.Project.PropertyGroup.Version -cne $env:VERSION) { throw 'Wrong project' }
+          $notes = Get-Content "source/$($manifest.notes)" -Raw
+          if ([string]::IsNullOrWhiteSpace($notes)) { throw 'Missing release notes' }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/blob/$env:TAG"
+          $notes = $notes.Replace('](clipboard-', "]($url/docs/clipboard-").Replace('](../samples/', "]($url/samples/")
+          [IO.File]::WriteAllText("$PWD/notes.md", $notes)
+          function Get-ApiEntries($lines) {
+              $owner = ''
+              foreach ($line in $lines) {
+                  if (!$line.StartsWith(' ')) { $owner = $line }
+                  "$owner|$line"
+              }
+          }
+          $old = git -C source show "$($env:STABLE):tests/SuirenSDK.RDP.Tests/PublicApi.txt"
+          $new = Get-Content source/tests/SuirenSDK.RDP.Tests/PublicApi.txt
+          $entries = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+          foreach ($entry in (Get-ApiEntries $new)) { [void]$entries.Add($entry) }
+          foreach ($entry in (Get-ApiEntries $old)) {
+              if (!$entries.Contains($entry)) { throw "Removed public API $entry" }
+          }
+      - name: Run synthetic regression and viewer smoke
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet run --project source/tests/SuirenSDK.RDP.Tests -c Release -p:EnableSourceControlManagerQueries=false -- --viewer-smoke
+
+  beta:
+    needs: compatibility
+    if: success() && github.run_attempt == '1'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults: *defaults
+    steps:
+      - *pin
+      - name: Build and verify the Windows archives, SDK and consumers
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\source\eng\Build-Alpha.ps1 -Destination "$PWD\artifacts" -ViewerSmoke
+      - name: Stage, download and compare all four assets before publishing only a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $repo = $env:GITHUB_REPOSITORY
+          function Confirm-Baseline {
+              $latest = gh api "repos/$repo/releases/latest" | ConvertFrom-Json
+              if ($latest.tag_name -cne 'v5.0.0' -or $latest.id -ne 496144908 -or $latest.prerelease -or $latest.draft -or
+                  (gh api "repos/$repo/commits/v5.0.0" --jq .sha) -cne $env:STABLE -or
+                  (gh api "repos/$repo/commits/main" --jq .sha) -cne $env:MAIN -or
+                  (gh api "repos/$repo/git/ref/heads/$env:BRANCH" --jq .object.sha) -cne $env:GITHUB_SHA) { throw 'Baseline changed' }
+          }
+          function Confirm-Available {
+              Confirm-Baseline
+              if (git -C source ls-remote --tags origin "refs/tags/$env:TAG") { throw 'Tag already exists' }
+              $feed = Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/suirensdk.rdp/index.json'
+              if ($feed.versions -notcontains '5.0.0' -or $feed.versions -contains $env:VERSION) { throw 'Unexpected NuGet state' }
+          }
+          Confirm-Available
+          $ids = @(gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | select(.draft or .tag_name=="v5.1.0-beta.1") | .id')
+          if ($ids.Count) { throw 'Existing draft or release' }
+          $assets = @(Get-ChildItem .\artifacts\dist -File)
+          $expected = @('SHA256SUMS.txt',"SuirenSDK.RDP.$env:VERSION.nupkg","SuirenSDK-RDP-$env:TAG-win-x64.zip","SuirenSDK-RDP-$env:TAG-win-arm64.zip")
+          if (Compare-Object $expected $assets.Name -CaseSensitive) { throw 'Unexpected asset set' }
+          $paths = $assets.FullName
+          gh release create $env:TAG @paths --repo $repo --target $env:SOURCE --prerelease --draft --latest=false --title "SuirenSDK.RDP $env:VERSION" --notes-file notes.md
+          $draft = gh release view $env:TAG --repo $repo --json databaseId,isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
+          if (!$draft.isDraft -or !$draft.isPrerelease -or $draft.targetCommitish -cne $env:SOURCE -or
+              (Compare-Object $expected $draft.assets.name -CaseSensitive)) { throw 'Unexpected draft' }
+          gh release download $env:TAG --repo $repo --dir received
+          foreach ($file in $assets) {
+              $digest = (Get-FileHash $file.FullName).Hash
+              if ((Get-FileHash (Join-Path received $file.Name)).Hash -cne $digest) { throw 'Release asset mismatch' }
+              "$digest  $($file.Name)"
+          }
+          Confirm-Available
+          $check = gh api "repos/$repo/releases/$($draft.databaseId)" | ConvertFrom-Json
+          if (!$check.draft -or !$check.prerelease -or $check.tag_name -cne $env:TAG -or $check.target_commitish -cne $env:SOURCE -or
+              $check.assets.Count -ne 4 -or $check.body.Trim() -cne (Get-Content notes.md -Raw).Trim()) { throw 'Draft changed' }
+          foreach ($file in $assets) {
+              $entry = @($check.assets | Where-Object name -CEQ $file.Name)
+              if ($entry.Count -ne 1 -or $entry[0].digest -ne "sha256:$((Get-FileHash $file.FullName).Hash)") { throw 'Asset changed' }
+          }
+          gh release edit $env:TAG --repo $repo --draft=false --prerelease --latest=false
+          $published = gh api "repos/$repo/releases/tags/$env:TAG" | ConvertFrom-Json
+          if ($published.draft -or !$published.prerelease -or $published.id -ne $draft.databaseId -or
+              $published.tag_name -cne $env:TAG -or (gh api "repos/$repo/commits/$env:TAG" --jq .sha) -cne $env:SOURCE) { throw 'Wrong published state' }
+          Confirm-Baseline
+          $published.html_url

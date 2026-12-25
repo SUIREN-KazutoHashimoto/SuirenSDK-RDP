@@ -1,0 +1,8 @@
+{
+  "version": "5.1.0-beta.1",
+  "previousVersion": "5.0.0",
+  "baseCommit": "4f8de6406bef8bd846ed8c6ad919315e8d590c3d253ed1781cead80b2e3cb39b",
+  "prerelease": true,
+  "makeLatest": false,
+  "notes": "docs/release-5.1.0-beta.1.md"
+}
