@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <PackageId>SuirenSDK.RDP</PackageId>
-    <Version>5.1.0-beta.2</Version>
+    <Version>5.1.0</Version>
     <PackageReleaseNotes>Opt-in, bounded clipboard stream offers up to 4 GiB minus one byte and directional text, image, HTML and RTF limits up to 100 MiB. Existing defaults retained. Live Windows interoperability pending.</PackageReleaseNotes>
     <Authors>SUIREN-KazutoHashimoto</Authors>
     <Description>UI-independent RDP client SDK for Windows and .NET 10. TLS, NLA, direct connections, RD Gateway, session management, display updates, input and opt-in virtual channels.</Description>

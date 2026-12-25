@@ -1,6 +1,6 @@
 # クリップボードでフォルダを送受信する
 
-5.1.0-beta.2 は Windows 向けの .NET 10 SDK です。フォルダの選択、内容の確認、コピー操作、保存先の選択はアプリが担当します。SDK は OS のクリップボードやディスクを監視せず、フォルダを列挙しません。CLI のファイル転送は無効です。
+5.1.0 は Windows 向けの .NET 10 SDK です。フォルダの選択、内容の確認、コピー操作、保存先の選択はアプリが担当します。SDK は OS のクリップボードやディスクを監視せず、フォルダを列挙しません。CLI のファイル転送は無効です。
 
 ## 選んだ項目を送る
 
@@ -65,7 +65,7 @@ public static class FolderOffer
 
 ## 境界と相互運用
 
-| 対象 | 5.1.0-beta.2 の条件 |
+| 対象 | 5.1.0 の条件 |
 | --- | --- |
 | 有効化 | `EnableClipboardFiles` は既定で無効。`ClipboardPolicy.Send` と `Receive` で `Files` を別々に許可。従来の `OfferClipboardFilesAsync` と `RequestClipboardFilesAsync` は階層を拒否 |
 | 構成 | フォルダを含め 1～128 件、最上位を 1 として最大 16 階層。親を先に明示し、親名は大文字・小文字を含め同じ綴りで指定 |
@@ -76,4 +76,4 @@ public static class FolderOffer
 
 [MS-RDPECLIP の能力交換](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpeclip/7718c8c9-798d-4788-bb75-64afdc913869)では長い形式名とストリーム転送が必要です。転送元の実パスは開示しません。`FileGroupDescriptorW` と `FileContents` を提示し、一覧では相手の登録 ID を使用します。[ファイル記述子](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpeclip/a765d784-2b39-4b88-9faa-88f8666f9c35) は 592 バイトで、名前欄は終端を含む 260 UTF-16 単位です。[範囲要求](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpeclip/cbc851d3-4e68-45f4-9292-26872a9209f2)の `lindex` はフォルダを含む元の配列での位置です。ディレクトリへのサイズ・範囲要求は失敗として返します。
 
-[Windows Shell の仮想ファイル形式](https://learn.microsoft.com/en-us/windows/win32/shell/clipboard) と [FreeRDP の Windows 実装](https://github.com/FreeRDP/FreeRDP/blob/master/client/Windows/wf_cliprdr.c) を参照しました。親を先に置く相対名は相互運用上の取り決めです。Windows の全実装が同じ順序、属性、未使用領域のゼロ埋めで送る保証はありません。[実機確認項目](release-5.1.0-beta.2.md)を参照してください。
+[Windows Shell の仮想ファイル形式](https://learn.microsoft.com/en-us/windows/win32/shell/clipboard) と [FreeRDP の Windows 実装](https://github.com/FreeRDP/FreeRDP/blob/master/client/Windows/wf_cliprdr.c) を参照しました。親を先に置く相対名は相互運用上の取り決めです。Windows の全実装が同じ順序、属性、未使用領域のゼロ埋めで送る保証はありません。[実機確認項目](release-5.1.0.md)を参照してください。

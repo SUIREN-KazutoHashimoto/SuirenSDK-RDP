@@ -1,8 +1,8 @@
-# SuirenSDK.RDP 5.1.0-beta.2
+# SuirenSDK.RDP 5.1.0
 
 Windows 向け .NET 10 RDP クライアント SDK です。GUI と CLI は含みません。既定では TLS 証明書検証と Windows SSPI による NLA を使用します。
 
-> **評価時の上限と未確認事項**
+> **転送の上限と未確認事項**
 >
 > - ファイル単体は送受信とも最大 **4 GiB − 1 バイト（4,294,967,295 B、約 4.295 GB）** です。巨大ファイル対応を交渉しない 32 ビットの範囲です。送信は既定で単体 64 MiB、合計 16 MiB のため、1 件でも実効上限は 16 MiB です。
 > - 平坦な受信一覧の合計は互換性のため既定で 549,755,813,760 B です。宣言だけで全量を確保・取得しません。アプリで利用者の承認を得てから取得し、承認後の取得を自動化する場合は `MaximumReceiveTotalFileBytes` を **`uint.MaxValue` 以下**に設定し、空き容量に合わせてさらに制限してください。
@@ -10,11 +10,11 @@ Windows 向け .NET 10 RDP クライアント SDK です。GUI と CLI は含み
 > - 通常操作への影響は合成試験でのみ確認しました。ストリームの範囲要求は処理中の 1 件に加えて最大 8 件まで受け付けます。追加枠の超過、応答しない I/O、回線の混雑などで画面更新や入力が遅れる場合があり、遅延の上限は保証できません。
 > - **実機未確認**。Windows の実利用環境での NTFS 保存、Explorer と RDP の双方向転送、ARM64 ネイティブ動作、実回線の切断、実際の容量不足、4 GiB 近いファイルの全量往復は未確認です。Windows CI の合成試験とは区別してください。
 
-## 5.1.0-beta.2 の変更
+## 5.1.0 の変更
 
-利用者が承認したファイルを `OfferClipboardStreamsAsync` で提供できます。設定により単体・合計とも 4 GiB − 1 バイトまで扱えます。テキスト・画像・HTML・RTF は送受信の上限を各 100 MiB まで個別に指定できます。既定のままなら有効な形式も上限も変わりません。[導入と実機での確認項目](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.2/docs/release-5.1.0-beta.2.md)
+利用者が承認したファイルを `OfferClipboardStreamsAsync` で提供できます。設定により単体・合計とも 4 GiB − 1 バイトまで扱えます。テキスト・画像・HTML・RTF は送受信の上限を各 100 MiB まで個別に指定できます。既定のままなら有効な形式も上限も変わりません。[導入と実機での確認項目](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0/docs/release-5.1.0.md)
 
-## 5.1.0-beta.1 の変更
+### フォルダ転送
 
 アプリで選択・承認した階層を `OfferClipboardTreeAsync` で提供し、`RequestClipboardTreeAsync` で一覧を要求できます。従来の平坦なファイル API は階層を拒否します。転送は既定で無効です。保存先を明示的に選び、再解析点と既存項目を避け、途中失敗時の部分出力は破棄または隔離してください。Windows Explorer との実機往復は未確認です。
 
@@ -239,4 +239,4 @@ public static class ClipboardLimitsExample
 
 テキストや画像などの受信上限超過はセッションの終了につながります。ファイル一覧の容量超過は `FilePolicy` で一覧全体を拒否します。大きな返信では最大 1,600 バイトの断片ごとに通常入力の送信機会があります。次のクリップボード処理は待機し、回線やメモリ負荷によっては入力や描画にも遅延が生じます。
 
-[ストリームの例、設定範囲と失敗時の処理](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.2/docs/clipboard-limits.md)・[フォルダの例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0-beta.2/docs/clipboard-folders.md)
+[ストリームの例、設定範囲と失敗時の処理](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0/docs/clipboard-limits.md)・[フォルダの例](https://github.com/SUIREN-KazutoHashimoto/SuirenSDK-RDP/blob/v5.1.0/docs/clipboard-folders.md)

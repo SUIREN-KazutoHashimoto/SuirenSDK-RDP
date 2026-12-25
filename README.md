@@ -1,8 +1,8 @@
-# SuirenSDK.RDP 5.1.0-beta.2
+# SuirenSDK.RDP 5.1.0
 
 Windows アプリにリモートデスクトップの接続、描画、入力を組み込むための .NET 10 SDK です。直接 TCP と RD Gateway 経由の接続に対応します。GUI はアプリ側で実装します。Windows x64・ARM64 用の CLI と簡易ビューアーは検証用です。
 
-> **評価時の上限と未確認事項**
+> **転送の上限と未確認事項**
 >
 > - ファイル単体は送受信とも最大 **4 GiB − 1 バイト（4,294,967,295 B、約 4.295 GB）** です。巨大ファイル対応を交渉しない 32 ビットの範囲です。送信は既定で単体 64 MiB、合計 16 MiB のため、1 件でも実効上限は 16 MiB です。
 > - 平坦な受信一覧の合計は互換性のため既定で 549,755,813,760 B です。宣言だけで全量を確保・取得しません。アプリで利用者の承認を得てから取得し、承認後の取得を自動化する場合は `MaximumReceiveTotalFileBytes` を **`uint.MaxValue` 以下**に設定し、空き容量に合わせてさらに制限してください。
@@ -10,18 +10,20 @@ Windows アプリにリモートデスクトップの接続、描画、入力を
 > - 通常操作への影響は合成試験でのみ確認しました。ストリームの範囲要求は処理中の 1 件に加えて最大 8 件まで受け付けます。追加枠の超過、応答しない I/O、回線の混雑などで画面更新や入力が遅れる場合があり、遅延の上限は保証できません。
 > - **実機未確認**。Windows の実利用環境での NTFS 保存、Explorer と RDP の双方向転送、ARM64 ネイティブ動作、実回線の切断、実際の容量不足、4 GiB 近いファイルの全量往復は未確認です。Windows CI の合成試験とは区別してください。
 
-## ベータ版の変更
+## 5.1.0 の変更
+
+アプリで選択・承認した複数のフォルダや空フォルダを階層ごと転送できます。[フォルダ転送の手順](docs/clipboard-folders.md)で、保存先の選択と失敗時の処理を確認してください。
 
 大きなファイルを送るときは、利用者が承認したストリームを `OfferClipboardStreamsAsync` で提供できます。相手が要求した範囲だけを読み、設定により 1 件・合計とも最大 4 GiB − 1 バイトまで扱えます。従来のバッファ送信は引き続き合計最大 64 MiB です。
 
-テキスト・画像・HTML・RTF は各形式の送受信上限を個別に最大 100 MiB まで設定できます。クリップボードは既定で無効で、各上限の既定値も変わりません。[設定例と転送中の注意点](docs/clipboard-limits.md)・[リリースノートと未確認事項](docs/release-5.1.0-beta.2.md)
+テキスト・画像・HTML・RTF は各形式の送受信上限を個別に最大 100 MiB まで設定できます。クリップボードは既定で無効で、各上限の既定値も変わりません。[設定例と転送中の注意点](docs/clipboard-limits.md)・[リリースノートと未確認事項](docs/release-5.1.0.md)
 
 ## 導入と移行
 
 nuget.org への反映後、対象プロジェクトで実行します。
 
 ```powershell
-dotnet add package SuirenSDK.RDP --version "[5.1.0-beta.2]" --source https://api.nuget.org/v3/index.json
+dotnet add package SuirenSDK.RDP --version "[5.1.0]" --source https://api.nuget.org/v3/index.json
 ```
 
 | 目的 | 読む資料 |
@@ -30,7 +32,7 @@ dotnet add package SuirenSDK.RDP --version "[5.1.0-beta.2]" --source https://api
 | 接続条件と画面の上限を調べる | [実装仕様](docs/spec-v5.0.0.md) |
 | 接続失敗や予期しない終了を調べる | [障害レポート](docs/diagnostics-v5.md) |
 | ファイルやフォルダを転送する | [ストリームと上限設定](docs/clipboard-limits.md)・[フォルダの選択と保存](docs/clipboard-folders.md) |
-| 配布物を検証する | [β.2 の確認と切り戻し](docs/release-5.1.0-beta.2.md)・[5.0 の確認手順](docs/validation-5.0.md) |
+| 配布物を検証する | [5.1.0 の確認と切り戻し](docs/release-5.1.0.md)・[5.0 の確認手順](docs/validation-5.0.md) |
 
 5.0.0 は障害の構造化、Classic・AVC・ClearCodec の描画、Windows のチャネルとファイル転送の互換性を中心に更新しました。診断履歴とローカル保存は既定で無効です。動的リサイズの合成試験と実機での再試験は区別しています。旧画面混入と 512 矩形超の修正は合成試験で確認し、実機の原因と解消は未確認です。
 
